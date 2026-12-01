@@ -70,7 +70,9 @@ export function navigate(route: Route, opts: { replace?: boolean; fromMarkets?: 
     // Se conservan las marcas de la entrada actual (base / abierta desde Mercados).
     const keep: HistoryState = { cvt: true };
     if (st?.cvtBase) keep.cvtBase = true;
-    if (st?.fromMarkets && route.view === 'chart') keep.fromMarkets = true;
+    // La marca "abierto desde Mercados" se conserva al pasar por Ajustes, para que la pestaña
+    // Mercados vuelva atrás en vez de apilar otra entrada.
+    if (st?.fromMarkets && route.view !== 'markets') keep.fromMarkets = true;
     history.replaceState(keep, '', url);
   } else {
     history.pushState(opts.fromMarkets ? { cvt: true, fromMarkets: true } : { cvt: true }, '', url);

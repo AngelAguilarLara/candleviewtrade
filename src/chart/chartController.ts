@@ -56,6 +56,14 @@ const NO_INDICATORS: Enabled = { volume: false, sma: false, ema: false, bb: fals
 
 type LineApi = ISeriesApi<'Line'>;
 
+/**
+ * Formato de precio por serie (es-ES, decimales propios). Se usa en vez de
+ * `localization.priceFormatter`, que lwc aplicaría a TODAS las escalas (RSI y MACD incluidos).
+ */
+function priceFmt(decimals: number, minMove = 10 ** -decimals) {
+  return { type: 'custom' as const, minMove, formatter: (p: number) => formatPrice(p, decimals) };
+}
+
 /** Puntos con valor o hueco (`{time}`) para que todas las series compartan el eje. */
 function linePoint(time: number, v: number | undefined) {
   return v === undefined ? { time: time as UTCTimestamp } : { time: time as UTCTimestamp, value: v };
@@ -148,7 +156,6 @@ export class ChartController {
       },
       localization: {
         locale: 'es-ES',
-        priceFormatter: (p: number) => formatPrice(p, this.precision),
         timeFormatter: (time: Time) => formatChartTime(time as number, this.dailyOrMore),
       },
       // Táctil: pulsación larga activa la cruz; el siguiente toque la quita. Arrastre con inercia.
@@ -157,6 +164,9 @@ export class ChartController {
       handleScale: { axisPressedMouseMove: true, pinch: true, mouseWheel: true },
     });
 
+    // El panel principal no debe desaparecer al quitar su serie (cambio de tipo con RSI/MACD activos
+    // y sin volumen): si no, el precio acabaría en el panel del RSI y se perdería la marca de agua.
+    this.chart.panes()[0].setPreserveEmptyPane(true);
     this.main = this.createMain('candles');
     this.applyVolume(true);
 
@@ -242,7 +252,7 @@ export class ChartController {
 
   private createMain(type: ChartType): ISeriesApi<SeriesType> {
     const c = this.colors;
-    const priceFormat = { type: 'price' as const, precision: this.precision, minMove: this.minMove };
+    const priceFormat = priceFmt(this.precision, this.minMove);
     const common = { priceFormat, priceLineColor: c.accent, priceLineStyle: LineStyle.Dotted };
     let s: ISeriesApi<SeriesType>;
     switch (type) {
@@ -370,7 +380,7 @@ export class ChartController {
       lastValueVisible: false,
       priceLineVisible: false,
       crosshairMarkerVisible: false,
-      priceFormat: { type: 'price' as const, precision: this.precision, minMove: this.minMove },
+      priceFormat: priceFmt(this.precision, this.minMove),
       ...extra,
     };
   }
@@ -427,7 +437,7 @@ export class ChartController {
         this.lineOptions(c.rsi, {
           lineWidth: 2,
           lastValueVisible: true,
-          priceFormat: { type: 'price', precision: 2, minMove: 0.01 },
+          priceFormat: priceFmt(2),
           // Escala fija 0–100 (no salta al cambiar el valor).
           autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }),
         }),
@@ -440,8 +450,7 @@ export class ChartController {
     }
     if (layout.macd !== undefined) {
       // Precisión extra: con precios como 0,00001 el MACD sería "0,00".
-      const mp = macdPrecision(this.precision);
-      const fmt = { type: 'price' as const, precision: mp, minMove: 10 ** -mp };
+      const fmt = priceFmt(macdPrecision(this.precision));
       this.subs.hist = this.chart.addSeries(
         HistogramSeries,
         { priceFormat: fmt, lastValueVisible: false, priceLineVisible: false },
@@ -570,12 +579,11 @@ export class ChartController {
     if (this.destroyed) return;
     this.precision = meta.precision;
     this.minMove = meta.minMove;
-    const priceFormat = { type: 'price' as const, precision: meta.precision, minMove: meta.minMove };
+    const priceFormat = priceFmt(meta.precision, meta.minMove);
     this.main.applyOptions({ priceFormat });
     for (const s of Object.values(this.overlays)) s?.applyOptions({ priceFormat });
     if (this.subs.macd) {
-      const mp = macdPrecision(meta.precision);
-      const fmt = { type: 'price' as const, precision: mp, minMove: 10 ** -mp };
+      const fmt = priceFmt(macdPrecision(meta.precision));
       for (const s of [this.subs.macd, this.subs.signal, this.subs.hist]) s?.applyOptions({ priceFormat: fmt });
     }
   }
@@ -583,6 +591,9 @@ export class ChartController {
   setHistory(candles: Candle[]) {
     if (this.destroyed) return;
     this.gen++;
+    // Los índices cambian: la cruz anterior ya no apunta a la misma vela.
+    this.hoverIndex = null;
+    this.chart.clearCrosshairPosition();
     this.pending.clear();
     this.data = candles.slice();
     this.rebuildTimes();

@@ -128,4 +128,18 @@ describe('router', () => {
     await boot('#/grafico/%E0');
     expect(location.hash).toBe('#/grafico/BINANCE:BTCUSDT?tf=15m');
   });
+
+  it('Gráfico → Ajustes → Mercados vuelve atrás sin duplicar Mercados', async () => {
+    const r = await boot('');
+    r.navigate({ view: 'markets' }, { replace: true });
+    r.navigate({ view: 'chart', exchange: 'BINANCE', symbol: 'SOLUSDT' }, { fromMarkets: true });
+    r.goToTab({ view: 'settings' });
+    expect(location.hash).toBe('#/ajustes');
+    expect(history.state?.fromMarkets).toBe(true);
+    await new Promise<void>((resolve) => {
+      window.addEventListener('popstate', () => resolve(), { once: true });
+      r.goToTab({ view: 'markets' });
+    });
+    expect(location.hash).toBe('#/mercados');
+  });
 });

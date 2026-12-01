@@ -40,8 +40,9 @@ export default function App() {
   const showMarkets = wide || tab === 'markets';
   const showSettingsScreen = !wide && tab === 'settings';
   const chartHidden = !wide && tab !== 'chart';
-  // En escritorio los ajustes son un diálogo (capa del historial o ruta #/ajustes).
-  const settingsDialog = wide && (overlay === 'settings' || tab === 'settings');
+  // Ajustes como diálogo: siempre que sea una capa (también en estrecho, p. ej. al girar una tablet),
+  // y en escritorio también desde la ruta #/ajustes.
+  const settingsDialog = overlay === 'settings' || (wide && tab === 'settings');
   const searchOpen = overlay === 'search';
   const anyOverlay = !!overlay || settingsDialog;
 
@@ -72,7 +73,8 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-      if (history.state?.overlay) return;
+      // Nada de atajos con una capa o el diálogo de Ajustes abiertos (no apilar diálogos).
+      if (history.state?.overlay || (location.hash.startsWith('#/ajustes') && window.matchMedia('(min-width: 768px)').matches)) return;
       const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
       if ((e.key === '/' && plain) || (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey))) {
         e.preventDefault();

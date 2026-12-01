@@ -116,3 +116,10 @@
 - Probado en navegador: 6 tipos sin mover el encuadre ni errores; 3 paneles con todo activo; tema claro + azul-naranja aplicados a gráfico/lista/cabecera y mantenidos al recargar; móvil con leyenda plegada y pestaña Ajustes; histórico hacia atrás 1000→2000 con 11 series sin errores.
 - Bugs de la prueba arreglados: interruptores desbordaban la hoja (faltaba `left-0` del círculo); MACD de BTC con 4 decimales; chips 1D/1S ocultos en móvil sin pista (degradado en el borde).
 - 85 tests; build 153 KB gzip JS.
+- **Revisión de código** (agente `general-purpose`, opus): 6 hallazgos, todos aplicados:
+  - Grave: `removeSeries` en lwc 5.3 borra un panel vacío → al cambiar de tipo con RSI/MACD y sin volumen el precio acababa en el panel del RSI. Arreglo: `panes()[0].setPreserveEmptyPane(true)`.
+  - Grave: `localization.priceFormatter` se aplica a TODAS las escalas (ejes RSI/MACD con decimales del precio). Arreglo: quitado; cada serie usa `priceFormat` `custom` con sus decimales (`priceFmt()`).
+  - Capa `settings` con ventana estrecha dejaba la app `inert` sin diálogo → el diálogo se pinta siempre que la capa exista.
+  - Atajos desactivados con el diálogo de Ajustes (ruta) abierto; `setHistory` limpia la cruz; `fromMarkets` se conserva al pasar por Ajustes (+1 test de router).
+  - Pendiente menor: las miniaturas de paleta en Ajustes usan siempre los colores del tema oscuro.
+- Comprobado en navegador con PEPE (sin volumen, RSI+MACD, cambio a Línea): precio en el panel 0, ejes RSI "80/45,26" y MACD con sus decimales. 86 tests; build OK.
