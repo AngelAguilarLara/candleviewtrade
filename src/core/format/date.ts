@@ -1,0 +1,65 @@
+import { deviceTimeZone } from '../time';
+
+const LOCALE = 'es-ES';
+
+type Kind = 'year' | 'month' | 'day' | 'time' | 'seconds' | 'full' | 'date';
+
+const OPTS: Record<Kind, Intl.DateTimeFormatOptions> = {
+  year: { year: 'numeric' },
+  month: { month: 'short' },
+  day: { day: 'numeric', month: 'short' },
+  time: { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' },
+  seconds: { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' },
+  full: { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' },
+  date: { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' },
+};
+
+const cache = new Map<string, Intl.DateTimeFormat>();
+function dtf(kind: Kind, utc: boolean): Intl.DateTimeFormat {
+  const key = `${kind}|${utc}`;
+  let f = cache.get(key);
+  if (!f) {
+    f = new Intl.DateTimeFormat(LOCALE, { ...OPTS[kind], timeZone: utc ? 'UTC' : deviceTimeZone });
+    cache.set(key, f);
+  }
+  return f;
+}
+
+/**
+ * Fecha/hora de una vela a partir de su tiempo real (UTC).
+ * Velas diarias+ en UTC (así no se desplaza el día); intradía en hora local.
+ */
+export function formatCandleTime(seconds: number, dailyOrMore: boolean): string {
+  const d = new Date(seconds * 1000);
+  return dailyOrMore ? dtf('date', true).format(d) : dtf('full', false).format(d);
+}
+
+/**
+ * Para el gráfico: los tiempos ya vienen desplazados a hora local (ver core/time.ts),
+ * así que siempre se formatean como UTC.
+ */
+export function formatChartTime(chartSeconds: number, dailyOrMore: boolean): string {
+  return dtf(dailyOrMore ? 'date' : 'full', true).format(new Date(chartSeconds * 1000));
+}
+
+/** Marcas del eje temporal (tipos = TickMarkType de lightweight-charts). Tiempos de gráfico → UTC. */
+export function formatTickMark(chartSeconds: number, tickMarkType: number): string {
+  const d = new Date(chartSeconds * 1000);
+  switch (tickMarkType) {
+    case 0:
+      return dtf('year', true).format(d);
+    case 1:
+      return dtf('month', true).format(d);
+    case 2:
+      return dtf('day', true).format(d);
+    case 4:
+      return dtf('seconds', true).format(d);
+    default:
+      return dtf('time', true).format(d);
+  }
+}
+
+/** "18:42" en hora local, para "datos de HH:MM". */
+export function formatClock(ms: number): string {
+  return dtf('time', false).format(new Date(ms));
+}
