@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { Candle, ConnectionStatus, SymbolMeta, Ticker24h } from '../core/types';
+import type { LegendValues } from '../chart/indicatorEngine';
 
 /**
  * Estado del mercado en vivo, fuera de React/Zustand: se actualiza con cada tick
@@ -13,6 +14,8 @@ export interface LiveMarket {
   last: Candle | null;
   /** Vela bajo la cruz (null si no hay cruz). */
   hover: Candle | null;
+  /** Valores de indicadores para la leyenda (bajo la cruz o de la última vela). */
+  legend: LegendValues | null;
   lastUpdate: number | null;
   error: string | null;
 }
@@ -24,6 +27,7 @@ const initial: LiveMarket = {
   ticker: null,
   last: null,
   hover: null,
+  legend: null,
   lastUpdate: null,
   error: null,
 };

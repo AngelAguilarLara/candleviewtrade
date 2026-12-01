@@ -7,6 +7,15 @@
     <meta name="description" content="Gráficos de velas en tiempo real de cripto, acciones y más." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>CandleViewTrade</title>
+    <script>
+    // Tema y paleta guardados antes del primer pintado (evita un destello del tema equivocado).
+    try {
+      var s = JSON.parse(localStorage.getItem('cvt:settings') || '{}').state || {};
+      if (s.theme === 'dark' || s.theme === 'light') document.documentElement.setAttribute('data-theme', s.theme);
+      if (s.palette === 'azul-naranja' || s.palette === 'turquesa-magenta')
+        document.documentElement.setAttribute('data-palette', s.palette);
+    } catch (e) {}
+  </script>
   </head>
   <body>
     <div id="root"></div>

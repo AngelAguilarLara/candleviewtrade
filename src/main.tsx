@@ -3,7 +3,11 @@ import { createRoot } from 'react-dom/client';
 import './styles/app.css';
 import App from './App';
 import { initRouter } from './app/router';
+import { initTheme } from './app/theme';
 import { useAppStore } from './state/appStore';
+
+// Tema y paleta antes de pintar (sin parpadeo de colores).
+initTheme();
 
 // Ruta inicial antes del primer render: sin enlace, se abre el último gráfico usado.
 const { symbol, timeframe } = useAppStore.getState();

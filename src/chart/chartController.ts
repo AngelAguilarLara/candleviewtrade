@@ -1,15 +1,21 @@
 import {
+  AreaSeries,
+  BarSeries,
   CandlestickSeries,
   ColorType,
   CrosshairMode,
   HistogramSeries,
+  LastPriceAnimationMode,
+  LineSeries,
   LineStyle,
   TrackingModeExitMode,
   createChart,
-  type CandlestickData,
-  type HistogramData,
+  createTextWatermark,
   type IChartApi,
+  type IPriceLine,
   type ISeriesApi,
+  type ITextWatermarkPluginApi,
+  type SeriesType,
   type Time,
   type UTCTimestamp,
 } from 'lightweight-charts';
@@ -18,11 +24,18 @@ import { isDailyOrMore } from '../core/types';
 import { formatPrice } from '../core/format/price';
 import { formatChartTime, formatTickMark } from '../core/format/date';
 import { fromChartTime, toChartTime } from '../core/time';
+import { macdPrecision, type Series } from '../core/indicators';
+import type { ChartType } from '../state/settingsStore';
+import { IndicatorEngine, layoutPanes, mergeCandles, type Enabled, type LegendValues } from './indicatorEngine';
 import { readChartColors, type ChartColors } from './theme';
 
+export type { LegendValues } from './indicatorEngine';
+
 export interface ChartCallbacks {
-  /** Vela bajo la cruz (con su tiempo real UTC), o null al salir. */
+  /** Vela REAL bajo la cruz (también con Heikin-Ashi o línea), o null al salir. */
   onHover?: (c: Candle | null) => void;
+  /** Valores para la leyenda: bajo la cruz o, sin cruz, de la última vela. Agrupado por fotograma. */
+  onLegend?: (v: LegendValues | null) => void;
   /** true cuando el usuario se ha desplazado al pasado (mostrar botón "Ahora"). */
   onScrolledAway?: (away: boolean) => void;
   /**
@@ -39,30 +52,60 @@ export const OLDER_PAGE = 1000;
 /** Tope de velas en memoria (móviles). */
 const MAX_BARS = 20_000;
 
+const NO_INDICATORS: Enabled = { volume: false, sma: false, ema: false, bb: false, rsi: false, macd: false };
+
+type LineApi = ISeriesApi<'Line'>;
+
+/**
+ * Formato de precio por serie (es-ES, decimales propios). Se usa en vez de
+ * `localization.priceFormatter`, que lwc aplicaría a TODAS las escalas (RSI y MACD incluidos).
+ */
+function priceFmt(decimals: number, minMove = 10 ** -decimals) {
+  return { type: 'custom' as const, minMove, formatter: (p: number) => formatPrice(p, decimals) };
+}
+
+/** Puntos con valor o hueco (`{time}`) para que todas las series compartan el eje. */
+function linePoint(time: number, v: number | undefined) {
+  return v === undefined ? { time: time as UTCTimestamp } : { time: time as UTCTimestamp, value: v };
+}
+
 /**
  * Único módulo que toca lightweight-charts. Recibe velas (tiempo real UTC) y las pinta,
  * como mucho una vez por fotograma. Internamente las velas intradía se desplazan a hora
  * local para que las marcas de día caigan a medianoche local (ver core/time.ts).
+ *
+ * Todo se indexa igual: `data[i]` (velas reales), `times[i]` (tiempo de gráfico) y los arrays
+ * del motor de indicadores. El índice lógico de lwc coincide con `i` porque la serie principal
+ * tiene un punto por vela.
  */
 export class ChartController {
   private chart: IChartApi;
-  private candles: ISeriesApi<'Candlestick'>;
-  private volume: ISeriesApi<'Histogram'>;
+  private main: ISeriesApi<SeriesType>;
+  private chartType: ChartType = 'candles';
+  private volume: ISeriesApi<'Histogram'> | null = null;
+  private overlays: { ema?: LineApi; sma?: LineApi; bbUpper?: LineApi; bbMid?: LineApi; bbLower?: LineApi } = {};
+  private subs: { rsi?: LineApi; macd?: LineApi; signal?: LineApi; hist?: ISeriesApi<'Histogram'> } = {};
+  private rsiGuides: IPriceLine[] = [];
+  private watermark: ITextWatermarkPluginApi<Time> | null = null;
+  private watermarkText = '';
   private colors: ChartColors;
   private precision = 2;
+  private minMove = 0.01;
   private dailyOrMore = false;
+  private enabled: Enabled = { ...NO_INDICATORS, volume: true };
+  private readonly engine = new IndicatorEngine();
   private pending = new Map<number, Candle>();
   private frame: number | null = null;
   private resizeFrame: number | null = null;
-  /** Última vela pintada (tiempo de gráfico). */
-  private lastChartTime = -Infinity;
+  private legendFrame: number | null = null;
+  private hoverIndex: number | null = null;
   private away = false;
-  private barCount = 0;
   private needsInitialRange = false;
   private destroyed = false;
   private resizeObserver: ResizeObserver;
-  /** Copia de las velas pintadas, para recolorear el volumen al cambiar de tema. */
+  /** Velas reales y su tiempo de gráfico, en paralelo. */
   private data: Candle[] = [];
+  private times: number[] = [];
   private utcToChart = new Map<number, number>();
   private chartToUtc = new Map<number, number>();
   private lastUtcMapped = -Infinity;
@@ -76,12 +119,14 @@ export class ChartController {
   /** Tras un fallo al pedir histórico: no reintentar antes de esta hora (backoff 2 s → 30 s). */
   private olderRetryAt = 0;
   private olderFailures = 0;
+  private readonly touch: boolean;
 
   constructor(
     container: HTMLElement,
     private readonly cb: ChartCallbacks = {},
   ) {
     this.colors = readChartColors();
+    this.touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
     const c = this.colors;
     this.chart = createChart(container, {
       autoSize: true,
@@ -91,10 +136,13 @@ export class ChartController {
         fontFamily: 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
         fontSize: 11,
         attributionLogo: true,
+        // En táctil no se redimensionan paneles (evita arrastres accidentales).
+        panes: { enableResize: !this.touch, separatorColor: c.border, separatorHoverColor: c.grid },
       },
       grid: { vertLines: { color: c.grid }, horzLines: { color: c.grid } },
       crosshair: {
-        mode: CrosshairMode.Normal,
+        // En táctil la cruz se pega a los OHLC: es más fácil apuntar con el dedo.
+        mode: this.touch ? CrosshairMode.MagnetOHLC : CrosshairMode.Normal,
         vertLine: { color: c.crosshair, style: LineStyle.Dashed, labelBackgroundColor: c.accent },
         horzLine: { color: c.crosshair, style: LineStyle.Dashed, labelBackgroundColor: c.accent },
       },
@@ -108,7 +156,6 @@ export class ChartController {
       },
       localization: {
         locale: 'es-ES',
-        priceFormatter: (p: number) => formatPrice(p, this.precision),
         timeFormatter: (time: Time) => formatChartTime(time as number, this.dailyOrMore),
       },
       // Táctil: pulsación larga activa la cruz; el siguiente toque la quita. Arrastre con inercia.
@@ -117,37 +164,22 @@ export class ChartController {
       handleScale: { axisPressedMouseMove: true, pinch: true, mouseWheel: true },
     });
 
-    this.candles = this.chart.addSeries(CandlestickSeries, {
-      upColor: c.up,
-      downColor: c.down,
-      borderVisible: false,
-      wickUpColor: c.up,
-      wickDownColor: c.down,
-      priceLineColor: c.accent,
-      priceLineStyle: LineStyle.Dotted,
-    });
-
-    this.volume = this.chart.addSeries(HistogramSeries, {
-      priceScaleId: 'vol',
-      priceFormat: { type: 'volume' },
-      lastValueVisible: false,
-      priceLineVisible: false,
-    });
-    this.chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 }, visible: false });
+    // El panel principal no debe desaparecer al quitar su serie (cambio de tipo con RSI/MACD activos
+    // y sin volumen): si no, el precio acabaría en el panel del RSI y se perdería la marca de agua.
+    this.chart.panes()[0].setPreserveEmptyPane(true);
+    this.main = this.createMain('candles');
+    this.applyVolume(true);
 
     this.chart.subscribeCrosshairMove((param) => {
-      if (!param.time || !param.point) return this.cb.onHover?.(null);
-      const d = param.seriesData.get(this.candles) as CandlestickData | undefined;
-      const v = param.seriesData.get(this.volume) as HistogramData | undefined;
-      if (!d || d.open === undefined) return this.cb.onHover?.(null);
-      this.cb.onHover?.({
-        time: this.fromChart(d.time as number),
-        open: d.open,
-        high: d.high,
-        low: d.low,
-        close: d.close,
-        volume: v?.value ?? 0,
-      });
+      const i = param.point && param.logical !== undefined ? Math.round(param.logical) : -1;
+      if (i < 0 || i >= this.data.length) {
+        this.hoverIndex = null;
+        this.cb.onHover?.(null);
+      } else {
+        this.hoverIndex = i;
+        this.cb.onHover?.(this.data[i]);
+      }
+      this.scheduleLegend();
     });
 
     this.resizeObserver = new ResizeObserver(() => {
@@ -175,6 +207,8 @@ export class ChartController {
     return this.chart;
   }
 
+  // ---------------------------------------------------------------- tiempo
+
   /**
    * Tiempo real → tiempo de gráfico, estrictamente creciente. Al atrasar la hora (fin del horario
    * de verano) dos horas UTC caen en la misma hora local: la segunda se coloca 1 s después para
@@ -195,7 +229,8 @@ export class ChartController {
     return t;
   }
 
-  private fromChart(t: number): number {
+  /** Solo para depuración / pruebas: tiempo de gráfico → UTC. */
+  fromChart(t: number): number {
     if (this.dailyOrMore) return t;
     return this.chartToUtc.get(t) ?? fromChartTime(t);
   }
@@ -207,16 +242,286 @@ export class ChartController {
     this.lastChartMapped = -Infinity;
   }
 
-  private candleBar(c: Candle): CandlestickData<UTCTimestamp> {
-    return { time: this.toChart(c.time) as UTCTimestamp, open: c.open, high: c.high, low: c.low, close: c.close };
+  /** Reconstruye todos los tiempos de gráfico en orden (tras cargar o anteponer histórico). */
+  private rebuildTimes() {
+    this.resetTimeMap();
+    this.times = this.data.map((c) => this.toChart(c.time));
   }
 
-  private volumeBar(c: Candle): HistogramData<UTCTimestamp> {
+  // ---------------------------------------------------------------- series
+
+  private createMain(type: ChartType): ISeriesApi<SeriesType> {
+    const c = this.colors;
+    const priceFormat = priceFmt(this.precision, this.minMove);
+    const common = { priceFormat, priceLineColor: c.accent, priceLineStyle: LineStyle.Dotted };
+    let s: ISeriesApi<SeriesType>;
+    switch (type) {
+      case 'bars':
+        s = this.chart.addSeries(BarSeries, { ...common, upColor: c.up, downColor: c.down, thinBars: false }, 0);
+        break;
+      case 'line':
+        s = this.chart.addSeries(
+          LineSeries,
+          { ...common, color: c.accent, lineWidth: 2, lastPriceAnimation: LastPriceAnimationMode.OnDataUpdate },
+          0,
+        );
+        break;
+      case 'area':
+        s = this.chart.addSeries(
+          AreaSeries,
+          {
+            ...common,
+            lineColor: c.accent,
+            topColor: c.accentFill,
+            bottomColor: 'rgba(0, 0, 0, 0)',
+            lineWidth: 2,
+            lastPriceAnimation: LastPriceAnimationMode.OnDataUpdate,
+          },
+          0,
+        );
+        break;
+      default:
+        s = this.chart.addSeries(CandlestickSeries, { ...common, ...this.candleColors(type) }, 0);
+    }
+    // La serie principal debajo de las medias y bandas.
+    s.setSeriesOrder(0);
+    return s;
+  }
+
+  private candleColors(type: ChartType) {
+    const c = this.colors;
+    if (type === 'hollow') {
+      // Subida hueca, bajada rellena: la forma también distingue (daltonismo).
+      return {
+        upColor: 'rgba(0, 0, 0, 0)',
+        downColor: c.down,
+        borderVisible: true,
+        borderUpColor: c.up,
+        borderDownColor: c.down,
+        wickUpColor: c.up,
+        wickDownColor: c.down,
+      };
+    }
     return {
-      time: this.toChart(c.time) as UTCTimestamp,
+      upColor: c.up,
+      downColor: c.down,
+      borderVisible: false,
+      wickUpColor: c.up,
+      wickDownColor: c.down,
+    };
+  }
+
+  /** Punto de la serie principal para la vela i según el tipo de gráfico. */
+  private mainPoint(i: number) {
+    const time = this.times[i] as UTCTimestamp;
+    const t = this.chartType;
+    if (t === 'line' || t === 'area') return { time, value: this.data[i].close };
+    const c = t === 'heikin' ? this.engine.ha[i] : this.data[i];
+    return { time, open: c.open, high: c.high, low: c.low, close: c.close };
+  }
+
+  private volumePoint(i: number) {
+    const c = this.data[i];
+    return {
+      time: this.times[i] as UTCTimestamp,
       value: c.volume,
       color: c.close >= c.open ? this.colors.upMuted : this.colors.downMuted,
     };
+  }
+
+  private histPoint(i: number) {
+    const h = this.engine.macd.hist[i];
+    if (h === undefined) return { time: this.times[i] as UTCTimestamp };
+    return { time: this.times[i] as UTCTimestamp, value: h, color: h >= 0 ? this.colors.upMuted : this.colors.downMuted };
+  }
+
+  /** Pares (serie, array de valores) de las líneas activas, para pintar en bloque. */
+  private lineBindings(): [LineApi, Series][] {
+    const e = this.engine;
+    const o = this.overlays;
+    const s = this.subs;
+    const out: [LineApi | undefined, Series][] = [
+      [o.ema, e.ema],
+      [o.sma, e.sma],
+      [o.bbUpper, e.bb.upper],
+      [o.bbMid, e.bb.mid],
+      [o.bbLower, e.bb.lower],
+      [s.rsi, e.rsi.out],
+      [s.macd, e.macd.macd],
+      [s.signal, e.macd.signal],
+    ];
+    return out.filter((b): b is [LineApi, Series] => !!b[0]);
+  }
+
+  private setAllData() {
+    const n = this.data.length;
+    const idx = Array.from({ length: n }, (_, i) => i);
+    this.main.setData(idx.map((i) => this.mainPoint(i)));
+    this.volume?.setData(idx.map((i) => this.volumePoint(i)));
+    for (const [series, values] of this.lineBindings()) series.setData(idx.map((i) => linePoint(this.times[i], values[i])));
+    this.subs.hist?.setData(idx.map((i) => this.histPoint(i)));
+  }
+
+  /** Actualiza en vivo los puntos desde `from` hasta el final, en orden, en todas las series. */
+  private updateFrom(from: number) {
+    const bindings = this.lineBindings();
+    for (let i = from; i < this.data.length; i++) {
+      this.main.update(this.mainPoint(i));
+      this.volume?.update(this.volumePoint(i));
+      for (const [series, values] of bindings) series.update(linePoint(this.times[i], values[i]));
+      this.subs.hist?.update(this.histPoint(i));
+    }
+  }
+
+  private lineOptions(color: string, extra: Record<string, unknown> = {}) {
+    return {
+      color,
+      lineWidth: 1 as const,
+      lastValueVisible: false,
+      priceLineVisible: false,
+      crosshairMarkerVisible: false,
+      priceFormat: priceFmt(this.precision, this.minMove),
+      ...extra,
+    };
+  }
+
+  private applyVolume(on: boolean) {
+    if (on && !this.volume) {
+      this.volume = this.chart.addSeries(
+        HistogramSeries,
+        { priceScaleId: 'vol', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false },
+        0,
+      );
+      this.chart.priceScale('vol', 0).applyOptions({ scaleMargins: { top: 0.82, bottom: 0 }, visible: false });
+    } else if (!on && this.volume) {
+      this.chart.removeSeries(this.volume);
+      this.volume = null;
+    }
+    // Sin volumen no hace falta reservar el hueco inferior.
+    this.main.priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: on ? 0.22 : 0.08 } });
+  }
+
+  private applyOverlays() {
+    const c = this.colors;
+    const o = this.overlays;
+    const e = this.enabled;
+    const sync = (key: keyof typeof o, want: boolean, make: () => LineApi) => {
+      if (want && !o[key]) o[key] = make();
+      else if (!want && o[key]) {
+        this.chart.removeSeries(o[key]!);
+        delete o[key];
+      }
+    };
+    sync('ema', e.ema, () => this.chart.addSeries(LineSeries, this.lineOptions(c.ema, { lineWidth: 2 }), 0));
+    sync('sma', e.sma, () => this.chart.addSeries(LineSeries, this.lineOptions(c.sma, { lineWidth: 2 }), 0));
+    sync('bbUpper', e.bb, () => this.chart.addSeries(LineSeries, this.lineOptions(c.bb), 0));
+    sync('bbMid', e.bb, () =>
+      this.chart.addSeries(LineSeries, this.lineOptions(c.bb, { lineStyle: LineStyle.Dotted }), 0),
+    );
+    sync('bbLower', e.bb, () => this.chart.addSeries(LineSeries, this.lineOptions(c.bb), 0));
+  }
+
+  /**
+   * Paneles inferiores: se quitan todos y se recrean en orden fijo (RSI, MACD). Los índices de
+   * panel de lwc cambian al desaparecer uno, así que es más fiable que moverlos.
+   */
+  private rebuildSubPanes() {
+    for (const s of Object.values(this.subs)) if (s) this.chart.removeSeries(s);
+    this.subs = {};
+    this.rsiGuides = [];
+    const c = this.colors;
+    const layout = layoutPanes(this.enabled);
+    if (layout.rsi !== undefined) {
+      const rsi = this.chart.addSeries(
+        LineSeries,
+        this.lineOptions(c.rsi, {
+          lineWidth: 2,
+          lastValueVisible: true,
+          priceFormat: priceFmt(2),
+          // Escala fija 0–100 (no salta al cambiar el valor).
+          autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }),
+        }),
+        layout.rsi,
+      );
+      this.rsiGuides = [70, 30].map((price) =>
+        rsi.createPriceLine({ price, color: c.guide, lineStyle: LineStyle.Dashed, lineWidth: 1, axisLabelVisible: false }),
+      );
+      this.subs.rsi = rsi;
+    }
+    if (layout.macd !== undefined) {
+      // Precisión extra: con precios como 0,00001 el MACD sería "0,00".
+      const fmt = priceFmt(macdPrecision(this.precision));
+      this.subs.hist = this.chart.addSeries(
+        HistogramSeries,
+        { priceFormat: fmt, lastValueVisible: false, priceLineVisible: false },
+        layout.macd,
+      );
+      this.subs.macd = this.chart.addSeries(
+        LineSeries,
+        this.lineOptions(c.macd, { lineWidth: 2, lastValueVisible: true, priceFormat: fmt }),
+        layout.macd,
+      );
+      this.subs.signal = this.chart.addSeries(
+        LineSeries,
+        this.lineOptions(c.signal, { lineStyle: LineStyle.Dashed, priceFormat: fmt }),
+        layout.macd,
+      );
+    }
+    // Reparto de alto: principal 3, cada panel inferior 1 (≥ 60 % para el principal con 2 paneles).
+    const panes = this.chart.panes();
+    panes[0]?.setStretchFactor(3);
+    for (let p = 1; p < panes.length; p++) panes[p].setStretchFactor(1);
+  }
+
+  // ---------------------------------------------------------------- API pública
+
+  /** Cambia el tipo de gráfico sin mover el encuadre. */
+  setChartType(type: ChartType) {
+    if (this.destroyed || type === this.chartType) return;
+    const ts = this.chart.timeScale();
+    const range = this.data.length ? ts.getVisibleLogicalRange() : null;
+    this.chart.removeSeries(this.main);
+    this.chartType = type;
+    this.main = this.createMain(type);
+    this.applyVolume(!!this.volume);
+    if (type === 'heikin') this.engine.compute(this.data, this.data.length, this.enabled, true);
+    if (this.data.length) this.main.setData(this.data.map((_, i) => this.mainPoint(i)));
+    if (range) ts.setVisibleLogicalRange(range);
+  }
+
+  /** Activa/desactiva indicadores. Solo crea/quita las series que cambian. */
+  setIndicators(next: Enabled) {
+    if (this.destroyed) return;
+    const prev = this.enabled;
+    this.enabled = { ...next };
+    const n = this.data.length;
+    // Los recién activados tienen el array vacío → el motor los calcula enteros.
+    this.engine.compute(this.data, n, this.enabled, this.chartType === 'heikin');
+    const idx = Array.from({ length: n }, (_, i) => i);
+
+    if (prev.volume !== next.volume) {
+      this.applyVolume(next.volume);
+      if (next.volume) this.volume!.setData(idx.map((i) => this.volumePoint(i)));
+    }
+
+    const before = new Set(Object.values(this.overlays));
+    this.applyOverlays();
+    for (const s of Object.values(this.overlays)) {
+      if (!s || before.has(s)) continue;
+      const values = this.lineBindings().find(([api]) => api === s)?.[1];
+      if (values) s.setData(idx.map((i) => linePoint(this.times[i], values[i])));
+    }
+
+    if (prev.rsi !== next.rsi || prev.macd !== next.macd) {
+      this.rebuildSubPanes();
+      for (const [series, values] of this.lineBindings()) {
+        if (series === this.subs.rsi || series === this.subs.macd || series === this.subs.signal) {
+          series.setData(idx.map((i) => linePoint(this.times[i], values[i])));
+        }
+      }
+      this.subs.hist?.setData(idx.map((i) => this.histPoint(i)));
+    }
+    this.scheduleLegend();
   }
 
   /** Nuevo símbolo o temporalidad: vacía el gráfico hasta que llegue su histórico. */
@@ -229,15 +534,29 @@ export class ChartController {
     this.frame = null;
     this.resetTimeMap();
     this.data = [];
-    this.barCount = 0;
-    this.lastChartTime = -Infinity;
+    this.times = [];
+    this.engine.clear();
+    this.hoverIndex = null;
     this.loadingOlder = false;
     this.historyComplete = false;
     this.olderRetryAt = 0;
     this.olderFailures = 0;
-    this.candles.setData([]);
-    this.volume.setData([]);
+    this.setAllData();
     this.chart.applyOptions({ timeScale: { timeVisible: !this.dailyOrMore } });
+    this.scheduleLegend();
+  }
+
+  /** Marca de agua tenue con el mercado y la temporalidad (p. ej. "BTC/USDT · 1h"). */
+  setWatermark(text: string) {
+    if (this.destroyed) return;
+    this.watermarkText = text;
+    const options = {
+      horzAlign: 'center' as const,
+      vertAlign: 'center' as const,
+      lines: [{ text, color: this.colors.grid, fontSize: this.touch ? 28 : 40, fontStyle: '600' }],
+    };
+    if (!this.watermark) this.watermark = createTextWatermark(this.chart.panes()[0], options);
+    else this.watermark.applyOptions(options);
   }
 
   /**
@@ -249,6 +568,7 @@ export class ChartController {
     this.active = active;
     if (!active) {
       this.chart.clearCrosshairPosition();
+      this.hoverIndex = null;
       this.cb.onHover?.(null);
     } else if (this.pending.size && this.frame === null) {
       this.frame = requestAnimationFrame(this.flush);
@@ -256,22 +576,30 @@ export class ChartController {
   }
 
   setMeta(meta: SymbolMeta) {
+    if (this.destroyed) return;
     this.precision = meta.precision;
-    this.candles.applyOptions({
-      priceFormat: { type: 'price', precision: meta.precision, minMove: meta.minMove },
-    });
+    this.minMove = meta.minMove;
+    const priceFormat = priceFmt(meta.precision, meta.minMove);
+    this.main.applyOptions({ priceFormat });
+    for (const s of Object.values(this.overlays)) s?.applyOptions({ priceFormat });
+    if (this.subs.macd) {
+      const fmt = priceFmt(macdPrecision(meta.precision));
+      for (const s of [this.subs.macd, this.subs.signal, this.subs.hist]) s?.applyOptions({ priceFormat: fmt });
+    }
   }
 
   setHistory(candles: Candle[]) {
     if (this.destroyed) return;
     this.gen++;
+    // Los índices cambian: la cruz anterior ya no apunta a la misma vela.
+    this.hoverIndex = null;
+    this.chart.clearCrosshairPosition();
     this.pending.clear();
-    this.resetTimeMap();
     this.data = candles.slice();
-    this.candles.setData(candles.map((c) => this.candleBar(c)));
-    this.volume.setData(candles.map((c) => this.volumeBar(c)));
-    this.lastChartTime = candles.length ? this.toChart(candles.at(-1)!.time) : -Infinity;
-    this.barCount = candles.length;
+    this.rebuildTimes();
+    this.engine.clear();
+    this.engine.compute(this.data, 0, this.enabled, this.chartType === 'heikin');
+    this.setAllData();
     this.loadingOlder = false;
     this.historyComplete = false;
     this.olderRetryAt = 0;
@@ -283,6 +611,7 @@ export class ChartController {
       this.cb.onScrolledAway?.(false);
     }
     this.applyInitialRange();
+    this.scheduleLegend();
   }
 
   private maybeRequestOlder() {
@@ -290,7 +619,7 @@ export class ChartController {
     if (Date.now() < this.olderRetryAt) return;
     const range = this.chart.timeScale().getVisibleLogicalRange();
     if (!range) return;
-    const info = this.candles.barsInLogicalRange(range);
+    const info = this.main.barsInLogicalRange(range);
     if (!info || info.barsBefore >= OLDER_THRESHOLD) return;
     if (this.data.length >= MAX_BARS) {
       this.historyComplete = true;
@@ -319,13 +648,15 @@ export class ChartController {
     const before = ts.getVisibleLogicalRange();
     // Aplicar antes lo pendiente en vivo para no perderlo con el setData.
     if (this.frame !== null) cancelAnimationFrame(this.frame);
+    this.frame = null;
     if (this.pending.size) this.flush();
     this.data = [...add, ...this.data];
-    this.resetTimeMap();
-    this.candles.setData(this.data.map((c) => this.candleBar(c)));
-    this.volume.setData(this.data.map((c) => this.volumeBar(c)));
-    this.lastChartTime = this.toChart(this.data.at(-1)!.time);
-    this.barCount = this.data.length;
+    // Índices desplazados y mapa de tiempos (cambio de hora) → recalcular todo desde 0.
+    this.rebuildTimes();
+    this.engine.clear();
+    this.engine.compute(this.data, 0, this.enabled, this.chartType === 'heikin');
+    this.setAllData();
+    if (this.hoverIndex !== null) this.hoverIndex += add.length;
     const after = ts.getVisibleLogicalRange();
     // Si lwc no ha compensado las barras añadidas por la izquierda, se desplaza a mano.
     if (before && after && Math.abs(after.from - before.from) < 0.5) {
@@ -347,13 +678,13 @@ export class ChartController {
    * Si el gráfico aún no tiene ancho (pestaña oculta, panel plegado) se aplaza hasta que lo tenga.
    */
   private applyInitialRange() {
-    if (this.destroyed || !this.needsInitialRange || !this.barCount) return;
+    if (this.destroyed || !this.needsInitialRange || !this.data.length) return;
     // Ancho real del área de velas según lwc (su propio autoSize puede ir un fotograma por detrás).
     const width = this.chart.timeScale().width();
     if (width === 0) return;
     this.needsInitialRange = false;
     const bars = Math.max(30, Math.min(160, Math.round(width / 9)));
-    const n = this.barCount;
+    const n = this.data.length;
     this.chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - bars), to: n + 5 });
   }
 
@@ -366,49 +697,67 @@ export class ChartController {
 
   private flush = () => {
     this.frame = null;
-    if (this.destroyed) return;
-    const items = [...this.pending.values()].sort((a, b) => a.time - b.time);
+    if (this.destroyed || !this.pending.size) return;
+    const items = [...this.pending.values()];
     this.pending.clear();
-    for (const c of items) {
-      const t = this.toChart(c.time);
-      if (t < this.lastChartTime) continue; // lwc solo admite actualizar la última vela o añadir
-      this.candles.update(this.candleBar(c));
-      this.volume.update(this.volumeBar(c));
-      if (t > this.lastChartTime) {
-        this.data.push(c);
-        this.barCount++;
-      } else {
-        this.data[this.data.length - 1] = c;
-      }
-      this.lastChartTime = t;
-    }
+    const from = mergeCandles(this.data, items);
+    if (from < 0) return;
+    // Tiempos de las velas nuevas (la actualizada conserva el suyo).
+    for (let i = this.times.length; i < this.data.length; i++) this.times.push(this.toChart(this.data[i].time));
+    this.engine.compute(this.data, from, this.enabled, this.chartType === 'heikin');
+    this.updateFrom(from);
+    if (this.hoverIndex === null) this.scheduleLegend();
   };
+
+  private scheduleLegend() {
+    if (this.legendFrame !== null || this.destroyed) return;
+    this.legendFrame = requestAnimationFrame(() => {
+      this.legendFrame = null;
+      if (this.destroyed) return;
+      const i = this.hoverIndex ?? this.data.length - 1;
+      this.cb.onLegend?.(i >= 0 ? this.engine.valuesAt(this.data, i, this.enabled) : null);
+    });
+  }
 
   scrollToNow() {
     if (!this.destroyed) this.chart.timeScale().scrollToRealTime();
   }
 
-  /** Reaplica todos los colores tras cambiar de tema (incluidas las barras de volumen). */
+  /** Reaplica todos los colores tras cambiar de tema o paleta. */
   refreshTheme() {
     if (this.destroyed) return;
     this.colors = readChartColors();
     const c = this.colors;
     this.chart.applyOptions({
-      layout: { background: { type: ColorType.Solid, color: c.bg }, textColor: c.textMuted },
+      layout: {
+        background: { type: ColorType.Solid, color: c.bg },
+        textColor: c.textMuted,
+        panes: { separatorColor: c.border, separatorHoverColor: c.grid },
+      },
       grid: { vertLines: { color: c.grid }, horzLines: { color: c.grid } },
       crosshair: {
         vertLine: { color: c.crosshair, labelBackgroundColor: c.accent },
         horzLine: { color: c.crosshair, labelBackgroundColor: c.accent },
       },
     });
-    this.candles.applyOptions({
-      upColor: c.up,
-      downColor: c.down,
-      wickUpColor: c.up,
-      wickDownColor: c.down,
-      priceLineColor: c.accent,
-    });
-    this.volume.setData(this.data.map((d) => this.volumeBar(d)));
+    const t = this.chartType;
+    if (t === 'line') this.main.applyOptions({ color: c.accent, priceLineColor: c.accent });
+    else if (t === 'area') this.main.applyOptions({ lineColor: c.accent, topColor: c.accentFill, priceLineColor: c.accent });
+    else if (t === 'bars') this.main.applyOptions({ upColor: c.up, downColor: c.down, priceLineColor: c.accent });
+    else this.main.applyOptions({ ...this.candleColors(t), priceLineColor: c.accent });
+    const o = this.overlays;
+    o.ema?.applyOptions({ color: c.ema });
+    o.sma?.applyOptions({ color: c.sma });
+    for (const s of [o.bbUpper, o.bbMid, o.bbLower]) s?.applyOptions({ color: c.bb });
+    this.subs.rsi?.applyOptions({ color: c.rsi });
+    for (const g of this.rsiGuides) g.applyOptions({ color: c.guide });
+    this.subs.macd?.applyOptions({ color: c.macd });
+    this.subs.signal?.applyOptions({ color: c.signal });
+    // Volumen e histograma llevan color por barra: hay que volver a pasar los datos.
+    const idx = this.data.map((_, i) => i);
+    this.volume?.setData(idx.map((i) => this.volumePoint(i)));
+    this.subs.hist?.setData(idx.map((i) => this.histPoint(i)));
+    if (this.watermarkText) this.setWatermark(this.watermarkText);
   }
 
   destroy() {
@@ -416,6 +765,7 @@ export class ChartController {
     this.resizeObserver.disconnect();
     if (this.frame !== null) cancelAnimationFrame(this.frame);
     if (this.resizeFrame !== null) cancelAnimationFrame(this.resizeFrame);
+    if (this.legendFrame !== null) cancelAnimationFrame(this.legendFrame);
     this.chart.remove();
   }
 }

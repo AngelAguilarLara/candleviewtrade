@@ -21,7 +21,11 @@ export function TimeframeChips({ value, onChange }: Props) {
   }, [onChange]);
 
   return (
-    <nav aria-label="Temporalidad" className="no-scrollbar flex gap-1.5 overflow-x-auto px-4 py-2">
+    <nav
+      aria-label="Temporalidad"
+      // En móvil no caben todas: el degradado del borde indica que se puede desplazar.
+      className="no-scrollbar flex gap-1.5 overflow-x-auto px-4 py-2 [mask-image:linear-gradient(to_right,black_82%,transparent)] sm:[mask-image:none]"
+    >
       {TIMEFRAMES.map((tf, i) => {
         const active = tf.id === value;
         return (

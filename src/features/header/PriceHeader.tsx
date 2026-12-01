@@ -17,10 +17,13 @@ export function PriceHeader({
   symbol,
   timeframe,
   onOpenSearch,
+  onOpenSettings,
 }: {
   symbol: string;
   timeframe: Timeframe;
   onOpenSearch: () => void;
+  /** Solo en escritorio (en móvil, Ajustes es una pestaña). */
+  onOpenSettings?: () => void;
 }) {
   const meta = useLiveMarket((s) => s.meta);
   const ticker = useLiveMarket((s) => s.ticker);
@@ -72,7 +75,23 @@ export function PriceHeader({
           <StarButton symbol={marketId('BINANCE', symbol)} label={pair} focusable />
           {source ? <span className="hidden truncate text-xs text-muted sm:inline">{source}</span> : null}
         </div>
-        <StatusPill />
+        <div className="flex items-center gap-1">
+          <StatusPill />
+          {onOpenSettings ? (
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              title="Ajustes (,)"
+              aria-label="Ajustes"
+              className="grid size-9 place-items-center rounded-lg text-muted hover:bg-surface hover:text-text"
+            >
+              <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+                <circle cx="12" cy="12" r="3" />
+                <path d="M12 2.5v3M12 18.5v3M4.2 6.2l2.1 2.1M17.7 15.7l2.1 2.1M2.5 12h3M18.5 12h3M4.2 17.8l2.1-2.1M17.7 8.3l2.1-2.1" strokeLinecap="round" />
+              </svg>
+            </button>
+          ) : null}
+        </div>
       </div>
 
       <div className="flex min-h-[3.25rem] flex-wrap items-end gap-x-3 gap-y-0.5">

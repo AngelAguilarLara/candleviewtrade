@@ -3,10 +3,12 @@ import { TIMEFRAMES, type Timeframe } from './types';
 /**
  * Rutas con hash (funcionan en cualquier hosting estático y en la PWA):
  *   #/mercados
+ *   #/ajustes
  *   #/grafico/BINANCE:BTCUSDT?tf=1h
  */
 export type Route =
   | { view: 'markets' }
+  | { view: 'settings' }
   | { view: 'chart'; exchange: string; symbol: string; tf?: Timeframe };
 
 const SYMBOL_RE = /^[A-Z0-9]{2,30}$/;
@@ -27,6 +29,7 @@ export function parseRoute(hash: string): Route | null {
   }
   const view = segs[0]?.toLowerCase();
   if (view === 'mercados' || view === 'markets') return { view: 'markets' };
+  if (view === 'ajustes' || view === 'settings') return { view: 'settings' };
   if (view === 'grafico' || view === 'chart') {
     const raw = (segs[1] ?? '').toUpperCase();
     const [exchange, symbol] = raw.includes(':') ? raw.split(':', 2) : ['BINANCE', raw];
@@ -39,6 +42,7 @@ export function parseRoute(hash: string): Route | null {
 
 export function formatRoute(r: Route): string {
   if (r.view === 'markets') return '#/mercados';
+  if (r.view === 'settings') return '#/ajustes';
   const tf = r.tf ? `?tf=${r.tf}` : '';
   return `#/grafico/${r.exchange}:${r.symbol}${tf}`;
 }

@@ -1,6 +1,10 @@
 /*
  * Tokens de diseño: ÚNICA fuente de verdad de colores (la UI vía Tailwind @theme
  * y el gráfico vía chart/theme.ts con getComputedStyle). Siempre hex/rgba, nada de oklch.
+ *
+ * Tema: <html data-theme="dark|light"> fuerza uno; sin atributo se sigue al sistema.
+ * Paleta de subida/bajada: <html data-palette="azul-naranja|turquesa-magenta"> (por defecto verde-rojo).
+ * Indicadores: colores Okabe-Ito (seguros para daltonismo).
  */
 :root,
 :root[data-theme='dark'] {
@@ -18,13 +22,22 @@
   --down: #f0616d;
   --up-muted: rgba(46, 189, 133, 0.35);
   --down-muted: rgba(240, 97, 109, 0.35);
-  --up-flash: rgba(46, 189, 133, 0.22);
-  --down-flash: rgba(240, 97, 109, 0.22);
+  --up-flash: rgba(46, 189, 133, 0.16);
+  --down-flash: rgba(240, 97, 109, 0.16);
   --warn: #f5b041;
   --crosshair: rgba(160, 170, 190, 0.55);
   --focus: #a79bff;
+  --ind-sma: #f2c200;
+  --ind-ema: #56b4e9;
+  --ind-bb: #9b5de5;
+  --ind-rsi: #e69f00;
+  --ind-macd: #56b4e9;
+  --ind-signal: #e69f00;
+  --ind-guide: rgba(139, 150, 165, 0.45);
+  --accent-fill: rgba(139, 124, 246, 0.28);
 }
 
+/* Tema claro: por preferencia del sistema (sin forzar oscuro) o forzado. */
 @media (prefers-color-scheme: light) {
   :root:not([data-theme='dark']) {
     color-scheme: light;
@@ -41,10 +54,103 @@
     --down: #e0424f;
     --up-muted: rgba(8, 153, 129, 0.3);
     --down-muted: rgba(224, 66, 79, 0.3);
-    --up-flash: rgba(8, 153, 129, 0.16);
-    --down-flash: rgba(224, 66, 79, 0.16);
+    --up-flash: rgba(8, 153, 129, 0.14);
+    --down-flash: rgba(224, 66, 79, 0.14);
     --warn: #c27c0e;
     --crosshair: rgba(60, 72, 88, 0.45);
     --focus: #6d5ce8;
+    --ind-sma: #b45309;
+    --ind-ema: #0b7285;
+    --ind-bb: #7a4fd6;
+    --ind-rsi: #c2410c;
+    --ind-macd: #0072b2;
+    --ind-signal: #d55e00;
+    --ind-guide: rgba(95, 107, 122, 0.45);
+  --accent-fill: rgba(109, 92, 232, 0.2);
   }
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #fafbfc;
+  --surface: #ffffff;
+  --surface-2: #f1f3f6;
+  --border: #e3e7ec;
+  --grid: rgba(60, 72, 88, 0.07);
+  --text: #141a21;
+  --text-muted: #5f6b7a;
+  --accent: #6d5ce8;
+  --accent-2: #0d9488;
+  --up: #089981;
+  --down: #e0424f;
+  --up-muted: rgba(8, 153, 129, 0.3);
+  --down-muted: rgba(224, 66, 79, 0.3);
+  --up-flash: rgba(8, 153, 129, 0.14);
+  --down-flash: rgba(224, 66, 79, 0.14);
+  --warn: #c27c0e;
+  --crosshair: rgba(60, 72, 88, 0.45);
+  --focus: #6d5ce8;
+  --ind-sma: #b45309;
+  --ind-ema: #0b7285;
+  --ind-bb: #7a4fd6;
+  --ind-rsi: #c2410c;
+  --ind-macd: #0072b2;
+  --ind-signal: #d55e00;
+  --ind-guide: rgba(95, 107, 122, 0.45);
+  --accent-fill: rgba(109, 92, 232, 0.2);
+}
+
+/* ---------- Paletas de subida/bajada (daltonismo) ---------- */
+
+/* Azul-naranja (deuteranopía/protanopía). Oscuro: */
+:root[data-palette='azul-naranja'] {
+  --up: #56b4e9;
+  --down: #e69f00;
+  --up-muted: rgba(86, 180, 233, 0.35);
+  --down-muted: rgba(230, 159, 0, 0.35);
+  --up-flash: rgba(86, 180, 233, 0.16);
+  --down-flash: rgba(230, 159, 0, 0.16);
+}
+/* Turquesa-magenta (tritanopía). Oscuro: */
+:root[data-palette='turquesa-magenta'] {
+  --up: #2a9d8f;
+  --down: #ff5c8a;
+  --up-muted: rgba(42, 157, 143, 0.38);
+  --down-muted: rgba(255, 92, 138, 0.35);
+  --up-flash: rgba(42, 157, 143, 0.16);
+  --down-flash: rgba(255, 92, 138, 0.16);
+}
+/* Mismas paletas en claro (tonos más oscuros para contraste ≥ 3:1 sobre #fafbfc). */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark'])[data-palette='azul-naranja'] {
+    --up: #0072b2;
+    --down: #c2410c;
+    --up-muted: rgba(0, 114, 178, 0.3);
+    --down-muted: rgba(194, 65, 12, 0.3);
+    --up-flash: rgba(0, 114, 178, 0.14);
+    --down-flash: rgba(194, 65, 12, 0.14);
+  }
+  :root:not([data-theme='dark'])[data-palette='turquesa-magenta'] {
+    --up: #0b7285;
+    --down: #c2255c;
+    --up-muted: rgba(11, 114, 133, 0.3);
+    --down-muted: rgba(194, 37, 92, 0.3);
+    --up-flash: rgba(11, 114, 133, 0.14);
+    --down-flash: rgba(194, 37, 92, 0.14);
+  }
+}
+:root[data-theme='light'][data-palette='azul-naranja'] {
+  --up: #0072b2;
+  --down: #c2410c;
+  --up-muted: rgba(0, 114, 178, 0.3);
+  --down-muted: rgba(194, 65, 12, 0.3);
+  --up-flash: rgba(0, 114, 178, 0.14);
+  --down-flash: rgba(194, 65, 12, 0.14);
+}
+:root[data-theme='light'][data-palette='turquesa-magenta'] {
+  --up: #0b7285;
+  --down: #c2255c;
+  --up-muted: rgba(11, 114, 133, 0.3);
+  --down-muted: rgba(194, 37, 92, 0.3);
+  --up-flash: rgba(11, 114, 133, 0.14);
+  --down-flash: rgba(194, 37, 92, 0.14);
 }

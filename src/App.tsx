@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo } from 'react';
-import { closeOverlay, goToMarkets, navigate, openOverlay, useRouteState } from './app/router';
+import { closeOverlay, goToTab, navigate, openOverlay, useRouteState } from './app/router';
 import { ChartView } from './chart/ChartView';
 import { parseRoute } from './core/route';
 import type { Timeframe } from './core/types';
 import { ensureCatalog, ensureVolumes, setWatched, useMarkets } from './data/markets';
 import { PriceHeader } from './features/header/PriceHeader';
 import { BottomTabs, type Tab } from './features/nav/BottomTabs';
+import { ChartToolButtons, ChartTypeSheet, IndicatorsSheet } from './features/chartTools/ChartTools';
+import { SettingsView } from './features/settings/SettingsView';
+import { Sheet } from './ui/Sheet';
 import { SearchOverlay } from './features/search/SearchOverlay';
 import { TimeframeChips } from './features/timeframes/TimeframeChips';
 import { Watchlist } from './features/watchlist/Watchlist';
@@ -33,10 +36,15 @@ export default function App() {
   }, [chartRoute?.symbol, chartRoute?.tf]);
 
   const wide = useMediaQuery('(min-width: 768px)');
-  const tab: Tab = route?.view === 'markets' ? 'markets' : 'chart';
+  const tab: Tab = route?.view === 'markets' ? 'markets' : route?.view === 'settings' ? 'settings' : 'chart';
   const showMarkets = wide || tab === 'markets';
-  const chartHidden = !wide && tab === 'markets';
+  const showSettingsScreen = !wide && tab === 'settings';
+  const chartHidden = !wide && tab !== 'chart';
+  // Ajustes como diálogo: siempre que sea una capa (también en estrecho, p. ej. al girar una tablet),
+  // y en escritorio también desde la ruta #/ajustes.
+  const settingsDialog = overlay === 'settings' || (wide && tab === 'settings');
   const searchOpen = overlay === 'search';
+  const anyOverlay = !!overlay || settingsDialog;
 
   // Precios en vivo de los favoritos (el gráfico ya trae los suyos: no reconectar al cambiar de mercado).
   const favorites = useWatchlist((s) => s.favorites);
@@ -60,14 +68,23 @@ export default function App() {
     void ensureVolumes();
   }, []);
 
-  // "/" o Ctrl/⌘+K abren la búsqueda.
+  // Atajos: "/" o Ctrl/⌘+K búsqueda, I indicadores, "," ajustes.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-      if ((e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) || (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey))) {
+      // Nada de atajos con una capa o el diálogo de Ajustes abiertos (no apilar diálogos).
+      if (history.state?.overlay || (location.hash.startsWith('#/ajustes') && window.matchMedia('(min-width: 768px)').matches)) return;
+      const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
+      if ((e.key === '/' && plain) || (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey))) {
         e.preventDefault();
         openSearch();
+      } else if (plain && e.key.toLowerCase() === 'i') {
+        e.preventDefault();
+        openOverlay('indicators');
+      } else if (plain && e.key === ',') {
+        e.preventDefault();
+        openOverlay('settings');
       }
     };
     window.addEventListener('keydown', onKey);
@@ -89,7 +106,13 @@ export default function App() {
 
   const onTab = (t: Tab) => {
     if (t === tab) return;
-    if (t === 'markets') goToMarkets();
+    if (t === 'markets') goToTab({ view: 'markets' });
+    else if (t === 'settings') goToTab({ view: 'settings' });
+    else navigate({ view: 'chart', exchange: 'BINANCE', symbol, tf: timeframe }, { replace: true });
+  };
+
+  const closeSettingsDialog = () => {
+    if (overlay === 'settings') closeOverlay();
     else navigate({ view: 'chart', exchange: 'BINANCE', symbol, tf: timeframe }, { replace: true });
   };
 
@@ -97,7 +120,7 @@ export default function App() {
     <>
     <div
       className="relative flex h-dvh flex-col overflow-hidden bg-bg md:flex-row"
-      inert={searchOpen}
+      inert={anyOverlay}
     >
       {showMarkets ? (
         <aside
@@ -117,13 +140,32 @@ export default function App() {
         </aside>
       ) : null}
 
+      {showSettingsScreen ? (
+        <section
+          aria-label="Ajustes"
+          className="absolute inset-x-0 top-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 overflow-y-auto bg-bg"
+        >
+          <SettingsView />
+        </section>
+      ) : null}
+
       <main
         className={`flex min-h-0 min-w-0 flex-1 flex-col ${chartHidden ? 'pointer-events-none invisible' : ''}`}
         inert={chartHidden}
         aria-hidden={chartHidden || undefined}
       >
-        <PriceHeader symbol={symbol} timeframe={timeframe} onOpenSearch={openSearch} />
-        <TimeframeChips value={timeframe} onChange={setTimeframe} />
+        <PriceHeader
+          symbol={symbol}
+          timeframe={timeframe}
+          onOpenSearch={openSearch}
+          onOpenSettings={wide ? () => openOverlay('settings') : undefined}
+        />
+        <div className="flex items-center">
+          <div className="min-w-0 flex-1">
+            <TimeframeChips value={timeframe} onChange={setTimeframe} />
+          </div>
+          <ChartToolButtons onOpen={(w) => openOverlay(w)} />
+        </div>
         <ChartView symbol={symbol} timeframe={timeframe} active={!chartHidden} />
       </main>
 
@@ -144,6 +186,14 @@ export default function App() {
           }}
           onClose={closeOverlay}
         />
+      ) : null}
+
+      {overlay === 'chartType' ? <ChartTypeSheet onClose={closeOverlay} /> : null}
+      {overlay === 'indicators' ? <IndicatorsSheet onClose={closeOverlay} /> : null}
+      {settingsDialog ? (
+        <Sheet title="Ajustes" onClose={closeSettingsDialog} wide>
+          <SettingsView compact />
+        </Sheet>
       ) : null}
 
       <ToastHost />
