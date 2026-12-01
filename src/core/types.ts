@@ -1,0 +1,49 @@
+/** Vela OHLCV. `time` en segundos UTC (apertura de la vela). */
+export interface Candle {
+  time: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+}
+
+export type Timeframe = '1m' | '5m' | '15m' | '1h' | '4h' | '1d' | '1w';
+
+export const TIMEFRAMES: { id: Timeframe; label: string; seconds: number }[] = [
+  { id: '1m', label: '1m', seconds: 60 },
+  { id: '5m', label: '5m', seconds: 300 },
+  { id: '15m', label: '15m', seconds: 900 },
+  { id: '1h', label: '1h', seconds: 3600 },
+  { id: '4h', label: '4h', seconds: 14400 },
+  { id: '1d', label: '1D', seconds: 86400 },
+  { id: '1w', label: '1S', seconds: 604800 },
+];
+
+export function timeframeSeconds(tf: Timeframe): number {
+  return TIMEFRAMES.find((t) => t.id === tf)!.seconds;
+}
+
+/** Velas diarias o mayores: se muestran en UTC para no desplazar el día. */
+export function isDailyOrMore(tf: Timeframe): boolean {
+  return timeframeSeconds(tf) >= 86400;
+}
+
+/** Resumen de 24 h del símbolo. */
+export interface Ticker24h {
+  last: number;
+  open: number;
+  high: number;
+  low: number;
+  quoteVolume: number;
+}
+
+export type ConnectionStatus = 'connecting' | 'live' | 'reconnecting' | 'offline';
+
+export interface SymbolMeta {
+  symbol: string; // p. ej. BTCUSDT
+  base: string; // BTC
+  quote: string; // USDT
+  precision: number; // decimales del precio
+  minMove: number; // tickSize
+}

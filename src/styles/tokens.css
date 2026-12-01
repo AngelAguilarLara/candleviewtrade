@@ -1,0 +1,50 @@
+/*
+ * Tokens de diseño: ÚNICA fuente de verdad de colores (la UI vía Tailwind @theme
+ * y el gráfico vía chart/theme.ts con getComputedStyle). Siempre hex/rgba, nada de oklch.
+ */
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0e1116;
+  --surface: #161b22;
+  --surface-2: #1d242d;
+  --border: #262e38;
+  --grid: rgba(120, 135, 155, 0.08);
+  --text: #e6ebf1;
+  --text-muted: #8b96a5;
+  --accent: #8b7cf6; /* violeta propio */
+  --accent-2: #2dd4bf; /* turquesa propio */
+  --up: #2ebd85;
+  --down: #f0616d;
+  --up-muted: rgba(46, 189, 133, 0.35);
+  --down-muted: rgba(240, 97, 109, 0.35);
+  --up-flash: rgba(46, 189, 133, 0.22);
+  --down-flash: rgba(240, 97, 109, 0.22);
+  --warn: #f5b041;
+  --crosshair: rgba(160, 170, 190, 0.55);
+  --focus: #a79bff;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) {
+    color-scheme: light;
+    --bg: #fafbfc;
+    --surface: #ffffff;
+    --surface-2: #f1f3f6;
+    --border: #e3e7ec;
+    --grid: rgba(60, 72, 88, 0.07);
+    --text: #141a21;
+    --text-muted: #5f6b7a;
+    --accent: #6d5ce8;
+    --accent-2: #0d9488;
+    --up: #089981;
+    --down: #e0424f;
+    --up-muted: rgba(8, 153, 129, 0.3);
+    --down-muted: rgba(224, 66, 79, 0.3);
+    --up-flash: rgba(8, 153, 129, 0.16);
+    --down-flash: rgba(224, 66, 79, 0.16);
+    --warn: #c27c0e;
+    --crosshair: rgba(60, 72, 88, 0.45);
+    --focus: #6d5ce8;
+  }
+}
