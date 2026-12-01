@@ -11,6 +11,14 @@ export interface ChartColors {
   downMuted: string;
   crosshair: string;
   accent: string;
+  accentFill: string;
+  sma: string;
+  ema: string;
+  bb: string;
+  rsi: string;
+  macd: string;
+  signal: string;
+  guide: string;
 }
 
 export function readChartColors(el: Element = document.documentElement): ChartColors {
@@ -28,5 +36,13 @@ export function readChartColors(el: Element = document.documentElement): ChartCo
     downMuted: v('--down-muted'),
     crosshair: v('--crosshair'),
     accent: v('--accent'),
+    accentFill: v('--accent-fill'),
+    sma: v('--ind-sma'),
+    ema: v('--ind-ema'),
+    bb: v('--ind-bb'),
+    rsi: v('--ind-rsi'),
+    macd: v('--ind-macd'),
+    signal: v('--ind-signal'),
+    guide: v('--ind-guide'),
   };
 }

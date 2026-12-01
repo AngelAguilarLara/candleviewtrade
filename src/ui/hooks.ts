@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useSettings } from '../state/settingsStore';
 
 export function useMediaQuery(query: string): boolean {
   return useSyncExternalStore(
@@ -19,6 +20,7 @@ export function usePriceFlash(price: number | null | undefined, minGapMs = 500) 
   const prev = useRef<number | null>(null);
   const last = useRef(0);
   const [flash, setFlash] = useState<{ dir: 'up' | 'down'; key: number } | null>(null);
+  const enabled = useSettings((s) => s.flashes);
   useEffect(() => {
     if (price === null || price === undefined) return;
     const p = prev.current;
@@ -29,5 +31,6 @@ export function usePriceFlash(price: number | null | undefined, minGapMs = 500) 
     last.current = now;
     setFlash({ dir: price > p ? 'up' : 'down', key: now });
   }, [price, minGapMs]);
+  if (!enabled) return { className: '', key: undefined };
   return { className: flash ? (flash.dir === 'up' ? 'flash-up' : 'flash-down') : '', key: flash?.key };
 }

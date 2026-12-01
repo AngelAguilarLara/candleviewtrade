@@ -4,15 +4,15 @@
 
 ## Estado actual
 
-- **Fase**: PR1 y PR2 "Mercados" **fusionadas en `main`**. Siguiente: PR3 "Potencia del gráfico".
+- **Fase**: PR1 y PR2 fusionadas en `main` (PR2: https://github.com/AngelAguilarLara/candleviewtrade/pull/2, commit `6d67e59`). **PR3 "Potencia del gráfico" en curso** en la rama `feat/pr3-grafico`.
 - **Flujo de ramas**: rama `feat/...` por PR → `gh pr create --body-file` (en PowerShell 5.1 `--body` rompe las comillas) → `gh pr merge N --squash --delete-branch` → `git checkout main; git pull`.
 - **Plan**: `docs/PLAN.md` (5 PRs). PR1 ✅ · PR2 ✅ Mercados · PR3 Potencia del gráfico · PR4 PWA y resiliencia · PR5 Acciones y forex.
 - **Bloqueos**: ninguno. **Pregunta pendiente al usuario**: hosting HTTPS para probar en el móvil fuera de casa (GitHub Pages con repo privado requiere plan de pago; Cloudflare Pages / Vercel requieren cuenta). Mientras, `npm run dev` + IP local del PC desde el móvil en la misma wifi.
 
 ## Siguientes pasos
 
-1. PR3 – Potencia del gráfico (ver `docs/PLAN.md`): indicadores SMA/EMA/BB/RSI/MACD, tipos de gráfico (línea/área/Heikin-Ashi/velas huecas), tema claro forzable y presets daltónicos, pestaña **Ajustes** (incluye "Acerca de" con el aviso de TradingView), y el **panel derecho de estadísticas 24 h** en escritorio ≥1200 px (recortado de PR2).
-2. Antes de PR3: subagentes de investigación (indicadores/UX de ajustes) + crítico `Plan` (opus).
+1. Terminar PR3: revisión de código, PR y fusión.
+2. PR4 – PWA y resiliencia + **panel derecho de estadísticas 24 h** (recortado de PR2 y PR3): precio/% 24 h, rango con marcador, volumen, cuenta atrás de la vela, OHLCV actual; plegable y recordado.
 3. Pendientes menores de PR2: tras un corte largo (`fillGap` con recarga completa) se pierde el histórico ya cargado hacia atrás (ahora solo se corrige el botón "Ahora"); favorito por teclado dentro de la búsqueda (hoy: estrella de la cabecera, tabulable, o F en la watchlist).
 4. Probar gestos en un móvil real; decidir hosting HTTPS (pregunta pendiente al usuario).
 
@@ -95,3 +95,24 @@
   - `setHistory` notifica `onScrolledAway(false)`.
   - La watchlist ya no incluye el símbolo del gráfico (cada cambio de mercado reconectaba su WS).
 - 68 tests en verde; build OK; flujo móvil re-probado.
+
+### 2026-12-01 (PR3)
+- El usuario aprobó la PR3. Rama `feat/pr3-grafico`.
+- Investigación en paralelo (2 × `general-purpose`/sonnet): API de lwc 5.3 (paneles, tipos, indicadores, leyenda) y UX (indicadores, tipo de gráfico, ajustes, paletas daltónicas, panel derecho). Resumen en `docs/investigacion/grafico-ajustes.md`.
+- Licencia lwc: el paquete npm no trae NOTICE; el README exige el aviso de atribución + enlace a tradingview.com (el `attributionLogo` cubre el enlace). En "Acerca de": "TradingView Lightweight Charts™ — Copyright 2023 TradingView, Inc." + enlace.
+- Hecho: `core/indicators.ts` (+9 tests: SMA, EMA semilla SMA, Bollinger σ poblacional, RSI Wilder, MACD, Heikin-Ashi; recálculo desde índice idéntico al completo), `state/settingsStore.ts` (tema, paleta, tipo de gráfico, indicadores, destellos, panel de estadísticas), `styles/tokens.css` (tema claro forzable con `data-theme`, paletas `data-palette` azul-naranja / turquesa-magenta en oscuro y claro, colores de indicadores Okabe-Ito), `app/theme.ts` (aplica atributos + `theme-color` y emite `cvt:theme` para recolorear el gráfico).
+- Crítico `Plan` (opus). Decisiones aplicadas:
+  - Cruz y leyenda por **índice lógico** sobre `data` (velas reales): con HA/línea/área la cabecera sigue mostrando OHLC real.
+  - `flush` con varias velas (pestaña oculta / relleno): `mergeCandles` da el primer índice cambiado → recálculo y `update()` de cada índice hasta el final en todas las series.
+  - Paneles inferiores recreados siempre en orden fijo RSI → MACD (`layoutPanes`), stretch 3:1:1; las guías 30/70 del RSI se recrean con su serie.
+  - Cambio de tipo: `removeSeries`+`addSeries` con `setSeriesOrder(0)` (principal debajo de medias/bandas) y rango lógico restaurado.
+  - Precisión: superpuestas = la del mercado; RSI 2; MACD `macdPrecision()` (2 si el precio tiene ≤ 2 decimales, si no +2).
+  - Sin volumen, margen inferior 0,08 en vez de 0,22. "Cargando histórico…" abajo (no choca con la leyenda).
+  - Hojas (tipo, indicadores) y diálogo de Ajustes como capas del historial (atrás cierra), resto `inert`.
+  - Script en línea en `index.html` que aplica tema/paleta guardados antes de pintar; `merge` del store valida tipo/paleta/tema.
+  - Marca de agua (`createTextWatermark`) "PAR · tf"; cruz `MagnetOHLC` en táctil; paneles no redimensionables en táctil; atajos `I` y `,`.
+  - **Recortado a PR4**: panel derecho de estadísticas 24 h.
+- Implementado además: `chart/indicatorEngine.ts` (+8 tests: incremental = completo, activar tarde, valuesAt real, `mergeCandles`, `layoutPanes`), `chartController` reescrito (6 tipos, volumen, EMA 20, SMA 50, BB 20/2, RSI 14, MACD 12/26/9), `ChartLegend` (plegable en móvil con ≥3 filas; tocar fila quita el indicador con "Deshacer"), `ui/Sheet.tsx`, `features/chartTools/ChartTools.tsx` (iconos propios), `features/settings/SettingsView.tsx` (tema, paleta con vista previa, destellos, datos, Acerca de con licencias), 3ª pestaña móvil "Ajustes" (`#/ajustes`), engranaje en escritorio, versión 0.3.0 inyectada (`__APP_VERSION__`).
+- Probado en navegador: 6 tipos sin mover el encuadre ni errores; 3 paneles con todo activo; tema claro + azul-naranja aplicados a gráfico/lista/cabecera y mantenidos al recargar; móvil con leyenda plegada y pestaña Ajustes; histórico hacia atrás 1000→2000 con 11 series sin errores.
+- Bugs de la prueba arreglados: interruptores desbordaban la hoja (faltaba `left-0` del círculo); MACD de BTC con 4 decimales; chips 1D/1S ocultos en móvil sin pista (degradado en el borde).
+- 85 tests; build 153 KB gzip JS.

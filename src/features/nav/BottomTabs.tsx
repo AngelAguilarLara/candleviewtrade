@@ -1,4 +1,4 @@
-export type Tab = 'markets' | 'chart';
+export type Tab = 'markets' | 'chart' | 'settings';
 
 const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
   {
@@ -16,6 +16,16 @@ const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
         <path d="M7 4v16M17 4v16" strokeLinecap="round" />
         <rect x="5" y="8" width="4" height="7" rx="1" />
         <rect x="15" y="6" width="4" height="9" rx="1" />
+      </>
+    ),
+  },
+  {
+    id: 'settings',
+    label: 'Ajustes',
+    icon: (
+      <>
+        <circle cx="12" cy="12" r="3" />
+        <path d="M12 2.5v3M12 18.5v3M4.2 6.2l2.1 2.1M17.7 15.7l2.1 2.1M2.5 12h3M18.5 12h3M4.2 17.8l2.1-2.1M17.7 8.3l2.1-2.1" strokeLinecap="round" />
       </>
     ),
   },

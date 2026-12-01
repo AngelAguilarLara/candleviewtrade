@@ -2,7 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import type { Timeframe } from '../core/types';
 import { BinanceFeed } from '../data/binance/feed';
 import { getSymbolMeta } from '../data/markets';
-import { liveMarket } from '../state/liveMarket';
+import { liveMarket, useLiveMarket } from '../state/liveMarket';
+import { THEME_EVENT } from '../app/theme';
+import { useSettings } from '../state/settingsStore';
+import { TIMEFRAMES } from '../core/types';
+import { ChartLegend } from './ChartLegend';
 import { ChartController } from './chartController';
 
 interface Props {
@@ -27,6 +31,7 @@ export function ChartView({ symbol, timeframe, active = true }: Props) {
   useEffect(() => {
     const ctrl = new ChartController(containerRef.current!, {
       onHover: (c) => liveMarket.set({ hover: c }),
+      onLegend: (legend) => liveMarket.set({ legend }),
       onScrolledAway: setAway,
       onNeedOlder: (before, gen) => {
         const feed = feedRef.current;
@@ -43,11 +48,11 @@ export function ChartView({ symbol, timeframe, active = true }: Props) {
     });
     controllerRef.current = ctrl;
     if (import.meta.env.DEV) (window as unknown as { __cvt: ChartController }).__cvt = ctrl;
-    const mq = window.matchMedia('(prefers-color-scheme: light)');
+    // Tema/paleta (ajustes o sistema): app/theme.ts emite THEME_EVENT tras cambiar los tokens.
     const onTheme = () => ctrl.refreshTheme();
-    mq.addEventListener('change', onTheme);
+    window.addEventListener(THEME_EVENT, onTheme);
     return () => {
-      mq.removeEventListener('change', onTheme);
+      window.removeEventListener(THEME_EVENT, onTheme);
       ctrl.destroy();
       controllerRef.current = null;
     };
@@ -57,6 +62,20 @@ export function ChartView({ symbol, timeframe, active = true }: Props) {
     controllerRef.current?.setActive(active);
   }, [active]);
 
+  // Tipo de gráfico e indicadores desde los ajustes.
+  const chartType = useSettings((s) => s.chartType);
+  const indicators = useSettings((s) => s.indicators);
+  useEffect(() => controllerRef.current?.setChartType(chartType), [chartType]);
+  useEffect(() => controllerRef.current?.setIndicators(indicators), [indicators]);
+
+  // Marca de agua con el mercado y la temporalidad.
+  const meta = useLiveMarket((s) => s.meta);
+  useEffect(() => {
+    const pair = meta && meta.symbol === symbol ? `${meta.base}/${meta.quote}` : symbol;
+    const tf = TIMEFRAMES.find((t) => t.id === timeframe)?.label ?? timeframe;
+    controllerRef.current?.setWatermark(`${pair} · ${tf}`);
+  }, [meta, symbol, timeframe]);
+
   // Un feed por símbolo + temporalidad.
   useEffect(() => {
     const ctrl = controllerRef.current!;
@@ -65,7 +84,7 @@ export function ChartView({ symbol, timeframe, active = true }: Props) {
     setLoadingOlder(false);
     setError(null);
     setAway(false);
-    liveMarket.set({ last: null, hover: null, error: null, ticker: null, meta: getSymbolMeta(symbol) });
+    liveMarket.set({ last: null, hover: null, legend: null, error: null, ticker: null, meta: getSymbolMeta(symbol) });
     const feed = new BinanceFeed(
       symbol,
       timeframe,
@@ -105,10 +124,10 @@ export function ChartView({ symbol, timeframe, active = true }: Props) {
     <div className="relative min-h-0 flex-1">
       <div ref={containerRef} className="absolute inset-0" />
 
-      {loading ? <SkeletonCandles /> : null}
+      {loading ? <SkeletonCandles /> : <ChartLegend />}
 
       {loadingOlder ? (
-        <div className="pointer-events-none absolute top-3 left-3 z-10 flex items-center gap-2 rounded-full border border-border bg-surface/90 px-3 py-1 text-xs text-muted shadow">
+        <div className="pointer-events-none absolute bottom-10 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 rounded-full border border-border bg-surface/90 px-3 py-1 text-xs text-muted shadow">
           <span className="pulse-dot size-1.5 rounded-full bg-accent" aria-hidden />
           Cargando histórico…
         </div>

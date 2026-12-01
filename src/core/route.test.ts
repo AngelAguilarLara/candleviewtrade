@@ -22,6 +22,8 @@ describe('parseRoute', () => {
 
   it('mercados y rutas inválidas', () => {
     expect(parseRoute('#/mercados')).toEqual({ view: 'markets' });
+    expect(parseRoute('#/ajustes')).toEqual({ view: 'settings' });
+    expect(formatRoute({ view: 'settings' })).toBe('#/ajustes');
     expect(parseRoute('')).toBeNull();
     expect(parseRoute('#/grafico/')).toBeNull();
     expect(parseRoute('#/grafico/<script>')).toBeNull();

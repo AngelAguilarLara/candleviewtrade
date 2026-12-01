@@ -1,0 +1,95 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+
+export type ThemePref = 'system' | 'dark' | 'light';
+/** Colores de subida/bajada. `azul-naranja` (deutan/protan) y `turquesa-magenta` (tritan) para daltonismo. */
+export type Palette = 'verde-rojo' | 'azul-naranja' | 'turquesa-magenta';
+export type ChartType = 'candles' | 'hollow' | 'bars' | 'heikin' | 'line' | 'area';
+export type IndicatorId = 'volume' | 'sma' | 'ema' | 'bb' | 'rsi' | 'macd';
+
+export const CHART_TYPES: { id: ChartType; label: string }[] = [
+  { id: 'candles', label: 'Velas' },
+  { id: 'hollow', label: 'Velas huecas' },
+  { id: 'heikin', label: 'Heikin-Ashi' },
+  { id: 'bars', label: 'Barras' },
+  { id: 'line', label: 'Línea' },
+  { id: 'area', label: 'Área' },
+];
+
+export const INDICATORS: { id: IndicatorId; label: string; short: string; pane: 'main' | 'sub' }[] = [
+  { id: 'volume', label: 'Volumen', short: 'Vol', pane: 'main' },
+  { id: 'ema', label: 'Media exponencial (EMA 20)', short: 'EMA 20', pane: 'main' },
+  { id: 'sma', label: 'Media simple (SMA 50)', short: 'SMA 50', pane: 'main' },
+  { id: 'bb', label: 'Bandas de Bollinger (20, 2)', short: 'BB 20', pane: 'main' },
+  { id: 'rsi', label: 'RSI (14)', short: 'RSI 14', pane: 'sub' },
+  { id: 'macd', label: 'MACD (12, 26, 9)', short: 'MACD', pane: 'sub' },
+];
+
+export const PALETTES: { id: Palette; label: string; hint: string }[] = [
+  { id: 'verde-rojo', label: 'Verde y rojo', hint: 'Clásica' },
+  { id: 'azul-naranja', label: 'Azul y naranja', hint: 'Daltonismo rojo-verde' },
+  { id: 'turquesa-magenta', label: 'Turquesa y magenta', hint: 'Daltonismo azul-amarillo' },
+];
+
+interface SettingsState {
+  theme: ThemePref;
+  palette: Palette;
+  chartType: ChartType;
+  indicators: Record<IndicatorId, boolean>;
+  flashes: boolean;
+  /** Panel derecho de estadísticas en escritorio ancho. */
+  statsPanel: boolean;
+  setTheme: (t: ThemePref) => void;
+  setPalette: (p: Palette) => void;
+  setChartType: (c: ChartType) => void;
+  toggleIndicator: (id: IndicatorId) => void;
+  setFlashes: (v: boolean) => void;
+  setStatsPanel: (v: boolean) => void;
+}
+
+export const useSettings = create<SettingsState>()(
+  persist(
+    (set) => ({
+      theme: 'system',
+      palette: 'verde-rojo',
+      chartType: 'candles',
+      indicators: { volume: true, sma: false, ema: false, bb: false, rsi: false, macd: false },
+      flashes: true,
+      statsPanel: true,
+      setTheme: (theme) => set({ theme }),
+      setPalette: (palette) => set({ palette }),
+      setChartType: (chartType) => set({ chartType }),
+      toggleIndicator: (id) => set((s) => ({ indicators: { ...s.indicators, [id]: !s.indicators[id] } })),
+      setFlashes: (flashes) => set({ flashes }),
+      setStatsPanel: (statsPanel) => set({ statsPanel }),
+    }),
+    {
+      name: 'cvt:settings',
+      version: 1,
+      partialize: ({ theme, palette, chartType, indicators, flashes, statsPanel }) => ({
+        theme,
+        palette,
+        chartType,
+        indicators,
+        flashes,
+        statsPanel,
+      }),
+      // Indicadores nuevos en versiones futuras: rellenar con los valores por defecto.
+      merge: (persisted, current) => {
+        const p = (persisted ?? {}) as Partial<SettingsState>;
+        // Valores desconocidos (versión futura o almacenamiento manipulado) → por defecto.
+        const chartType = CHART_TYPES.some((t) => t.id === p.chartType) ? p.chartType! : current.chartType;
+        const palette = PALETTES.some((x) => x.id === p.palette) ? p.palette! : current.palette;
+        const theme = p.theme === 'dark' || p.theme === 'light' || p.theme === 'system' ? p.theme : current.theme;
+        return {
+          ...current,
+          ...p,
+          chartType,
+          palette,
+          theme,
+          indicators: { ...current.indicators, ...(p.indicators ?? {}) },
+        };
+      },
+    },
+  ),
+);
