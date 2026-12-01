@@ -1,0 +1,33 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+
+export function useMediaQuery(query: string): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      const mq = window.matchMedia(query);
+      mq.addEventListener('change', cb);
+      return () => mq.removeEventListener('change', cb);
+    },
+    () => window.matchMedia(query).matches,
+  );
+}
+
+/**
+ * Destello al cambiar un precio: como mucho uno cada `minGapMs` para no cansar la vista.
+ * Devuelve la clase CSS y una clave para reiniciar la animación.
+ */
+export function usePriceFlash(price: number | null | undefined, minGapMs = 500) {
+  const prev = useRef<number | null>(null);
+  const last = useRef(0);
+  const [flash, setFlash] = useState<{ dir: 'up' | 'down'; key: number } | null>(null);
+  useEffect(() => {
+    if (price === null || price === undefined) return;
+    const p = prev.current;
+    prev.current = price;
+    if (p === null || p === price) return;
+    const now = performance.now();
+    if (now - last.current < minGapMs) return;
+    last.current = now;
+    setFlash({ dir: price > p ? 'up' : 'down', key: now });
+  }, [price, minGapMs]);
+  return { className: flash ? (flash.dir === 'up' ? 'flash-up' : 'flash-down') : '', key: flash?.key };
+}

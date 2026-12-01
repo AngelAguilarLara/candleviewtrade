@@ -37,3 +37,62 @@ export async function fetchTicker24h(host: BinanceHost, symbol: string, signal?:
   );
   return { last: +t.lastPrice, open: +t.openPrice, high: +t.highPrice, low: +t.lowPrice, quoteVolume: +t.quoteVolume };
 }
+
+/** Fila de `ticker/24hr?type=MINI`. */
+interface MiniTickerRow {
+  symbol: string;
+  lastPrice: string;
+  openPrice: string;
+  highPrice: string;
+  lowPrice: string;
+  quoteVolume: string;
+}
+
+function miniToTicker(t: MiniTickerRow): Ticker24h {
+  return { last: +t.lastPrice, open: +t.openPrice, high: +t.highPrice, low: +t.lowPrice, quoteVolume: +t.quoteVolume };
+}
+
+/** Tickers 24 h de varios símbolos, en lotes de 20 (peso 2 por lote). Los símbolos inválidos se omiten. */
+export async function fetchTickers(
+  host: BinanceHost,
+  symbols: readonly string[],
+  signal?: AbortSignal,
+): Promise<Map<string, Ticker24h>> {
+  const out = new Map<string, Ticker24h>();
+  const chunks: string[][] = [];
+  for (let i = 0; i < symbols.length; i += 20) chunks.push(symbols.slice(i, i + 20));
+  await Promise.all(
+    chunks.map(async (chunk) => {
+      const q = encodeURIComponent(JSON.stringify(chunk));
+      try {
+        const rows = await getJson<MiniTickerRow[]>(`${host.rest}/api/v3/ticker/24hr?type=MINI&symbols=${q}`, signal);
+        for (const r of rows) out.set(r.symbol, miniToTicker(r));
+      } catch (err) {
+        // Un símbolo inválido hace fallar todo el lote (HTTP 400): se reintenta de uno en uno.
+        if (signal?.aborted) throw err;
+        await Promise.all(
+          chunk.map(async (s) => {
+            try {
+              out.set(s, await fetchTicker24h(host, s, signal));
+            } catch {
+              /* símbolo no disponible en este host */
+            }
+          }),
+        );
+      }
+    }),
+  );
+  return out;
+}
+
+/** Volumen 24 h (en la moneda de cotización) de todo el mercado. Peso 80: usar con caché. */
+export async function fetchMarketVolumes(host: BinanceHost, signal?: AbortSignal): Promise<Map<string, number>> {
+  const rows = await getJson<MiniTickerRow[]>(`${host.rest}/api/v3/ticker/24hr?type=MINI`, signal);
+  return new Map(rows.map((r) => [r.symbol, +r.quoteVolume]));
+}
+
+/** Cierres de las últimas 24 h en velas de 1 h (sparkline). Peso 2. */
+export async function fetchSparkline(host: BinanceHost, symbol: string, signal?: AbortSignal): Promise<number[]> {
+  const candles = await fetchKlines(host, symbol, '1h', { limit: 24, signal });
+  return candles.map((c) => c.close);
+}
