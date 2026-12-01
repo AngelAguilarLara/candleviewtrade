@@ -12,9 +12,10 @@ export async function fetchKlines(
   host: BinanceHost,
   symbol: string,
   tf: Timeframe,
-  opts: { limit?: number; endTime?: number; signal?: AbortSignal } = {},
+  opts: { limit?: number; startTime?: number; endTime?: number; signal?: AbortSignal } = {},
 ): Promise<Candle[]> {
   const params = new URLSearchParams({ symbol, interval: tf, limit: String(opts.limit ?? 1000) });
+  if (opts.startTime !== undefined) params.set('startTime', String(opts.startTime));
   if (opts.endTime) params.set('endTime', String(opts.endTime));
   const rows = await getJson<RestKline[]>(`${host.rest}/api/v3/klines?${params}`, opts.signal);
   return rows.map(parseRestKline);

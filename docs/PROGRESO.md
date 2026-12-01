@@ -4,17 +4,18 @@
 
 ## Estado actual
 
-- **Fase**: PR1 y PR2 fusionadas en `main` (PR2: https://github.com/AngelAguilarLara/candleviewtrade/pull/2, commit `6d67e59`). **PR3 "Potencia del gráfico" en curso** en la rama `feat/pr3-grafico`.
+- **Fase**: PR1–PR3 fusionadas en `main` (PR3: https://github.com/AngelAguilarLara/candleviewtrade/pull/3, commit `6e338e0`). **PR4 "PWA y resiliencia" en curso** en la rama `feat/pr4-pwa`.
 - **Flujo de ramas**: rama `feat/...` por PR → `gh pr create --body-file` (en PowerShell 5.1 `--body` rompe las comillas) → `gh pr merge N --squash --delete-branch` → `git checkout main; git pull`.
 - **Plan**: `docs/PLAN.md` (5 PRs). PR1 ✅ · PR2 ✅ Mercados · PR3 Potencia del gráfico · PR4 PWA y resiliencia · PR5 Acciones y forex.
 - **Bloqueos**: ninguno. **Pregunta pendiente al usuario**: hosting HTTPS para probar en el móvil fuera de casa (GitHub Pages con repo privado requiere plan de pago; Cloudflare Pages / Vercel requieren cuenta). Mientras, `npm run dev` + IP local del PC desde el móvil en la misma wifi.
 
 ## Siguientes pasos
 
-1. Terminar PR3: revisión de código, PR y fusión.
-2. PR4 – PWA y resiliencia + **panel derecho de estadísticas 24 h** (recortado de PR2 y PR3): precio/% 24 h, rango con marcador, volumen, cuenta atrás de la vela, OHLCV actual; plegable y recordado.
-3. Pendientes menores de PR2: tras un corte largo (`fillGap` con recarga completa) se pierde el histórico ya cargado hacia atrás (ahora solo se corrige el botón "Ahora"); favorito por teclado dentro de la búsqueda (hoy: estrella de la cabecera, tabulable, o F en la watchlist).
-4. Probar gestos en un móvil real; decidir hosting HTTPS (pregunta pendiente al usuario).
+1. Terminar PR4 (ver historial PR4): PWA instalable, caché IndexedDB con stale-while-revalidate, arranque sin conexión, reintentos.
+2. PR4b – Panel derecho de estadísticas 24 h en escritorio (recortado de PR2, PR3 y PR4) + watchlist sin conexión (precios guardados atenuados).
+3. PR5 – Acciones y forex (ver `docs/PLAN.md`).
+4. **Pregunta al usuario**: hosting HTTPS. Sin HTTPS no se puede probar la PWA (instalación, service worker, persistencia) en el móvil: `http://IP-LAN` es contexto inseguro.
+5. Probar gestos en un móvil real.
 
 ## Notas técnicas para la próxima sesión
 
@@ -123,3 +124,27 @@
   - Atajos desactivados con el diálogo de Ajustes (ruta) abierto; `setHistory` limpia la cruz; `fromMarkets` se conserva al pasar por Ajustes (+1 test de router).
   - Pendiente menor: las miniaturas de paleta en Ajustes usan siempre los colores del tema oscuro.
 - Comprobado en navegador con PEPE (sin volumen, RSI+MACD, cambio a Línea): precio en el panel 0, ejes RSI "80/45,26" y MACD con sus decimales. 86 tests; build OK.
+
+### 2026-12-01 (PR4)
+- PR3 fusionada (squash `6e338e0`). El usuario pidió fusionar tras la revisión y seguir con PR4 sin preguntar.
+- Investigación (2 × `general-purpose`/sonnet): `docs/investigacion/pwa.md` y `docs/investigacion/cache-offline.md`.
+- Dependencias: `idb` 8 (runtime); dev: `vite-plugin-pwa` 2.0 (peer Vite 8 OK), `workbox-build`/`workbox-window` 7.4.1, `@vite-pwa/assets-generator` 2.0 (usa sharp; funciona en Windows), `fake-indexeddb` 6. `npm audit`: 4 moderadas en glob/minimatch dentro de workbox-build (solo en build, con patrones propios) → aceptado.
+- Logo nuevo propio (`public/logo.svg`, también favicon): 3 velas ascendentes turquesa→azul→violeta sobre #0E1116. Iconos generados con `npm run generate-pwa-assets` (`pwa-assets.config.ts`, maskable con padding 0,08).
+- `vite.config.ts`: VitePWA (prompt, manifest es, shortcuts Mercados, precache de la carcasa), desactivado en `mode === 'test'`. `index.html`: iconos y meta iOS.
+- `src/data/cache/db.ts` (+6 tests con fake-indexeddb): series LRU 40 × 1500 velas, meta, nunca lanza.
+- Crítico `Plan` (opus). Decisiones:
+  - El arranque sin red fallaba: `resolveBinanceHost` antes de leer nada y `forgetBinanceHost` en cualquier error. Ahora: leer IDB primero; no olvidar el host en errores de red (TypeError / offline); reintento en el feed con backoff 2→30 s e inmediato con `online`.
+  - Revalidar = rellenar hacia delante desde la última vela guardada (`catchUp`, páginas con `startTime`, máx. 5; sin solapamiento o más páginas → recarga completa). Se usa también al reanudar (sustituye a la recarga de 1000 que perdía el histórico hacia atrás). El WS se abre tras cerrar el hueco.
+  - Registro de caché con `hostId`, `meta` y versión; velas validadas (orden estricto) y siempre en UTC.
+  - Escrituras: al recibir histórico/relleno, al cerrar una vela y en `pagehide`/`visibilitychange:hidden` (desde ChartView con `ctrl.snapshot()`; `data/` no importa `chart/`).
+  - Lotes de >300 velas en vivo → `setAllData` en vez de miles de `update()`.
+  - `liveMarket.dataAt` (hora de los datos mostrados si son guardados) → la píldora muestra "· datos de HH:MM".
+  - `persist()` solo en modo standalone. Aviso de actualización como toast persistente. "Instalar app" en Ajustes.
+  - **Recortado**: panel de estadísticas y watchlist sin conexión (→ PR4b), migrar catálogo a IDB, screenshots.
+- **Pausa pedida por el usuario** (PR4 a medias, commit local en `feat/pr4-pwa`, sin subir ni PR). Hecho y en verde (105 tests, build OK con SW de 22 entradas):
+  - `data/binance/catchUp.ts` (+6 tests), `feed.ts` reescrito (caché → red → WS; reintentos; no olvida host sin red) (+6 tests), registro de caché con `hostId`/`meta`/`v`.
+  - `chartController`: `snapshot()`, lotes >300 con `setAllData`. `ChartView`: `dataAt`, guardado al estar al día, al cerrar vela, en `pagehide`/oculto y al cambiar de símbolo.
+  - `StatusPill` con "· datos de HH:MM" (`formatDataTime`: fecha si no es de hoy, +test).
+  - `app/pwa.tsx`: aviso persistente de versión nueva, instalación (`beforeinstallprompt`, guía iOS), `persist()` solo instalada. Ajustes: sección "App" y "Borrar caché local" también vacía IndexedDB.
+  - Bug evitado: en `SettingsView` la función local `clearCache` tapaba la importada (recursión) → importada como `clearIndexedDbCache`.
+- **Falta para cerrar PR4**: probar en el navegador (dev: arranque con caché, Ajustes › App; `npm run build && npm run preview`: SW, manifest/instalable, modo sin red con recarga, aviso de actualización), revisión de código con agente, PR y fusión.

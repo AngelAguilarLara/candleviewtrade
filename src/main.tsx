@@ -4,10 +4,12 @@ import './styles/app.css';
 import App from './App';
 import { initRouter } from './app/router';
 import { initTheme } from './app/theme';
+import { initInstall } from './app/pwa';
 import { useAppStore } from './state/appStore';
 
 // Tema y paleta antes de pintar (sin parpadeo de colores).
 initTheme();
+initInstall();
 
 // Ruta inicial antes del primer render: sin enlace, se abre el último gráfico usado.
 const { symbol, timeframe } = useAppStore.getState();

@@ -63,3 +63,16 @@ export function formatTickMark(chartSeconds: number, tickMarkType: number): stri
 export function formatClock(ms: number): string {
   return dtf('time', false).format(new Date(ms));
 }
+
+/**
+ * Hora de unos datos guardados: "18:42" si son de hoy; si no, "28 nov 18:42".
+ * (Unos datos de hace días con solo la hora parecerían de hoy.)
+ */
+export function formatDataTime(ms: number, now = Date.now()): string {
+  const d = new Date(ms);
+  const today = new Date(now);
+  const sameDay = d.getFullYear() === today.getFullYear() && d.getMonth() === today.getMonth() && d.getDate() === today.getDate();
+  if (sameDay) return formatClock(ms);
+  const day = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short' }).format(d).replace('.', '');
+  return `${day} ${formatClock(ms)}`;
+}

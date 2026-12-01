@@ -16,6 +16,7 @@ import { useAppStore } from './state/appStore';
 import { marketId, splitMarketId, useWatchlist } from './state/watchlistStore';
 import { useMediaQuery } from './ui/hooks';
 import { ToastHost } from './ui/toast';
+import { PwaUpdater } from './app/pwa';
 
 /** Precarga del catálogo cuando la app ya está pintada y en vivo. */
 const CATALOG_PRELOAD_MS = 5000;
@@ -197,6 +198,7 @@ export default function App() {
       ) : null}
 
       <ToastHost />
+      <PwaUpdater />
     </>
   );
 }

@@ -1,5 +1,5 @@
 import { useLiveMarket } from '../../state/liveMarket';
-import { formatClock } from '../../core/format/date';
+import { formatClock, formatDataTime } from '../../core/format/date';
 
 const LABEL = {
   connecting: 'Conectando…',
@@ -18,7 +18,10 @@ const DOT = {
 export function StatusPill() {
   const status = useLiveMarket((s) => s.status);
   const lastUpdate = useLiveMarket((s) => s.lastUpdate);
-  const showTime = (status === 'offline' || status === 'reconnecting') && lastUpdate;
+  const dataAt = useLiveMarket((s) => s.dataAt);
+  // Datos guardados (caché) → siempre su hora; sin red tras haber estado en vivo → hora del último dato.
+  const time = dataAt ?? ((status === 'offline' || status === 'reconnecting') && lastUpdate ? lastUpdate : null);
+  const showTime = time !== null;
   return (
     <div
       className="flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-xs text-muted"
@@ -28,7 +31,7 @@ export function StatusPill() {
       <span className={`size-2 rounded-full ${DOT[status]}`} aria-hidden />
       <span>
         {LABEL[status]}
-        {showTime ? <span className="num"> · datos de {formatClock(lastUpdate)}</span> : null}
+        {showTime ? <span className="num"> · datos de {dataAt !== null ? formatDataTime(time) : formatClock(time)}</span> : null}
       </span>
     </div>
   );

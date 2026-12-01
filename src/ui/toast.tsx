@@ -20,7 +20,8 @@ export const useToast = create<ToastState>((set) => ({
     if (timer) clearTimeout(timer);
     const id = Date.now();
     set({ toast: { id, message, action } });
-    timer = setTimeout(() => set((s) => (s.toast?.id === id ? { toast: null } : {})), ms);
+    // ms = Infinity: aviso persistente hasta que se pulse su acción (setTimeout(Infinity) dispararía ya).
+    if (Number.isFinite(ms)) timer = setTimeout(() => set((s) => (s.toast?.id === id ? { toast: null } : {})), ms);
   },
   dismiss: () => set({ toast: null }),
 }));

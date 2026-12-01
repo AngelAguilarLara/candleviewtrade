@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Timeframe } from '../core/types';
 import { BinanceFeed } from '../data/binance/feed';
 import { getSymbolMeta } from '../data/markets';
+import { MAX_CANDLES, seriesKey, writeSeries } from '../data/cache/db';
 import { liveMarket, useLiveMarket } from '../state/liveMarket';
 import { THEME_EVENT } from '../app/theme';
 import { useSettings } from '../state/settingsStore';
@@ -84,7 +85,33 @@ export function ChartView({ symbol, timeframe, active = true }: Props) {
     setLoadingOlder(false);
     setError(null);
     setAway(false);
-    liveMarket.set({ last: null, hover: null, legend: null, error: null, ticker: null, meta: getSymbolMeta(symbol) });
+    liveMarket.set({
+      last: null,
+      hover: null,
+      legend: null,
+      error: null,
+      ticker: null,
+      dataAt: null,
+      meta: getSymbolMeta(symbol),
+    });
+
+    // Caché local: se guarda lo que se ve, solo cuando está al día con la red (lo guardado no se re-guarda).
+    let fresh = false;
+    let lastTime = -Infinity;
+    const key = seriesKey('BINANCE', symbol, timeframe);
+    const save = () => {
+      const hostId = feed.hostId;
+      if (!fresh || !hostId) return;
+      const candles = ctrl.snapshot(MAX_CANDLES);
+      if (candles.length) void writeSeries(key, candles, { hostId, meta: liveMarket.get().meta });
+    };
+    // Al ir a segundo plano (en iOS no hay garantía de que termine, pero casi siempre lo hace).
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') save();
+    };
+    document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('pagehide', save);
+
     const feed = new BinanceFeed(
       symbol,
       timeframe,
@@ -94,14 +121,33 @@ export function ChartView({ symbol, timeframe, active = true }: Props) {
           ctrl.setMeta(meta);
           liveMarket.set({ meta });
         },
-        onHistory: (candles) => {
+        onHistory: (candles, info) => {
           ctrl.setHistory(candles);
           setLoading(false);
-          liveMarket.set({ last: candles.at(-1) ?? null, lastUpdate: Date.now() });
+          setError(null);
+          lastTime = candles.at(-1)?.time ?? -Infinity;
+          liveMarket.set({
+            last: candles.at(-1) ?? null,
+            lastUpdate: info.stale ? (info.savedAt ?? null) : Date.now(),
+            dataAt: info.stale ? (info.savedAt ?? null) : null,
+          });
         },
         onCandles: (candles) => {
           ctrl.push(candles);
           liveMarket.set({ last: candles.at(-1)!, lastUpdate: Date.now() });
+          // Vela cerrada (empieza otra): buen momento para guardar.
+          const t = candles[candles.length - 1].time;
+          if (t > lastTime) {
+            if (lastTime !== -Infinity) save();
+            lastTime = t;
+          }
+        },
+        onFresh: () => {
+          const firstFresh = !fresh;
+          fresh = true;
+          setError(null);
+          liveMarket.set({ dataAt: null, error: null });
+          if (firstFresh) save();
         },
         onTicker: (ticker) => liveMarket.set({ ticker }),
         onStatus: (status) => liveMarket.set({ status }),
@@ -115,6 +161,9 @@ export function ChartView({ symbol, timeframe, active = true }: Props) {
     );
     feedRef.current = feed;
     return () => {
+      save();
+      document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('pagehide', save);
       feed.stop();
       if (feedRef.current === feed) feedRef.current = null;
     };
