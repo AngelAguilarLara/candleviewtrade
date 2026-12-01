@@ -19,7 +19,12 @@ function isTimeframe(v: string | null): v is Timeframe {
 export function parseRoute(hash: string): Route | null {
   const h = hash.replace(/^#\/?/, '');
   const [path, query = ''] = h.split('?');
-  const segs = path.split('/').filter(Boolean).map(decodeURIComponent);
+  let segs: string[];
+  try {
+    segs = path.split('/').filter(Boolean).map(decodeURIComponent);
+  } catch {
+    return null; // enlace mal codificado (p. ej. "%E0"): se usa la ruta de respaldo
+  }
   const view = segs[0]?.toLowerCase();
   if (view === 'mercados' || view === 'markets') return { view: 'markets' };
   if (view === 'grafico' || view === 'chart') {

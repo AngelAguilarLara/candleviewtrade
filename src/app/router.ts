@@ -4,19 +4,34 @@ import { formatRoute, parseRoute, type Route } from '../core/route';
 /**
  * Enrutado por hash + capas (búsqueda) en el historial, para que el botón/gesto "atrás"
  * del móvil cierre la búsqueda antes de salir de la app.
+ *
+ * Todas las entradas que crea la app llevan `cvt: true` en `history.state`; así, al recargar,
+ * se sabe que ya existen y no se vuelve a insertar la base.
  */
-
-type HistoryState = { cvtBase?: true; overlay?: string } | null;
+type HistoryState = {
+  cvt?: true;
+  /** Entrada base ("Mercados") bajo un enlace profundo. */
+  cvtBase?: true;
+  /** El gráfico se abrió encima de Mercados: la pestaña Mercados vuelve atrás en vez de apilar. */
+  fromMarkets?: true;
+  overlay?: string;
+} | null;
 
 const listeners = new Set<() => void>();
 let snapshot: { hash: string; overlay: string | null } = read();
+/** `history.back()` es asíncrono: evita retroceder dos veces si se pulsa "Cancelar" deprisa. */
+let closing = false;
+
+function state(): HistoryState {
+  return (typeof history !== 'undefined' ? history.state : null) as HistoryState;
+}
 
 function read() {
-  const st = (typeof history !== 'undefined' ? history.state : null) as HistoryState;
-  return { hash: typeof location !== 'undefined' ? location.hash : '', overlay: st?.overlay ?? null };
+  return { hash: typeof location !== 'undefined' ? location.hash : '', overlay: state()?.overlay ?? null };
 }
 
 function emit() {
+  closing = false;
   const next = read();
   if (next.hash === snapshot.hash && next.overlay === snapshot.overlay) return;
   snapshot = next;
@@ -41,41 +56,70 @@ export function currentRoute(): Route | null {
   return parseRoute(location.hash);
 }
 
-/** Cambia de ruta. `replace` no añade entrada al historial (p. ej. al cambiar de temporalidad). */
-export function navigate(route: Route, opts: { replace?: boolean } = {}) {
+/**
+ * Cambia de ruta. `replace` no añade entrada (p. ej. al cambiar de temporalidad).
+ * `fromMarkets`: el gráfico se abre desde la lista (móvil).
+ */
+export function navigate(route: Route, opts: { replace?: boolean; fromMarkets?: boolean } = {}) {
   const url = formatRoute(route);
-  const st = history.state as HistoryState;
-  // Si había una capa abierta, la nueva ruta la sustituye (no dejar la capa "debajo").
-  if (opts.replace || st?.overlay) history.replaceState(st?.cvtBase ? { cvtBase: true } : null, '', url);
-  else history.pushState(null, '', url);
+  const st = state();
+  if (st?.overlay) {
+    // La nueva ruta sustituye la capa (no dejar la búsqueda "debajo").
+    history.replaceState({ cvt: true }, '', url);
+  } else if (opts.replace) {
+    // Se conservan las marcas de la entrada actual (base / abierta desde Mercados).
+    const keep: HistoryState = { cvt: true };
+    if (st?.cvtBase) keep.cvtBase = true;
+    if (st?.fromMarkets && route.view === 'chart') keep.fromMarkets = true;
+    history.replaceState(keep, '', url);
+  } else {
+    history.pushState(opts.fromMarkets ? { cvt: true, fromMarkets: true } : { cvt: true }, '', url);
+  }
   emit();
+}
+
+/** Pestaña "Mercados": si el gráfico se abrió desde la lista, vuelve atrás (no apila entradas). */
+export function goToMarkets() {
+  if (state()?.fromMarkets && !closing) {
+    closing = true;
+    history.back();
+  } else {
+    navigate({ view: 'markets' }, { replace: true });
+  }
 }
 
 /**
  * Al arrancar: si no hay ruta válida, se fija `fallback` sin añadir historial. Si se entra directamente
- * en un gráfico, se inserta "Mercados" debajo para que "atrás" no saque de la app.
+ * en un gráfico (entrada que no es de la app), se inserta "Mercados" debajo para que "atrás" no saque
+ * de la app. Al recargar una entrada propia no se toca nada.
  */
 export function initRouter(fallback: Route) {
   const r = currentRoute();
-  const st = history.state as HistoryState;
+  const st = state();
   if (!r) {
-    history.replaceState({ cvtBase: true }, '', formatRoute(fallback));
-  } else if (r.view === 'chart' && !st?.cvtBase && !st?.overlay) {
-    const url = location.hash;
-    history.replaceState({ cvtBase: true }, '', formatRoute({ view: 'markets' }));
-    history.pushState(null, '', url);
+    history.replaceState({ cvt: true, cvtBase: true }, '', formatRoute(fallback));
+  } else if (!st?.cvt) {
+    if (r.view === 'chart') {
+      const url = location.hash;
+      history.replaceState({ cvt: true, cvtBase: true }, '', formatRoute({ view: 'markets' }));
+      history.pushState({ cvt: true, fromMarkets: true }, '', url);
+    } else {
+      history.replaceState({ cvt: true, cvtBase: true }, '', location.hash);
+    }
   }
   emit();
 }
 
 /** Abre una capa (búsqueda) como entrada del historial. */
 export function openOverlay(name: string) {
-  if ((history.state as HistoryState)?.overlay === name) return;
-  history.pushState({ overlay: name }, '', location.hash);
+  if (state()?.overlay === name) return;
+  history.pushState({ cvt: true, overlay: name }, '', location.hash);
   emit();
 }
 
-/** Cierra la capa con "atrás" si sigue abierta (evita el doble retroceso). */
+/** Cierra la capa con "atrás" si sigue abierta (una sola vez aunque se llame varias). */
 export function closeOverlay() {
-  if ((history.state as HistoryState)?.overlay) history.back();
+  if (!state()?.overlay || closing) return;
+  closing = true;
+  history.back();
 }

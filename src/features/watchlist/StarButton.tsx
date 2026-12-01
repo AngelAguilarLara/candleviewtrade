@@ -2,7 +2,18 @@ import { MAX_FAVORITES, useWatchlist } from '../../state/watchlistStore';
 import { useToast } from '../../ui/toast';
 
 /** Estrella de favorito (añadir/quitar de la lista). `symbol` es el id de mercado (BINANCE:BTCUSDT). */
-export function StarButton({ symbol, label, className = '' }: { symbol: string; label: string; className?: string }) {
+export function StarButton({
+  symbol,
+  label,
+  className = '',
+  focusable = false,
+}: {
+  symbol: string;
+  label: string;
+  className?: string;
+  /** En listas (listbox) no es tabulable: allí se usa la tecla F. */
+  focusable?: boolean;
+}) {
   const fav = useWatchlist((s) => s.favorites.includes(symbol));
   const toggle = useWatchlist((s) => s.toggleFavorite);
   const undo = useWatchlist((s) => s.undoRemove);
@@ -10,7 +21,7 @@ export function StarButton({ symbol, label, className = '' }: { symbol: string; 
   return (
     <button
       type="button"
-      tabIndex={-1}
+      tabIndex={focusable ? undefined : -1}
       onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => {
         e.stopPropagation();

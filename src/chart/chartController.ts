@@ -73,6 +73,9 @@ export class ChartController {
   /** Sube con cada símbolo/temporalidad nuevo: invalida respuestas de histórico antiguas. */
   private gen = 0;
   private active = true;
+  /** Tras un fallo al pedir histórico: no reintentar antes de esta hora (backoff 2 s → 30 s). */
+  private olderRetryAt = 0;
+  private olderFailures = 0;
 
   constructor(
     container: HTMLElement,
@@ -230,6 +233,8 @@ export class ChartController {
     this.lastChartTime = -Infinity;
     this.loadingOlder = false;
     this.historyComplete = false;
+    this.olderRetryAt = 0;
+    this.olderFailures = 0;
     this.candles.setData([]);
     this.volume.setData([]);
     this.chart.applyOptions({ timeScale: { timeVisible: !this.dailyOrMore } });
@@ -269,12 +274,20 @@ export class ChartController {
     this.barCount = candles.length;
     this.loadingOlder = false;
     this.historyComplete = false;
+    this.olderRetryAt = 0;
+    this.olderFailures = 0;
     this.needsInitialRange = true;
+    // El histórico nuevo se encuadra en el presente: el botón "Ahora" ya no aplica.
+    if (this.away) {
+      this.away = false;
+      this.cb.onScrolledAway?.(false);
+    }
     this.applyInitialRange();
   }
 
   private maybeRequestOlder() {
     if (this.destroyed || this.loadingOlder || this.historyComplete || this.needsInitialRange || !this.data.length) return;
+    if (Date.now() < this.olderRetryAt) return;
     const range = this.chart.timeScale().getVisibleLogicalRange();
     if (!range) return;
     const info = this.candles.barsInLogicalRange(range);
@@ -294,6 +307,7 @@ export class ChartController {
   prependHistory(older: Candle[], gen: number) {
     if (this.destroyed || gen !== this.gen) return;
     this.loadingOlder = false;
+    this.olderFailures = 0;
     if (older.length < OLDER_PAGE) this.historyComplete = true;
     const first = this.data[0]?.time ?? Infinity;
     const add = older.filter((c) => c.time < first);
@@ -321,7 +335,11 @@ export class ChartController {
 
   /** Fallo al pedir histórico: permitir reintentar en el siguiente desplazamiento. */
   olderFailed(gen: number) {
-    if (gen === this.gen) this.loadingOlder = false;
+    if (gen !== this.gen) return;
+    this.loadingOlder = false;
+    // Sin esto, cada fotograma del arrastre lanzaría otra petición (y Binance acabaría bloqueando la IP).
+    this.olderFailures++;
+    this.olderRetryAt = Date.now() + Math.min(30_000, 2000 * 2 ** (this.olderFailures - 1));
   }
 
   /**

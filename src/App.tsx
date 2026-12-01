@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo } from 'react';
-import { closeOverlay, navigate, openOverlay, useRouteState } from './app/router';
+import { closeOverlay, goToMarkets, navigate, openOverlay, useRouteState } from './app/router';
 import { ChartView } from './chart/ChartView';
 import { parseRoute } from './core/route';
 import type { Timeframe } from './core/types';
@@ -38,13 +38,10 @@ export default function App() {
   const chartHidden = !wide && tab === 'markets';
   const searchOpen = overlay === 'search';
 
-  // Precios en vivo de favoritos + el símbolo del gráfico.
+  // Precios en vivo de los favoritos (el gráfico ya trae los suyos: no reconectar al cambiar de mercado).
   const favorites = useWatchlist((s) => s.favorites);
   const addRecent = useWatchlist((s) => s.addRecent);
-  const watched = useMemo(
-    () => [...new Set([...favorites.map((f) => splitMarketId(f).symbol), symbol])],
-    [favorites, symbol],
-  );
+  const watched = useMemo(() => favorites.map((f) => splitMarketId(f).symbol), [favorites]);
   useEffect(() => void setWatched(watched), [watched]);
 
   useEffect(() => {
@@ -78,7 +75,7 @@ export default function App() {
   }, [openSearch]);
 
   const goChart = useCallback(
-    (id: string, opts: { replace?: boolean } = {}) => {
+    (id: string, opts: { replace?: boolean; fromMarkets?: boolean } = {}) => {
       const { exchange, symbol: s } = splitMarketId(id);
       navigate({ view: 'chart', exchange, symbol: s, tf: timeframe }, opts);
     },
@@ -92,12 +89,16 @@ export default function App() {
 
   const onTab = (t: Tab) => {
     if (t === tab) return;
-    if (t === 'markets') navigate({ view: 'markets' }, { replace: true });
+    if (t === 'markets') goToMarkets();
     else navigate({ view: 'chart', exchange: 'BINANCE', symbol, tf: timeframe }, { replace: true });
   };
 
   return (
-    <div className="relative flex h-dvh flex-col overflow-hidden bg-bg md:flex-row">
+    <>
+    <div
+      className="relative flex h-dvh flex-col overflow-hidden bg-bg md:flex-row"
+      inert={searchOpen}
+    >
       {showMarkets ? (
         <aside
           className={
@@ -110,7 +111,7 @@ export default function App() {
             compact={wide}
             activeId={marketId('BINANCE', symbol)}
             // Escritorio: cambiar de mercado sin llenar el historial. Móvil: "atrás" vuelve a Mercados.
-            onSelect={(id) => goChart(id, { replace: wide })}
+            onSelect={(id) => goChart(id, wide ? { replace: true } : { fromMarkets: true })}
             onOpenSearch={openSearch}
           />
         </aside>
@@ -127,6 +128,7 @@ export default function App() {
       </main>
 
       {!wide ? <BottomTabs value={tab} onChange={onTab} /> : null}
+    </div>
 
       {searchOpen ? (
         <SearchOverlay
@@ -145,6 +147,6 @@ export default function App() {
       ) : null}
 
       <ToastHost />
-    </div>
+    </>
   );
 }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { isAvailable, useMarkets } from '../../data/markets';
 import { marketBoard } from '../../state/marketBoard';
 import { DEFAULT_FAVORITES, splitMarketId, useWatchlist, type WatchSort } from '../../state/watchlistStore';
+import { useToast } from '../../ui/toast';
 import { WatchRow } from './WatchRow';
 
 interface Props {
@@ -45,7 +46,18 @@ export function Watchlist({ activeId, onSelect, onPrefetch, onOpenSearch, compac
     return [...favorites].sort((a, b) => pct(b) - pct(a));
   }, [favorites, sort, tick]);
 
+  const removeFavorite = useWatchlist((s) => s.removeFavorite);
+  const undoRemove = useWatchlist((s) => s.undoRemove);
+  const showToast = useToast((s) => s.show);
+
   function onKeyDown(e: React.KeyboardEvent) {
+    // F: quitar de favoritos el mercado activo (la estrella no es tabulable dentro de la lista).
+    if (e.key.toLowerCase() === 'f' && !e.ctrlKey && !e.metaKey && !e.altKey && activeId && favorites.includes(activeId)) {
+      e.preventDefault();
+      removeFavorite(activeId);
+      showToast(`${splitMarketId(activeId).symbol} quitado de favoritos`, { label: 'Deshacer', run: undoRemove });
+      return;
+    }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     e.preventDefault();
     const i = activeId ? ordered.indexOf(activeId) : -1;
@@ -98,7 +110,7 @@ export function Watchlist({ activeId, onSelect, onPrefetch, onOpenSearch, compac
         <ul
           ref={listRef}
           role="listbox"
-          aria-label="Mercados favoritos"
+          aria-label="Mercados favoritos (↑/↓ para cambiar, F para quitar)"
           tabIndex={0}
           onKeyDown={onKeyDown}
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2 outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-inset"

@@ -4,15 +4,17 @@
 
 ## Estado actual
 
-- **Fase**: PR1 "BTC en vivo" **fusionada en `main`** (https://github.com/AngelAguilarLara/candleviewtrade/pull/1, squash, commit `8039783`). **PR2 "Mercados" en curso** en la rama `feat/pr2-mercados`.
+- **Fase**: PR1 y PR2 "Mercados" **fusionadas en `main`**. Siguiente: PR3 "Potencia del gráfico".
 - **Flujo de ramas**: rama `feat/...` por PR → `gh pr create --body-file` (en PowerShell 5.1 `--body` rompe las comillas) → `gh pr merge N --squash --delete-branch` → `git checkout main; git pull`.
-- **Plan**: `docs/PLAN.md` (5 PRs). PR1 ✅ fusionada · PR2 Mercados · PR3 Potencia del gráfico · PR4 PWA y resiliencia · PR5 Acciones y forex.
+- **Plan**: `docs/PLAN.md` (5 PRs). PR1 ✅ · PR2 ✅ Mercados · PR3 Potencia del gráfico · PR4 PWA y resiliencia · PR5 Acciones y forex.
 - **Bloqueos**: ninguno. **Pregunta pendiente al usuario**: hosting HTTPS para probar en el móvil fuera de casa (GitHub Pages con repo privado requiere plan de pago; Cloudflare Pages / Vercel requieren cuenta). Mientras, `npm run dev` + IP local del PC desde el móvil en la misma wifi.
 
 ## Siguientes pasos
 
-1. PR2 – Mercados: búsqueda de símbolos (exchangeInfo en caché), favoritos/recientes, watchlist con `!miniTicker@arr` y sparklines, enlaces profundos, pestañas móvil / 3 paneles escritorio, histórico al desplazar atrás (`subscribeVisibleLogicalRangeChange` + `endTime`).
-2. Investigación y crítica hechas (ver historial PR2 y `docs/investigacion/ux-mercados.md`, `datos-mercados.md`). Implementación en curso.
+1. PR3 – Potencia del gráfico (ver `docs/PLAN.md`): indicadores SMA/EMA/BB/RSI/MACD, tipos de gráfico (línea/área/Heikin-Ashi/velas huecas), tema claro forzable y presets daltónicos, pestaña **Ajustes** (incluye "Acerca de" con el aviso de TradingView), y el **panel derecho de estadísticas 24 h** en escritorio ≥1200 px (recortado de PR2).
+2. Antes de PR3: subagentes de investigación (indicadores/UX de ajustes) + crítico `Plan` (opus).
+3. Pendientes menores de PR2: tras un corte largo (`fillGap` con recarga completa) se pierde el histórico ya cargado hacia atrás (ahora solo se corrige el botón "Ahora"); favorito por teclado dentro de la búsqueda (hoy: estrella de la cabecera, tabulable, o F en la watchlist).
+4. Probar gestos en un móvil real; decidir hosting HTTPS (pregunta pendiente al usuario).
 
 ## Notas técnicas para la próxima sesión
 
@@ -85,3 +87,11 @@
 - Bugs encontrados y arreglados en la prueba: Enter en la búsqueda reabría la búsqueda (el foco vuelve al botón del par y el `keypress` lo pulsaba → `preventDefault`); "Más negociados" lleno de stablecoins (filtradas); flecha/signo contradictorios en el título; par cortado en la watchlist estrecha (cotización en 2ª línea).
 - Nota: tras cambiar de rama el servidor de Vite quedó colgado (404, CSS sin estilos): reiniciarlo.
 - 64 tests en verde; build OK (140 KB gzip JS + worker 0,5 KB).
+- **Revisión de código** (agente `general-purpose`, opus): 9 hallazgos, todos aplicados:
+  - Bucle de peticiones de histórico al fallar la red → backoff 2 s → 30 s en `chartController.olderFailed`.
+  - Router: todas las entradas llevan `{cvt:true}` (recargar ya no duplica la base); `goToMarkets()` hace `back()` si el gráfico se abrió desde la lista (`fromMarkets`); `closeOverlay` con bandera `closing` (sin doble retroceso).
+  - `parseRoute` con `try/catch` en `decodeURIComponent` (hash mal codificado dejaba la app en blanco).
+  - Accesibilidad: estrella de la cabecera tabulable, tecla F en la watchlist, resto de la app `inert` con la búsqueda abierta, Esc en todo el diálogo; índice activo de la búsqueda acotado al cambiar la lista.
+  - `setHistory` notifica `onScrolledAway(false)`.
+  - La watchlist ya no incluye el símbolo del gráfico (cada cambio de mercado reconectaba su WS).
+- 68 tests en verde; build OK; flujo móvil re-probado.

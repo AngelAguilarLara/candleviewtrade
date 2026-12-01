@@ -63,6 +63,8 @@ export function SearchOverlay({ symbols, error, onRetry, source, volume, onSelec
   const items = hasQuery ? results : [...recentItems, ...popular];
 
   useEffect(() => setActive(0), [query]);
+  // Si la lista cambia (llegan volúmenes, se borran recientes), la opción activa sigue existiendo.
+  useEffect(() => setActive((i) => Math.min(i, Math.max(0, items.length - 1))), [items.length]);
 
   // Foco al campo al abrir; al cerrar, devolverlo a donde estaba (p. ej. el botón del par).
   useEffect(() => {
@@ -127,6 +129,13 @@ export function SearchOverlay({ symbols, error, onRetry, source, volume, onSelec
       }}
     >
       <div
+        onKeyDown={(e) => {
+          // Esc cierra aunque el foco no esté en el campo (p. ej. tras pulsar una estrella).
+          if (e.key === 'Escape' && e.target !== inputRef.current) {
+            e.preventDefault();
+            onClose();
+          }
+        }}
         role="dialog"
         aria-modal="true"
         aria-label="Buscar mercado"

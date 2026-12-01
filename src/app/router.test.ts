@@ -81,4 +81,51 @@ describe('router', () => {
     expect(spy).not.toHaveBeenCalled();
     spy.mockRestore();
   });
+
+  it('recargar una entrada propia no duplica la base', async () => {
+    await boot('#/grafico/BINANCE:ETHUSDT');
+    const len = history.length;
+    // Recarga: mismo hash y mismo history.state.
+    const r = await import('./router').then(async () => {
+      vi.resetModules();
+      const m = await import('./router');
+      m.initRouter(FALLBACK);
+      return m;
+    });
+    expect(history.length).toBe(len);
+    expect(r.currentRoute()).toMatchObject({ symbol: 'ETHUSDT' });
+    await back();
+    expect(location.hash).toBe('#/mercados');
+  });
+
+  it('pestaña Mercados vuelve atrás si el gráfico se abrió desde la lista', async () => {
+    const r = await boot('');
+    r.navigate({ view: 'markets' }, { replace: true });
+    r.navigate({ view: 'chart', exchange: 'BINANCE', symbol: 'SOLUSDT' }, { fromMarkets: true });
+    const len = history.length;
+    await new Promise<void>((resolve) => {
+      window.addEventListener('popstate', () => resolve(), { once: true });
+      r.goToMarkets();
+    });
+    expect(location.hash).toBe('#/mercados');
+    // Volver a abrir un gráfico desde la lista no deja entradas "Mercados" muertas.
+    r.navigate({ view: 'chart', exchange: 'BINANCE', symbol: 'XRPUSDT' }, { fromMarkets: true });
+    expect(history.length).toBe(len);
+  });
+
+  it('cerrar la búsqueda dos veces seguidas solo retrocede una', async () => {
+    const r = await boot('');
+    r.openOverlay('search');
+    const spy = vi.spyOn(history, 'back');
+    r.closeOverlay();
+    r.closeOverlay();
+    expect(spy).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
+    await new Promise((res) => setTimeout(res, 20));
+  });
+
+  it('hash mal codificado → ruta de respaldo', async () => {
+    await boot('#/grafico/%E0');
+    expect(location.hash).toBe('#/grafico/BINANCE:BTCUSDT?tf=15m');
+  });
 });

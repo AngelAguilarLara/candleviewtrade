@@ -69,7 +69,7 @@ export function PriceHeader({
             </svg>
             <span className="sr-only">Cambiar de mercado</span>
           </button>
-          <StarButton symbol={marketId('BINANCE', symbol)} label={pair} />
+          <StarButton symbol={marketId('BINANCE', symbol)} label={pair} focusable />
           {source ? <span className="hidden truncate text-xs text-muted sm:inline">{source}</span> : null}
         </div>
         <StatusPill />
