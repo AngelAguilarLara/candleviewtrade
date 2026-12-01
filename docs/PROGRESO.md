@@ -1,6 +1,6 @@
 # Registro de progreso — CandleViewTrade
 
-> Documento vivo para traspasos de sesión. Se actualiza **durante** el trabajo. Lo más reciente arriba en "Estado actual"; el historial abajo en orden cronológico.
+> Documento vivo para traspasos de sesión. **Para retomar, empieza por [`TRASPASO.md`](TRASPASO.md).** Se actualiza **durante** el trabajo. Lo más reciente arriba en "Estado actual"; el historial abajo en orden cronológico.
 
 ## Estado actual
 
@@ -148,3 +148,4 @@
   - `app/pwa.tsx`: aviso persistente de versión nueva, instalación (`beforeinstallprompt`, guía iOS), `persist()` solo instalada. Ajustes: sección "App" y "Borrar caché local" también vacía IndexedDB.
   - Bug evitado: en `SettingsView` la función local `clearCache` tapaba la importada (recursión) → importada como `clearIndexedDbCache`.
 - **Falta para cerrar PR4**: probar en el navegador (dev: arranque con caché, Ajustes › App; `npm run build && npm run preview`: SW, manifest/instalable, modo sin red con recarga, aviso de actualización), revisión de código con agente, PR y fusión.
+- El usuario pidió dejar el traspaso reflejado también fuera del chat para seguir desde otro ordenador: creado `docs/TRASPASO.md` (estado, siguientes pasos, método de trabajo, arranque, trampas), enlazado desde `CLAUDE.md` (ahora pide leerlo primero y mantenerlo al pausar); rama `feat/pr4-pwa` subida a GitHub con PR en borrador que resume el estado.
