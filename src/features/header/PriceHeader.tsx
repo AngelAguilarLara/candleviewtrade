@@ -1,5 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect } from 'react';
 import { useLiveMarket } from '../../state/liveMarket';
+import { marketId } from '../../state/watchlistStore';
+import { usePriceFlash } from '../../ui/hooks';
+import { StarButton } from '../watchlist/StarButton';
 import { formatPercent, formatPrice, formatPriceCompact, formatVolume } from '../../core/format/price';
 import { formatCandleTime } from '../../core/format/date';
 import { isDailyOrMore, type Timeframe } from '../../core/types';
@@ -10,7 +13,15 @@ function Arrow({ up }: { up: boolean }) {
 }
 
 /** Cabecera: símbolo, fuente, precio grande con destello, cambio 24 h y tira OHLC al usar la cruz. */
-export function PriceHeader({ timeframe }: { timeframe: Timeframe }) {
+export function PriceHeader({
+  symbol,
+  timeframe,
+  onOpenSearch,
+}: {
+  symbol: string;
+  timeframe: Timeframe;
+  onOpenSearch: () => void;
+}) {
   const meta = useLiveMarket((s) => s.meta);
   const ticker = useLiveMarket((s) => s.ticker);
   const last = useLiveMarket((s) => s.last);
@@ -21,32 +32,45 @@ export function PriceHeader({ timeframe }: { timeframe: Timeframe }) {
   const price = last?.close ?? ticker?.last ?? null;
 
   // Destello cuando cambia el precio (como mucho ~2 por segundo).
-  const prev = useRef<number | null>(null);
-  const lastFlash = useRef(0);
-  const [flash, setFlash] = useState<{ dir: 'up' | 'down'; key: number } | null>(null);
-  useEffect(() => {
-    if (price === null) return;
-    const p = prev.current;
-    prev.current = price;
-    if (p === null || p === price) return;
-    const now = performance.now();
-    if (now - lastFlash.current < 500) return;
-    lastFlash.current = now;
-    setFlash({ dir: price > p ? 'up' : 'down', key: now });
-  }, [price]);
+  const flash = usePriceFlash(price);
 
   const change = ticker && price !== null ? price - ticker.open : null;
   const changePct = ticker && change !== null && ticker.open ? change / ticker.open : null;
   const up = (change ?? 0) >= 0;
 
-  const pair = meta ? `${meta.base}/${meta.quote}` : '—';
+  const pair = meta ? `${meta.base}/${meta.quote}` : symbol;
+
+  // Título de la pestaña con el precio (como mucho una vez por segundo).
+  useEffect(() => {
+    const id = setTimeout(() => {
+      if (price === null) document.title = 'CandleViewTrade';
+      else {
+        const pctTxt = changePct !== null ? ` ${changePct >= 0 ? '▲' : '▼'} ${formatPercent(changePct)}` : '';
+        document.title = `${meta?.base ?? symbol} ${formatPriceCompact(price, precision)}${pctTxt} · CandleViewTrade`;
+      }
+    }, 1000);
+    return () => clearTimeout(id);
+  }, [price, changePct, meta, symbol, precision]);
 
   return (
     <header className="flex flex-col gap-1 px-4 pt-[max(env(safe-area-inset-top),0.75rem)]">
       <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-baseline gap-2">
-          <h1 className="truncate text-base font-semibold tracking-tight">{pair}</h1>
-          {source ? <span className="truncate text-xs text-muted">{source}</span> : null}
+        <div className="-ml-2 flex min-w-0 items-center">
+          <button
+            type="button"
+            data-pair-button
+            onClick={onOpenSearch}
+            title="Cambiar de mercado (/)"
+            className="flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg px-2 hover:bg-surface"
+          >
+            <h1 className="truncate text-base font-semibold tracking-tight">{pair}</h1>
+            <svg viewBox="0 0 24 24" className="size-4 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+              <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <span className="sr-only">Cambiar de mercado</span>
+          </button>
+          <StarButton symbol={marketId('BINANCE', symbol)} label={pair} focusable />
+          {source ? <span className="hidden truncate text-xs text-muted sm:inline">{source}</span> : null}
         </div>
         <StatusPill />
       </div>
@@ -56,10 +80,8 @@ export function PriceHeader({ timeframe }: { timeframe: Timeframe }) {
           <div className="skeleton h-9 w-44 rounded-md" aria-label="Cargando precio" />
         ) : (
           <span
-            key={flash?.key}
-            className={`num -mx-1 rounded-md px-1 text-[2rem] leading-tight font-semibold tracking-tight sm:text-[2.25rem] ${
-              flash ? (flash.dir === 'up' ? 'flash-up' : 'flash-down') : ''
-            }`}
+            key={flash.key}
+            className={`num -mx-1 rounded-md px-1 text-[2rem] leading-tight font-semibold tracking-tight sm:text-[2.25rem] ${flash.className}`}
           >
             {formatPriceCompact(price, precision)}
           </span>

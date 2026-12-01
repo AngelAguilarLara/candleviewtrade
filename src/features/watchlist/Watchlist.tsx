@@ -1,0 +1,157 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { isAvailable, useMarkets } from '../../data/markets';
+import { marketBoard } from '../../state/marketBoard';
+import { DEFAULT_FAVORITES, splitMarketId, useWatchlist, type WatchSort } from '../../state/watchlistStore';
+import { useToast } from '../../ui/toast';
+import { WatchRow } from './WatchRow';
+
+interface Props {
+  /** Id de mercado activo en el gráfico (BINANCE:BTCUSDT). */
+  activeId: string | null;
+  onSelect: (id: string) => void;
+  onPrefetch?: (id: string) => void;
+  onOpenSearch: () => void;
+  /** Escritorio: cabecera compacta. */
+  compact?: boolean;
+}
+
+const SORTS: { id: WatchSort; label: string }[] = [
+  { id: 'manual', label: 'Mi orden' },
+  { id: 'change', label: '% 24 h' },
+];
+
+/** Lista de favoritos con precio en vivo. En escritorio, ↑/↓ cambia de mercado. */
+export function Watchlist({ activeId, onSelect, onPrefetch, onOpenSearch, compact }: Props) {
+  const favorites = useWatchlist((s) => s.favorites);
+  const sort = useWatchlist((s) => s.sort);
+  const setSort = useWatchlist((s) => s.setSort);
+  const source = useMarkets((s) => s.source);
+  useMarkets((s) => s.catalog); // repintar disponibilidad cuando llega el catálogo
+  const listRef = useRef<HTMLUListElement>(null);
+
+  // Orden por %: se recalcula cada 3 s (no en cada tick, para que las filas no "bailen").
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (sort !== 'change') return;
+    const t = setInterval(() => setTick((n) => n + 1), 3000);
+    return () => clearInterval(t);
+  }, [sort]);
+
+  const ordered = useMemo(() => {
+    if (sort === 'manual') return favorites;
+    const pct = (id: string) => {
+      const t = marketBoard.get(splitMarketId(id).symbol).ticker;
+      return t && t.open ? (t.last - t.open) / t.open : -Infinity;
+    };
+    return [...favorites].sort((a, b) => pct(b) - pct(a));
+  }, [favorites, sort, tick]);
+
+  const removeFavorite = useWatchlist((s) => s.removeFavorite);
+  const undoRemove = useWatchlist((s) => s.undoRemove);
+  const showToast = useToast((s) => s.show);
+
+  function onKeyDown(e: React.KeyboardEvent) {
+    // F: quitar de favoritos el mercado activo (la estrella no es tabulable dentro de la lista).
+    if (e.key.toLowerCase() === 'f' && !e.ctrlKey && !e.metaKey && !e.altKey && activeId && favorites.includes(activeId)) {
+      e.preventDefault();
+      removeFavorite(activeId);
+      showToast(`${splitMarketId(activeId).symbol} quitado de favoritos`, { label: 'Deshacer', run: undoRemove });
+      return;
+    }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const i = activeId ? ordered.indexOf(activeId) : -1;
+    const next = ordered[Math.max(0, Math.min(ordered.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))];
+    if (next && next !== activeId) onSelect(next);
+  }
+
+  useEffect(() => {
+    if (!activeId) return;
+    listRef.current
+      ?.querySelector<HTMLElement>(`[data-id="${CSS.escape(activeId)}"]`)
+      ?.scrollIntoView({ block: 'nearest' });
+  }, [activeId]);
+
+  return (
+    <section className="flex min-h-0 flex-1 flex-col" aria-label="Favoritos">
+      <div className={`flex items-center gap-2 px-4 ${compact ? 'pt-3 pb-2 md:px-3' : 'pt-[max(env(safe-area-inset-top),0.75rem)] pb-2'}`}>
+        <h2 className={`${compact ? 'text-sm' : 'text-lg'} flex-1 font-semibold tracking-tight`}>Favoritos</h2>
+        <div className="flex rounded-lg bg-surface p-0.5 text-xs" role="group" aria-label="Ordenar">
+          {SORTS.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              aria-pressed={sort === s.id}
+              onClick={() => setSort(s.id)}
+              className={`min-h-8 rounded-md px-2.5 font-medium ${sort === s.id ? 'bg-surface-2 text-text shadow-sm' : 'text-muted'}`}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <button
+        type="button"
+        onClick={onOpenSearch}
+        className="mx-4 mb-2 flex min-h-11 items-center gap-2 rounded-xl border border-border bg-surface px-3 text-left text-sm text-muted hover:text-text md:mx-3 md:min-h-9"
+      >
+        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" strokeLinecap="round" />
+        </svg>
+        <span className="flex-1">Buscar mercado…</span>
+        <kbd className="hidden rounded border border-border px-1.5 text-xs md:inline">/</kbd>
+      </button>
+
+      {favorites.length === 0 ? (
+        <EmptyState onOpenSearch={onOpenSearch} />
+      ) : (
+        <ul
+          ref={listRef}
+          role="listbox"
+          aria-label="Mercados favoritos (↑/↓ para cambiar, F para quitar)"
+          tabIndex={0}
+          onKeyDown={onKeyDown}
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2 outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-inset"
+        >
+          {ordered.map((id) => {
+            const { symbol } = splitMarketId(id);
+            return (
+              <WatchRow
+                key={id}
+                id={id}
+                symbol={symbol}
+                active={id === activeId}
+                available={isAvailable(symbol)}
+                source={source}
+                onSelect={() => onSelect(id)}
+                onPrefetch={onPrefetch ? () => onPrefetch(id) : undefined}
+              />
+            );
+          })}
+        </ul>
+      )}
+
+      {source ? <p className="px-4 pt-1 pb-2 text-[11px] text-muted md:px-3">Datos: {source}</p> : null}
+    </section>
+  );
+}
+
+function EmptyState({ onOpenSearch }: { onOpenSearch: () => void }) {
+  const restore = () => useWatchlist.setState({ favorites: DEFAULT_FAVORITES });
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
+      <p className="font-medium">Aún no tienes favoritos</p>
+      <p className="text-sm text-muted">Busca un mercado y pulsa la estrella para seguirlo aquí.</p>
+      <div className="flex flex-wrap justify-center gap-2">
+        <button type="button" onClick={onOpenSearch} className="min-h-11 rounded-xl bg-accent px-4 font-medium text-white">
+          Buscar mercado
+        </button>
+        <button type="button" onClick={restore} className="min-h-11 rounded-xl border border-border px-4 font-medium">
+          Añadir los populares
+        </button>
+      </div>
+    </div>
+  );
+}

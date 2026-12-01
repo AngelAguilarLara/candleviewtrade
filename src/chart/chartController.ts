@@ -25,7 +25,19 @@ export interface ChartCallbacks {
   onHover?: (c: Candle | null) => void;
   /** true cuando el usuario se ha desplazado al pasado (mostrar botón "Ahora"). */
   onScrolledAway?: (away: boolean) => void;
+  /**
+   * Quedan pocas velas a la izquierda: pedir histórico anterior a `beforeUtc` (segundos UTC).
+   * La respuesta se entrega con `prependHistory(velas, gen)`; si cambió el símbolo entretanto se descarta.
+   */
+  onNeedOlder?: (beforeUtc: number, gen: number) => void;
 }
+
+/** Con menos de estas velas ocultas a la izquierda se pide más histórico. */
+const OLDER_THRESHOLD = 50;
+/** Velas por petición de histórico (si llegan menos, es el principio del listado). */
+export const OLDER_PAGE = 1000;
+/** Tope de velas en memoria (móviles). */
+const MAX_BARS = 20_000;
 
 /**
  * Único módulo que toca lightweight-charts. Recibe velas (tiempo real UTC) y las pinta,
@@ -55,6 +67,15 @@ export class ChartController {
   private chartToUtc = new Map<number, number>();
   private lastUtcMapped = -Infinity;
   private lastChartMapped = -Infinity;
+  /** Petición de histórico anterior en curso / ya no hay más. */
+  private loadingOlder = false;
+  private historyComplete = false;
+  /** Sube con cada símbolo/temporalidad nuevo: invalida respuestas de histórico antiguas. */
+  private gen = 0;
+  private active = true;
+  /** Tras un fallo al pedir histórico: no reintentar antes de esta hora (backoff 2 s → 30 s). */
+  private olderRetryAt = 0;
+  private olderFailures = 0;
 
   constructor(
     container: HTMLElement,
@@ -145,6 +166,7 @@ export class ChartController {
         this.away = away;
         this.cb.onScrolledAway?.(away);
       }
+      this.maybeRequestOlder();
     });
   }
 
@@ -197,10 +219,40 @@ export class ChartController {
     };
   }
 
-  setTimeframe(tf: Timeframe) {
+  /** Nuevo símbolo o temporalidad: vacía el gráfico hasta que llegue su histórico. */
+  reset(tf: Timeframe) {
+    if (this.destroyed) return;
+    this.gen++;
     this.dailyOrMore = isDailyOrMore(tf);
+    this.pending.clear();
+    if (this.frame !== null) cancelAnimationFrame(this.frame);
+    this.frame = null;
     this.resetTimeMap();
+    this.data = [];
+    this.barCount = 0;
+    this.lastChartTime = -Infinity;
+    this.loadingOlder = false;
+    this.historyComplete = false;
+    this.olderRetryAt = 0;
+    this.olderFailures = 0;
+    this.candles.setData([]);
+    this.volume.setData([]);
     this.chart.applyOptions({ timeScale: { timeVisible: !this.dailyOrMore } });
+  }
+
+  /**
+   * Gráfico visible u oculto (pestaña Mercados en móvil). Oculto no pinta: las velas se acumulan
+   * y se aplican de golpe al volver.
+   */
+  setActive(active: boolean) {
+    if (this.destroyed || active === this.active) return;
+    this.active = active;
+    if (!active) {
+      this.chart.clearCrosshairPosition();
+      this.cb.onHover?.(null);
+    } else if (this.pending.size && this.frame === null) {
+      this.frame = requestAnimationFrame(this.flush);
+    }
   }
 
   setMeta(meta: SymbolMeta) {
@@ -212,6 +264,7 @@ export class ChartController {
 
   setHistory(candles: Candle[]) {
     if (this.destroyed) return;
+    this.gen++;
     this.pending.clear();
     this.resetTimeMap();
     this.data = candles.slice();
@@ -219,8 +272,74 @@ export class ChartController {
     this.volume.setData(candles.map((c) => this.volumeBar(c)));
     this.lastChartTime = candles.length ? this.toChart(candles.at(-1)!.time) : -Infinity;
     this.barCount = candles.length;
+    this.loadingOlder = false;
+    this.historyComplete = false;
+    this.olderRetryAt = 0;
+    this.olderFailures = 0;
     this.needsInitialRange = true;
+    // El histórico nuevo se encuadra en el presente: el botón "Ahora" ya no aplica.
+    if (this.away) {
+      this.away = false;
+      this.cb.onScrolledAway?.(false);
+    }
     this.applyInitialRange();
+  }
+
+  private maybeRequestOlder() {
+    if (this.destroyed || this.loadingOlder || this.historyComplete || this.needsInitialRange || !this.data.length) return;
+    if (Date.now() < this.olderRetryAt) return;
+    const range = this.chart.timeScale().getVisibleLogicalRange();
+    if (!range) return;
+    const info = this.candles.barsInLogicalRange(range);
+    if (!info || info.barsBefore >= OLDER_THRESHOLD) return;
+    if (this.data.length >= MAX_BARS) {
+      this.historyComplete = true;
+      return;
+    }
+    this.loadingOlder = true;
+    this.cb.onNeedOlder?.(this.data[0].time, this.gen);
+  }
+
+  /**
+   * Antepone velas antiguas (respuesta a onNeedOlder). Lista vacía = principio del histórico.
+   * Mantiene en pantalla las mismas velas que había antes.
+   */
+  prependHistory(older: Candle[], gen: number) {
+    if (this.destroyed || gen !== this.gen) return;
+    this.loadingOlder = false;
+    this.olderFailures = 0;
+    if (older.length < OLDER_PAGE) this.historyComplete = true;
+    const first = this.data[0]?.time ?? Infinity;
+    const add = older.filter((c) => c.time < first);
+    if (!add.length) {
+      this.historyComplete = true;
+      return;
+    }
+    const ts = this.chart.timeScale();
+    const before = ts.getVisibleLogicalRange();
+    // Aplicar antes lo pendiente en vivo para no perderlo con el setData.
+    if (this.frame !== null) cancelAnimationFrame(this.frame);
+    if (this.pending.size) this.flush();
+    this.data = [...add, ...this.data];
+    this.resetTimeMap();
+    this.candles.setData(this.data.map((c) => this.candleBar(c)));
+    this.volume.setData(this.data.map((c) => this.volumeBar(c)));
+    this.lastChartTime = this.toChart(this.data.at(-1)!.time);
+    this.barCount = this.data.length;
+    const after = ts.getVisibleLogicalRange();
+    // Si lwc no ha compensado las barras añadidas por la izquierda, se desplaza a mano.
+    if (before && after && Math.abs(after.from - before.from) < 0.5) {
+      ts.setVisibleLogicalRange({ from: before.from + add.length, to: before.to + add.length });
+    }
+  }
+
+  /** Fallo al pedir histórico: permitir reintentar en el siguiente desplazamiento. */
+  olderFailed(gen: number) {
+    if (gen !== this.gen) return;
+    this.loadingOlder = false;
+    // Sin esto, cada fotograma del arrastre lanzaría otra petición (y Binance acabaría bloqueando la IP).
+    this.olderFailures++;
+    this.olderRetryAt = Date.now() + Math.min(30_000, 2000 * 2 ** (this.olderFailures - 1));
   }
 
   /**
@@ -242,7 +361,7 @@ export class ChartController {
   push(candles: Candle[]) {
     if (this.destroyed) return;
     for (const c of candles) this.pending.set(c.time, c);
-    if (this.frame === null) this.frame = requestAnimationFrame(this.flush);
+    if (this.frame === null && this.active) this.frame = requestAnimationFrame(this.flush);
   }
 
   private flush = () => {

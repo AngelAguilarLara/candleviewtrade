@@ -35,6 +35,8 @@ export class BinanceFeed {
     private readonly symbol: string,
     private readonly tf: Timeframe,
     private readonly h: FeedHandlers,
+    /** Metadatos ya conocidos (del catálogo): se ahorra la petición de exchangeInfo. */
+    private readonly knownMeta: SymbolMeta | null = null,
   ) {
     this.interval = timeframeSeconds(tf);
     void this.start();
@@ -49,7 +51,7 @@ export class BinanceFeed {
       this.h.onSource?.(host);
       const signal = this.abort.signal;
       const [meta, candles, ticker] = await Promise.all([
-        fetchSymbolMeta(host, this.symbol, signal),
+        this.knownMeta ? Promise.resolve(this.knownMeta) : fetchSymbolMeta(host, this.symbol, signal),
         fetchKlines(host, this.symbol, this.tf, { limit: 1000, signal }),
         fetchTicker24h(host, this.symbol, signal),
       ]);
@@ -135,6 +137,16 @@ export class BinanceFeed {
     } catch {
       /* el siguiente mensaje en vivo corregirá */
     }
+  }
+
+  /** Velas anteriores a `beforeUtc` (segundos). Lista vacía = no hay más histórico. */
+  async loadOlder(beforeUtc: number): Promise<Candle[]> {
+    if (!this.host || this.stopped) return [];
+    return fetchKlines(this.host, this.symbol, this.tf, {
+      limit: 1000,
+      endTime: beforeUtc * 1000 - 1,
+      signal: this.abort.signal,
+    });
   }
 
   stop() {

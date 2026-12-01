@@ -7,9 +7,14 @@ interface AppState {
   timeframe: Timeframe;
   setSymbol: (s: string) => void;
   setTimeframe: (tf: Timeframe) => void;
+  /** Recuerda el último gráfico abierto (para el próximo arranque sin enlace). */
+  remember: (symbol: string, tf: Timeframe) => void;
 }
 
-/** Preferencias que se recuerdan entre visitas. Arranque sin configuración: BTC/USDT 15m. */
+/**
+ * Último gráfico abierto, recordado entre visitas (la fuente de verdad en uso es la ruta).
+ * Arranque sin configuración: BTC/USDT 15m.
+ */
 export const useAppStore = create<AppState>()(
   persist(
     (set) => ({
@@ -17,6 +22,7 @@ export const useAppStore = create<AppState>()(
       timeframe: '15m',
       setSymbol: (symbol) => set({ symbol }),
       setTimeframe: (timeframe) => set({ timeframe }),
+      remember: (symbol, timeframe) => set({ symbol, timeframe }),
     }),
     { name: 'cvt:app', version: 1 },
   ),

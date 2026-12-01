@@ -1,19 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Timeframe } from '../core/types';
 import { BinanceFeed } from '../data/binance/feed';
+import { getSymbolMeta } from '../data/markets';
 import { liveMarket } from '../state/liveMarket';
 import { ChartController } from './chartController';
 
 interface Props {
   symbol: string;
   timeframe: Timeframe;
+  /** false cuando el gráfico está oculto (pestaña Mercados en móvil): no pinta, pero sigue en vivo. */
+  active?: boolean;
 }
 
-/** Gráfico a pantalla completa conectado al mercado en vivo. */
-export function ChartView({ symbol, timeframe }: Props) {
+/** Gráfico conectado al mercado en vivo. Se crea una sola vez y cambia de símbolo sin desmontarse. */
+export function ChartView({ symbol, timeframe, active = true }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<ChartController | null>(null);
+  const feedRef = useRef<BinanceFeed | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [away, setAway] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -23,6 +28,18 @@ export function ChartView({ symbol, timeframe }: Props) {
     const ctrl = new ChartController(containerRef.current!, {
       onHover: (c) => liveMarket.set({ hover: c }),
       onScrolledAway: setAway,
+      onNeedOlder: (before, gen) => {
+        const feed = feedRef.current;
+        if (!feed) return ctrl.olderFailed(gen);
+        setLoadingOlder(true);
+        feed
+          .loadOlder(before)
+          .then((older) => ctrl.prependHistory(older, gen))
+          .catch(() => ctrl.olderFailed(gen))
+          .finally(() => {
+            if (feedRef.current === feed) setLoadingOlder(false);
+          });
+      },
     });
     controllerRef.current = ctrl;
     if (import.meta.env.DEV) (window as unknown as { __cvt: ChartController }).__cvt = ctrl;
@@ -36,37 +53,52 @@ export function ChartView({ symbol, timeframe }: Props) {
     };
   }, []);
 
+  useEffect(() => {
+    controllerRef.current?.setActive(active);
+  }, [active]);
+
   // Un feed por símbolo + temporalidad.
   useEffect(() => {
     const ctrl = controllerRef.current!;
-    ctrl.setTimeframe(timeframe);
+    ctrl.reset(timeframe);
     setLoading(true);
+    setLoadingOlder(false);
     setError(null);
-    liveMarket.set({ last: null, hover: null, error: null, ticker: null, meta: null });
-    const feed = new BinanceFeed(symbol, timeframe, {
-      onSource: (h) => liveMarket.set({ source: h.label }),
-      onMeta: (meta) => {
-        ctrl.setMeta(meta);
-        liveMarket.set({ meta });
+    setAway(false);
+    liveMarket.set({ last: null, hover: null, error: null, ticker: null, meta: getSymbolMeta(symbol) });
+    const feed = new BinanceFeed(
+      symbol,
+      timeframe,
+      {
+        onSource: (h) => liveMarket.set({ source: h.label }),
+        onMeta: (meta) => {
+          ctrl.setMeta(meta);
+          liveMarket.set({ meta });
+        },
+        onHistory: (candles) => {
+          ctrl.setHistory(candles);
+          setLoading(false);
+          liveMarket.set({ last: candles.at(-1) ?? null, lastUpdate: Date.now() });
+        },
+        onCandles: (candles) => {
+          ctrl.push(candles);
+          liveMarket.set({ last: candles.at(-1)!, lastUpdate: Date.now() });
+        },
+        onTicker: (ticker) => liveMarket.set({ ticker }),
+        onStatus: (status) => liveMarket.set({ status }),
+        onError: (msg) => {
+          setError(msg);
+          setLoading(false);
+          liveMarket.set({ error: msg });
+        },
       },
-      onHistory: (candles) => {
-        ctrl.setHistory(candles);
-        setLoading(false);
-        liveMarket.set({ last: candles.at(-1) ?? null, lastUpdate: Date.now() });
-      },
-      onCandles: (candles) => {
-        ctrl.push(candles);
-        liveMarket.set({ last: candles.at(-1)!, lastUpdate: Date.now() });
-      },
-      onTicker: (ticker) => liveMarket.set({ ticker }),
-      onStatus: (status) => liveMarket.set({ status }),
-      onError: (msg) => {
-        setError(msg);
-        setLoading(false);
-        liveMarket.set({ error: msg });
-      },
-    });
-    return () => feed.stop();
+      getSymbolMeta(symbol),
+    );
+    feedRef.current = feed;
+    return () => {
+      feed.stop();
+      if (feedRef.current === feed) feedRef.current = null;
+    };
   }, [symbol, timeframe, retry]);
 
   return (
@@ -74,6 +106,13 @@ export function ChartView({ symbol, timeframe }: Props) {
       <div ref={containerRef} className="absolute inset-0" />
 
       {loading ? <SkeletonCandles /> : null}
+
+      {loadingOlder ? (
+        <div className="pointer-events-none absolute top-3 left-3 z-10 flex items-center gap-2 rounded-full border border-border bg-surface/90 px-3 py-1 text-xs text-muted shadow">
+          <span className="pulse-dot size-1.5 rounded-full bg-accent" aria-hidden />
+          Cargando histórico…
+        </div>
+      ) : null}
 
       {error ? (
         <div className="absolute inset-0 z-10 grid place-items-center p-6">
