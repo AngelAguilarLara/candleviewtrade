@@ -30,7 +30,7 @@ App multiplataforma (móvil + PC) para ver **gráficos de velas en tiempo real**
 ## Entorno
 
 - Windows 11, PowerShell. Node.js LTS instalado con winget (v26.x) en `C:\Program Files\nodejs` (si `node` no se reconoce en una shell vieja, añadirlo al PATH de la sesión).
-- Repo: https://github.com/AngelAguilarLara/candleviewtrade (privado). Carpeta local: `C:\Users\aguil\Desktop\candleviewtrade`.
+- Repo: https://github.com/AngelAguilarLara/candleviewtrade (privado). Carpeta local: `Desktop\candleviewtrade` (en un PC es `C:\Users\aguil\...`, en otro `C:\Users\Angel\...`).
 
 ## Comandos
 

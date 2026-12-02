@@ -2,45 +2,38 @@
 
 > **Léelo primero** si retomas el proyecto en otra sesión u otro ordenador. Resume el estado, lo que iba a hacer a continuación, cómo trabajo y las trampas conocidas. El detalle cronológico está en [`PROGRESO.md`](PROGRESO.md) y el plan general en [`PLAN.md`](PLAN.md).
 >
-> Última actualización: 2026-12-01.
+> Última actualización: 2026-12-02.
 
 ---
 
 ## 1. Estado en una frase
 
-PR1–PR3 están **fusionadas en `main`**. La **PR4 "PWA y resiliencia"** está **a medias** en la rama `feat/pr4-pwa`, con todo el código escrito y verde (105 tests y build), pero **sin probar en el navegador, sin revisión de código y sin fusionar**. Hay una PR en borrador en GitHub con el resumen.
+PR1–PR4 están **fusionadas en `main`** (PWA instalable, caché IndexedDB y arranque sin conexión probados en Edge, revisión de código aplicada, 107 tests). Lo siguiente es la **PR4b**.
 
 | PR | Contenido | Estado |
 |---|---|---|
 | PR1 | BTC en vivo: gráfico de velas en tiempo real, reconexión, formato es-ES | ✅ `main` (#1) |
 | PR2 | Mercados: búsqueda, favoritos con sparklines, pestañas móviles, 3 paneles en escritorio, histórico infinito, enlaces profundos | ✅ `main` (#2) |
 | PR3 | Gráfico: 6 tipos, indicadores (Vol, EMA20, SMA50, BB, RSI, MACD), leyenda, Ajustes, tema claro/oscuro, paletas para daltonismo | ✅ `main` (#3) |
-| **PR4** | **PWA instalable + caché IndexedDB + arranque sin conexión** | 🟡 **en curso** (`feat/pr4-pwa`) |
-| PR4b | Panel de estadísticas 24 h en escritorio + watchlist sin conexión | pendiente |
+| PR4 | PWA instalable + caché IndexedDB + arranque sin conexión | ✅ `main` (#4) |
+| **PR4b** | **Panel de estadísticas 24 h en escritorio + watchlist sin conexión** | ⏭️ **siguiente** |
 | PR5 | Acciones y forex (Twelve Data / Finnhub, con claves del usuario) | pendiente |
 
 ---
 
 ## 2. Lo siguiente que iba a hacer (en orden)
 
-1. **Arrancar en local** (sección 5) y probar en el navegador, en modo dev:
-   - Con caché: abrir un par, recargar y comprobar que las velas aparecen **al instante** y que la píldora muestra "datos de HH:MM" hasta ponerse al día.
-   - Ajustes › App: botón "Instalar" o guía de iOS.
-   - "Borrar caché local" en Ajustes: vacía IndexedDB y no toca los favoritos.
-   - Sin errores en la consola.
-2. **Probar la PWA real** con `npm run build` y `npm run preview` (el service worker no funciona en dev):
-   - Instalable, con manifest e iconos correctos (DevTools › Application, o Lighthouse).
-   - Sin red (DevTools › Network › Offline) **y recargando**: la app arranca, pinta lo guardado, muestra "Sin conexión · datos de HH:MM" y al volver la red se pone al día sola.
-   - Aviso de versión nueva: hacer un build distinto y recargar; debe salir "Hay una versión nueva · Actualizar".
-3. **Revisión de código** con un agente `general-purpose` (modelo opus), como en las PR anteriores. Aplicar sus hallazgos y apuntarlos en `PROGRESO.md`.
-4. **Abrir la PR** (o quitar el borrador de la existente) y **fusionarla** con `gh pr merge N --squash --delete-branch`, y después `git checkout main; git pull`.
-5. Seguir con **PR4b** y luego con **PR5**. Cada una empieza con investigación en subagentes y un crítico (ver sección 3).
+1. **PR4b** (rama `feat/pr4b-...` desde `main`), con el ciclo de la sección 3:
+   - Panel derecho de estadísticas 24 h en escritorio (recortado de PR2, PR3 y PR4).
+   - Watchlist sin conexión: guardar los últimos precios/sparklines y mostrarlos atenuados con "datos de HH:MM" (ahora sin red sale el esqueleto).
+   - Pendiente menor de PR3: las miniaturas de paleta en Ajustes usan siempre los colores del tema oscuro.
+2. Después, **PR5** (acciones y forex; ver `PLAN.md`). Necesitará claves de API del usuario → pedir permiso.
 
 ### Decisiones pendientes del usuario
 - **Hosting HTTPS**: sin HTTPS no se puede instalar ni probar la PWA en el móvil, porque `http://IP-LAN` es un contexto inseguro. Opciones: Cloudflare Pages o Vercel (gratis, pero hay que crear una cuenta) o GitHub Pages (de pago con el repo privado). **Hay que preguntar antes de crear nada.**
 - **Gestos táctiles** (pellizcar, pulsación larga): pendientes de probar en un móvil real.
 
-### Qué contiene ya la rama `feat/pr4-pwa`
+### Qué aportó la PR4
 - `vite.config.ts`: `vite-plugin-pwa` 2.0 en modo `prompt`, manifest en español y precarga de la "carcasa" de la app. Se desactiva en los tests.
 - Logo propio `public/logo.svg` (también es el favicon) e iconos generados con `npm run generate-pwa-assets` (configuración en `pwa-assets.config.ts`).
 - `src/data/cache/db.ts`: IndexedDB con `idb`. Guarda series LRU (40 × 1500 velas) junto con el host de origen, los metadatos y la versión. Nunca lanza errores.
@@ -109,7 +102,6 @@ Requisitos: Git, **Node.js LTS**, GitHub CLI (`gh`, con sesión iniciada) y Clau
 ```powershell
 git clone https://github.com/AngelAguilarLara/candleviewtrade.git
 cd candleviewtrade
-git checkout feat/pr4-pwa
 npm install
 npm test
 npm run dev
@@ -133,6 +125,7 @@ Después, en Claude Code, basta con decir "sigue con el proyecto". `CLAUDE.md` l
 
 - **Panel de navegador de Claude oculto**: el gráfico se queda con ancho 0. El encuadre inicial ya espera a tener ancho.
 - **Servidor de Vite colgado** tras cambiar de rama (404 o CSS sin estilos): reiniciarlo.
+- **El panel de navegador de Claude no admite service workers** (falla el registro aunque `/sw.js` dé 200). Para probar la PWA real: `vite preview` (:4173) + **Edge sin ventana con `puppeteer-core`** instalado en una carpeta temporal (no en el repo); `page.setOfflineMode(true)` para "sin red" y `Page.getInstallabilityErrors` (CDP) para la instalabilidad. Para el aviso de versión nueva hay que hacer el build nuevo **con la página abierta** y llamar a `registration.update()`.
 - **`preview_start` de Claude** no encuentra `.claude/launch.json`. Arrancar Vite en segundo plano (`node node_modules/vite/bin/vite.js --host --port 5173`) y abrir la URL.
 - **jsdom** comparte el historial entre tests: medir `history.length` relativo, no absoluto.
 - **lightweight-charts 5.3**:

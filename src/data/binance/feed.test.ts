@@ -136,6 +136,39 @@ describe('BinanceFeed', () => {
     expect(forgetHost).toHaveBeenCalled();
     feed.stop();
   });
+
+  it('histórico antiguo sin conexión: lanza error (el gráfico reintenta), no lista vacía', async () => {
+    const { feed } = setup({
+      readCache: async () => cached([c(60), c(120)]),
+      fetchKlines: async () => {
+        throw new TypeError('Failed to fetch');
+      },
+      isOnline: () => false,
+    });
+    for (let i = 0; i < 5; i++) await flush();
+    await expect(feed.loadOlder(60)).rejects.toThrow();
+    feed.stop();
+  });
+
+  it('petición colgada: tras el tope de tiempo pasa a "sin conexión", no olvida el host y reintenta', async () => {
+    vi.useFakeTimers();
+    const forgetHost = vi.fn();
+    const fetchKlines = vi.fn(
+      (_h: unknown, _s: unknown, _tf: unknown, o?: { signal?: AbortSignal }) =>
+        new Promise<Candle[]>((_r, reject) =>
+          o?.signal?.addEventListener('abort', () => reject(o.signal!.reason ?? new DOMException('x', 'AbortError'))),
+        ),
+    );
+    const { calls, feed } = setup({ readCache: async () => cached([c(60)]), fetchKlines, forgetHost });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).not.toContain('status:offline');
+    await vi.advanceTimersByTimeAsync(20_100);
+    expect(calls).toContain('status:offline');
+    expect(forgetHost).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(2100);
+    expect(fetchKlines).toHaveBeenCalledTimes(2);
+    feed.stop();
+  });
 });
 
 describe('retryDelay', () => {

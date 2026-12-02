@@ -47,6 +47,32 @@ const defaultDeps: FeedDeps = {
   isOnline: () => typeof navigator === 'undefined' || navigator.onLine !== false,
 };
 
+/** Tope de tiempo para cargar/poner al día al conectar (incluye hasta 5 páginas de catch-up). */
+export const CONNECT_TIMEOUT_MS = 20_000;
+
+/**
+ * `signal` que además se aborta pasado `ms` con un error `TimeoutError`.
+ * (Sin `AbortSignal.any`/`timeout`: no están en Safari < 17.4 y no respetan los temporizadores falsos de los tests.)
+ */
+export function withTimeout(signal: AbortSignal, ms: number): AbortSignal {
+  const c = new AbortController();
+  const onAbort = () => {
+    clearTimeout(t);
+    c.abort(signal.reason);
+  };
+  const t = setTimeout(() => {
+    signal.removeEventListener('abort', onAbort);
+    c.abort(new DOMException('Tiempo de espera agotado', 'TimeoutError'));
+  }, ms);
+  if (signal.aborted) onAbort();
+  else signal.addEventListener('abort', onAbort, { once: true });
+  return c.signal;
+}
+
+function isTimeout(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && (err as { name?: string }).name === 'TimeoutError';
+}
+
 /** Espera entre reintentos sin red: 2 s, 4 s, 8 s… hasta 30 s, con jitter. */
 export function retryDelay(attempt: number, random = Math.random): number {
   return Math.round(Math.min(30_000, 2000 * 2 ** attempt) * (0.5 + random() * 0.5));
@@ -120,14 +146,17 @@ export class BinanceFeed {
     try {
       const host = await this.d.resolveHost();
       if (this.stopped) return;
-      this.host = host;
       this.h.onSource?.(host);
-      const signal = this.abort.signal;
+      // Con tope de tiempo: una petición colgada (wifi sin salida, portal cautivo) no deja el feed en "Conectando…".
+      const signal = withTimeout(this.abort.signal, CONNECT_TIMEOUT_MS);
 
       const metaP = this.metaKnown ? null : this.d.fetchMeta(host, this.symbol, signal);
-      if (this.current && this.cachedHostId === host.id) await this.catchUpFrom(this.current.time);
-      else await this.fullLoad();
+      metaP?.catch(() => {}); // evita "Uncaught (in promise)" si falla antes de esperarla
+      if (this.current && this.cachedHostId === host.id) await this.catchUpFrom(host, this.current.time, signal);
+      else await this.fullLoad(host, signal);
       if (this.stopped) return;
+      // El host solo se da por bueno tras cargar bien (no mezclar velas de dos hosts en la misma serie).
+      this.host = host;
 
       if (metaP) {
         const meta = await metaP;
@@ -148,7 +177,7 @@ export class BinanceFeed {
     } catch (err) {
       if (this.stopped) return;
       // Sin red no se olvida el host (al volver la red seguirá siendo válido).
-      const network = err instanceof TypeError || !this.d.isOnline();
+      const network = err instanceof TypeError || isTimeout(err) || !this.d.isOnline();
       if (!network) this.d.forgetHost();
       this.h.onStatus?.('offline');
       if (!this.hasData) this.h.onError?.(err instanceof Error ? err.message : String(err));
@@ -173,30 +202,34 @@ export class BinanceFeed {
   };
 
   /** Histórico desde cero (sin caché utilizable o hueco demasiado grande). */
-  private async fullLoad() {
-    const candles = await this.d.fetchKlines(this.host!, this.symbol, this.tf, { limit: 1000, signal: this.abort.signal });
+  private async fullLoad(host: BinanceHost, signal: AbortSignal) {
+    const candles = await this.d.fetchKlines(host, this.symbol, this.tf, { limit: 1000, signal });
     if (this.stopped) return;
     this.current = candles.at(-1) ?? null;
     this.hasData = this.hasData || candles.length > 0;
-    this.cachedHostId = this.host!.id;
+    this.cachedHostId = host.id;
     this.h.onHistory?.(candles, { stale: false });
   }
 
   /** Pone al día desde una vela conocida pidiendo páginas hacia delante. */
-  private async catchUpFrom(fromUtc: number) {
-    const host = this.host!;
+  private async catchUpFrom(host: BinanceHost, fromUtc: number, signal: AbortSignal) {
     const r = await catchUp(
-      (startTime) => this.d.fetchKlines(host, this.symbol, this.tf, { startTime, limit: 1000, signal: this.abort.signal }),
+      (startTime) => this.d.fetchKlines(host, this.symbol, this.tf, { startTime, limit: 1000, signal }),
       fromUtc,
     );
     if (this.stopped) return;
-    if (r.kind === 'reload') return this.fullLoad();
+    if (r.kind === 'reload') return this.fullLoad(host, signal);
     const fresh = r.candles;
-    // No pisar la vela en vivo (aggTrade) con una foto REST más antigua de la misma vela.
+    // Mientras llegaba la respuesta el WS pudo seguir actualizando la vela en vivo:
+    // no pisarla con una foto REST más antigua ni hacer retroceder `current`.
     const cur = this.current;
-    if (cur && fresh[0]?.time === cur.time && fresh[0].volume < cur.volume) fresh[0] = cur;
+    if (cur) {
+      const i = fresh.findIndex((c) => c.time === cur.time);
+      if (i >= 0 && fresh[i].volume < cur.volume) fresh[i] = cur;
+    }
     if (fresh.length) {
-      this.current = fresh[fresh.length - 1];
+      const last = fresh[fresh.length - 1];
+      if (!this.current || last.time >= this.current.time) this.current = last;
       this.h.onCandles?.(fresh);
     }
   }
@@ -245,13 +278,15 @@ export class BinanceFeed {
 
   /** Tras un corte o volver de segundo plano: poner al día sin perder el histórico cargado. */
   private async fillGap() {
-    if (!this.host || this.stopped) return;
+    const host = this.host;
+    if (!host || this.stopped) return;
     try {
-      if (this.current) await this.catchUpFrom(this.current.time);
-      else await this.fullLoad();
+      const signal = withTimeout(this.abort.signal, CONNECT_TIMEOUT_MS);
+      if (this.current) await this.catchUpFrom(host, this.current.time, signal);
+      else await this.fullLoad(host, signal);
       if (this.stopped) return;
       this.h.onFresh?.();
-      this.h.onTicker?.(await this.d.fetchTicker(this.host, this.symbol, this.abort.signal));
+      this.h.onTicker?.(await this.d.fetchTicker(host, this.symbol, signal));
     } catch {
       /* el siguiente mensaje en vivo corregirá */
     }
@@ -259,7 +294,10 @@ export class BinanceFeed {
 
   /** Velas anteriores a `beforeUtc` (segundos). Lista vacía = no hay más histórico. */
   async loadOlder(beforeUtc: number): Promise<Candle[]> {
-    if (!this.host || this.stopped) return [];
+    if (this.stopped) return [];
+    // Sin host aún (sin red o conectando): error, no lista vacía, para que el gráfico reintente
+    // en vez de dar el histórico por terminado.
+    if (!this.host) throw new Error('Sin conexión');
     return this.d.fetchKlines(this.host, this.symbol, this.tf, {
       limit: 1000,
       endTime: beforeUtc * 1000 - 1,

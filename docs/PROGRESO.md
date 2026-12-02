@@ -4,14 +4,14 @@
 
 ## Estado actual
 
-- **Fase**: PR1–PR3 fusionadas en `main` (PR3: https://github.com/AngelAguilarLara/candleviewtrade/pull/3, commit `6e338e0`). **PR4 "PWA y resiliencia" en curso** en la rama `feat/pr4-pwa`.
+- **Fase**: PR1–PR4 fusionadas en `main` (PR4 "PWA y resiliencia": https://github.com/AngelAguilarLara/candleviewtrade/pull/4). Siguiente: **PR4b**.
 - **Flujo de ramas**: rama `feat/...` por PR → `gh pr create --body-file` (en PowerShell 5.1 `--body` rompe las comillas) → `gh pr merge N --squash --delete-branch` → `git checkout main; git pull`.
 - **Plan**: `docs/PLAN.md` (5 PRs). PR1 ✅ · PR2 ✅ Mercados · PR3 Potencia del gráfico · PR4 PWA y resiliencia · PR5 Acciones y forex.
 - **Bloqueos**: ninguno. **Pregunta pendiente al usuario**: hosting HTTPS para probar en el móvil fuera de casa (GitHub Pages con repo privado requiere plan de pago; Cloudflare Pages / Vercel requieren cuenta). Mientras, `npm run dev` + IP local del PC desde el móvil en la misma wifi.
 
 ## Siguientes pasos
 
-1. Terminar PR4 (ver historial PR4): PWA instalable, caché IndexedDB con stale-while-revalidate, arranque sin conexión, reintentos.
+1. ~~Terminar PR4~~ ✅ (2026-12-02).
 2. PR4b – Panel derecho de estadísticas 24 h en escritorio (recortado de PR2, PR3 y PR4) + watchlist sin conexión (precios guardados atenuados).
 3. PR5 – Acciones y forex (ver `docs/PLAN.md`).
 4. **Pregunta al usuario**: hosting HTTPS. Sin HTTPS no se puede probar la PWA (instalación, service worker, persistencia) en el móvil: `http://IP-LAN` es contexto inseguro.
@@ -149,3 +149,21 @@
   - Bug evitado: en `SettingsView` la función local `clearCache` tapaba la importada (recursión) → importada como `clearIndexedDbCache`.
 - **Falta para cerrar PR4**: probar en el navegador (dev: arranque con caché, Ajustes › App; `npm run build && npm run preview`: SW, manifest/instalable, modo sin red con recarga, aviso de actualización), revisión de código con agente, PR y fusión.
 - El usuario pidió dejar el traspaso reflejado también fuera del chat para seguir desde otro ordenador: creado `docs/TRASPASO.md` (estado, siguientes pasos, método de trabajo, arranque, trampas), enlazado desde `CLAUDE.md` (ahora pide leerlo primero y mantenerlo al pausar); rama `feat/pr4-pwa` subida a GitHub con PR en borrador que resume el estado.
+
+### 2026-12-02 (PR4, otro ordenador)
+- Retomado en otro PC (usuario `Angel`, carpeta `C:\Users\Angel\Desktop\candleviewtrade`): clonado, `npm install`, 105 tests y build en verde (Node 26.13).
+- **Prueba en dev** (panel de navegador): BTC 1m en vivo; IndexedDB guarda `BINANCE:BTCUSDT:1m`. Sin red simulada en la página (`fetch`/`WebSocket` rotos + evento `offline`) y cambio a ETH guardado → pinta al momento con "Sin conexión · datos de 07:54"; al devolver la red y lanzar `online` vuelve a "En vivo" solo. "Borrar caché local" vacía IndexedDB y las claves de host/catálogo; `cvt:app` (y favoritos) se conservan. Consola: solo el aviso del navegador "Ping received after close" al cerrar un WS al cambiar de par (benigno).
+- **El panel de navegador de Claude no admite service workers** ("An unknown error occurred when fetching the script", aunque `/sw.js` responde 200). La PWA real se probó con **Edge sin ventana + puppeteer-core** (instalado en una carpeta temporal, no en el repo) contra `vite preview` :4173:
+  - SW `activated`, 14 entradas precargadas, página controlada tras recargar.
+  - `Page.getInstallabilityErrors` → ninguno (instalable).
+  - **Sin red y recargando**: arranca, pinta las velas guardadas y muestra "Sin conexión · datos de 07:57"; al volver la red pasa a "En vivo" solo. La watchlist sale sin precios (esqueleto) → previsto para PR4b.
+  - **Aviso de versión nueva**: con la página abierta y controlada, build distinto (comentario temporal en `index.html`) + `registration.update()` → sale "Hay una versión nueva de la app"; "Actualizar" recarga con el SW nuevo y el aviso desaparece. (Ojo al probarlo: si se cierra el navegador entre medias, el SW en espera se activa solo y no hay aviso.)
+- **Revisión de código** (agente `general-purpose`, opus): sin problemas en SW (no cachea la API), orden de velas ni claves de caché. 6 hallazgos, todos aplicados en `feed.ts`/`pwa.tsx`:
+  1. (Media) `loadOlder` sin host (sin red / conectando) devolvía `[]` → el gráfico daba el histórico por terminado para siempre. Ahora lanza error → ruta `olderFailed` con backoff (+test).
+  2. (Media) Petición REST colgada (wifi sin salida, portal cautivo) dejaba "Conectando…" para siempre. Ahora `withTimeout` (20 s, `setTimeout` propio: `AbortSignal.any` no está en Safari < 17.4) en conectar y en `fillGap`; `TimeoutError` cuenta como error de red (no olvida el host) (+test).
+  3. (Baja-media) `catchUpFrom` solo protegía `fresh[0]` frente a la vela en vivo más nueva; ahora busca la vela con el mismo `time` y no hace retroceder `current`.
+  4. (Baja) `metaP` sin `.catch` → "Uncaught (in promise)" en cada reintento sin red.
+  5. (Baja) El aviso de versión nueva desaparecía si otro toast lo sustituía; ahora reaparece cuando no hay toast.
+  6. (Baja) `this.host` se asignaba antes de cargar → posible mezcla de velas de dos hosts. Ahora se asigna solo tras cargar bien; `fullLoad`/`catchUpFrom` reciben `host` y `signal`.
+- Añadido `<meta name="mobile-web-app-capable">` (Edge avisaba de que el de Apple está obsoleto).
+- 107 tests, build OK, prueba PWA en Edge repetida sin errores de consola (salvo los de red esperados sin conexión).

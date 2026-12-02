@@ -9,6 +9,8 @@ import { useToast } from '../ui/toast';
 /** Muestra "Hay una versión nueva · Actualizar" cuando el service worker tiene otra versión lista. */
 export function PwaUpdater() {
   const show = useToast((s) => s.show);
+  // Si otro aviso sustituye a este ("Caché borrada", un error…), vuelve a salir cuando ese se va.
+  const toastVisible = useToast((s) => s.toast !== null);
   const {
     needRefresh: [needRefresh],
     updateServiceWorker,
@@ -19,10 +21,10 @@ export function PwaUpdater() {
     },
   });
   useEffect(() => {
-    if (needRefresh) {
+    if (needRefresh && !toastVisible) {
       show('Hay una versión nueva de la app', { label: 'Actualizar', run: () => void updateServiceWorker(true) }, Infinity);
     }
-  }, [needRefresh, show, updateServiceWorker]);
+  }, [needRefresh, toastVisible, show, updateServiceWorker]);
   return null;
 }
 
