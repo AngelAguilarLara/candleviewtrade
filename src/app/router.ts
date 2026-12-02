@@ -144,7 +144,8 @@ export function closeOverlay() {
 export function openHelp(id: string) {
   const st = state();
   if (st?.help === id) return;
-  history.pushState({ ...(st ?? {}), cvt: true, help: id }, '', location.hash);
+  // Solo se copia la capa de debajo (no `fromMarkets`/`cvtBase`, que son de la entrada de la ruta).
+  history.pushState(st?.overlay ? { cvt: true, overlay: st.overlay, help: id } : { cvt: true, help: id }, '', location.hash);
   emit();
 }
 

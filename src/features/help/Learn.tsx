@@ -35,6 +35,14 @@ export function LearnSection() {
         type="search"
         value={q}
         onChange={(e) => setQ(e.target.value)}
+        // Esc borra la búsqueda sin cerrar Ajustes (si está vacía, Esc cierra como siempre).
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && q) {
+            e.preventDefault();
+            e.stopPropagation();
+            setQ('');
+          }
+        }}
         placeholder="Buscar: vela, RSI, volumen…"
         aria-label="Buscar en el glosario"
         className="min-h-11 rounded-xl border border-border bg-surface px-3 text-base outline-none placeholder:text-muted focus-visible:border-accent"

@@ -221,14 +221,17 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     short: 'Dice si lo que ves llega al momento, se actualiza cada cierto tiempo, está guardado o es de un mercado cerrado.',
     long:
       '"En vivo": llega al momento (criptomonedas). "Actualizado a las…": se consulta cada cierto tiempo (bolsa y divisas). ' +
-      '"Cerrado": el mercado no abre ahora y se muestra el último precio. "Sin conexión" o "datos de…": es lo último que se guardó en el dispositivo.',
+      '"Cerrado": el mercado no abre ahora y se muestra el último precio. "Sin conexión" o "datos de…": es lo último que se guardó en el dispositivo. ' +
+      '"Conectando…" o "Reconectando…": la app está intentando (re)conectar sola. "En pausa" o "Sin consultas hasta…": en bolsa y divisas se han parado las consultas gratuitas ' +
+      '(por inactividad o porque se acabaron las del día) y vuelven solas o al tocar.',
   },
   {
     id: 'horario',
     term: 'Horario del mercado',
-    short: 'Las criptomonedas se negocian a todas horas; la bolsa de EE. UU., solo unas horas los días laborables; las divisas, 24 horas de lunes a viernes.',
+    short: 'Las criptomonedas se negocian a todas horas; la bolsa de EE. UU., solo unas horas los días laborables; las divisas, de domingo por la noche a viernes por la noche.',
     long:
-      'En hora española, la bolsa de EE. UU. abre normalmente de 15:30 a 22:00 (salvo festivos y algunas semanas al cambiar la hora). ' +
+      'En hora española, la bolsa de EE. UU. abre normalmente de 15:30 a 22:00 (salvo festivos y algunas semanas al cambiar la hora) ' +
+      'y las divisas, del domingo a las 23:00 al viernes a las 23:00. ' +
       'Fuera de horario el precio no cambia: la app lo marca como "Cerrado" y dice cuándo vuelve a abrir, en tu hora local.',
   },
 ];

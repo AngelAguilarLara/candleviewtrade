@@ -48,10 +48,11 @@ export function HelpLabel({ id, children, className = '' }: { id: GlossaryId; ch
         e.stopPropagation();
         openHelp(id);
       }}
-      aria-label={whatIs(glossary(id).term)}
       className={`relative inline-flex items-center text-left underline decoration-dotted decoration-1 underline-offset-[3px] after:absolute after:-inset-x-1 after:-inset-y-2.5 after:content-[''] hover:text-text ${className}`}
     >
       <span>{children}</span>
+      {/* El texto visible sigue siendo el nombre del botón (control por voz); la pregunta se añade oculta. */}
+      <span className="sr-only">, {whatIs(glossary(id).term).toLowerCase()}</span>
       <InfoGlyph />
     </button>
   );

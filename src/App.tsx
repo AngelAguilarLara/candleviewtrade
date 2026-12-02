@@ -1,5 +1,5 @@
 import { useCallback, useEffect } from 'react';
-import { closeOverlay, goToTab, navigate, openOverlay, useRouteState } from './app/router';
+import { closeHelp, closeOverlay, goToTab, navigate, openOverlay, useRouteState } from './app/router';
 import { ChartView } from './chart/ChartView';
 import { parseRoute } from './core/route';
 import type { Timeframe } from './core/types';
@@ -62,6 +62,10 @@ export default function App() {
   const anyOverlay = !!overlay || settingsDialog;
   // Ayuda "¿Qué es esto?": apilada encima de todo (también de otra capa, que sigue montada e inactiva).
   const helpId = help && isGlossaryId(help) ? help : null;
+  // Ayuda guardada en el historial con un id que ya no existe (versión nueva): cerrarla.
+  useEffect(() => {
+    if (help && !isGlossaryId(help)) closeHelp();
+  }, [help]);
 
   // Una sola vez: avisar de que lo subrayado se explica al tocarlo (sin tapar hojas abiertas).
   const helpHintSeen = useSettings((s) => s.helpHintSeen);
@@ -75,7 +79,11 @@ export default function App() {
       return;
     }
     const t = setTimeout(
-      () => showToast(HELP_HINT, { label: 'Entendido', run: () => setHelpHintSeen(true) }, Infinity),
+      () => {
+        // No pisar otro aviso (p. ej. "Quitado de favoritos · Deshacer"): se reintenta más tarde.
+        if (useToast.getState().toast) return;
+        showToast(HELP_HINT, { label: 'Entendido', run: () => setHelpHintSeen(true) }, Infinity);
+      },
       2500,
     );
     return () => clearTimeout(t);

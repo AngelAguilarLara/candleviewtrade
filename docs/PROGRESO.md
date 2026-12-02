@@ -338,3 +338,12 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
 - Probado en el navegador: en móvil, el "?" en línea de Indicadores, la leyenda → ayuda RSI con "Quitar", la cabecera → Cambio, la píldora → Estado, y Aprende con búsqueda ("mecha") y ayuda; en escritorio a 1280 px, Ajustes (atajo `,`) con la ayuda apilada encima (Ajustes `inert` debajo) y atrás vuelve. Sin errores.
 - Trampa vista: con el panel del navegador oculto (`innerWidth` 0) la app se cree en móvil; tras `resize_window`, consultar después de que React repinte.
 - 195 tests; build OK.
+- **Revisión de código** (agente `general-purpose`, opus): sin fallos graves. Los 9 hallazgos aplicados:
+  - Volumen por duración: solo intradía (en 1D/1S salía en horas de reloj, no de sesión) y duración nominal si sale ≤ 0 (barras fuera de sesión, cierres tempranos); `readVolume` no normaliza si alguna duración no es > 0.
+  - Píldora: el anuncio va en una región `role=status` aparte y el botón conserva su texto visible (+ "¿Qué significa?" oculto).
+  - `HelpLabel` sin `aria-label`: el texto visible ("24 h") sigue siendo el nombre (control por voz) + pregunta oculta.
+  - El aviso único no pisa otro aviso visible.
+  - Glosario: `estado` explica también Conectando/Reconectando/En pausa/Sin consultas; `horario` corrige divisas (domingo 23:00 a viernes 23:00, hora española).
+  - Esc en el buscador de Aprende borra la búsqueda sin cerrar Ajustes.
+  - `openHelp` solo copia la capa de debajo (no `fromMarkets`/`cvtBase`); ayuda con id inexistente (tras actualizar) → se cierra.
+- 195 tests; build OK; re-probado en el navegador sin errores.

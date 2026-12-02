@@ -455,10 +455,9 @@ function readVolume(
   timeframe: Timeframe,
   durationOf?: (time: number) => number,
 ): Reading {
-  const rate = (i: number) => {
-    const d = durationOf ? durationOf(candles[i].time) : 1;
-    return candles[i].volume / (d > 0 ? d : 1);
-  };
+  // `durationOf` debe devolver segundos > 0; si no, se compara el volumen tal cual (sin normalizar).
+  const norm = !!durationOf && candles.slice(k - T.volLookback, k + 1).every((cd) => durationOf(cd.time) > 0);
+  const rate = (i: number) => (norm ? candles[i].volume / durationOf!(candles[i].time) : candles[i].volume);
   const v = rate(k);
   let sum = 0;
   for (let i = k - T.volLookback; i < k; i++) sum += rate(i);
