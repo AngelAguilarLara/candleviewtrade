@@ -51,6 +51,8 @@ const OLDER_THRESHOLD = 50;
 export const OLDER_PAGE = 1000;
 /** Tope de velas en memoria (móviles). */
 const MAX_BARS = 20_000;
+/** A partir de tantas velas nuevas de golpe, se repinta con setData en vez de update(). */
+const BULK_UPDATE = 300;
 
 const NO_INDICATORS: Enabled = { volume: false, sma: false, ema: false, bb: false, rsi: false, macd: false };
 
@@ -705,7 +707,15 @@ export class ChartController {
     // Tiempos de las velas nuevas (la actualizada conserva el suyo).
     for (let i = this.times.length; i < this.data.length; i++) this.times.push(this.toChart(this.data[i].time));
     this.engine.compute(this.data, from, this.enabled, this.chartType === 'heikin');
-    this.updateFrom(from);
+    if (this.data.length - from > BULK_UPDATE) {
+      // Puesta al día larga (p. ej. tras horas sin red): un setData por serie en vez de miles de update().
+      const ts = this.chart.timeScale();
+      const range = this.away ? ts.getVisibleLogicalRange() : null;
+      this.setAllData();
+      if (range) ts.setVisibleLogicalRange(range);
+    } else {
+      this.updateFrom(from);
+    }
     if (this.hoverIndex === null) this.scheduleLegend();
   };
 
@@ -717,6 +727,16 @@ export class ChartController {
       const i = this.hoverIndex ?? this.data.length - 1;
       this.cb.onLegend?.(i >= 0 ? this.engine.valuesAt(this.data, i, this.enabled) : null);
     });
+  }
+
+  /** Últimas `n` velas reales (UTC), incluidas las pendientes de pintar: para guardarlas en la caché. */
+  snapshot(n: number): Candle[] {
+    if (this.pending.size) {
+      if (this.frame !== null) cancelAnimationFrame(this.frame);
+      this.frame = null;
+      this.flush();
+    }
+    return this.data.slice(-n);
   }
 
   scrollToNow() {

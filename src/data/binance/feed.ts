@@ -1,6 +1,8 @@
 import type { Candle, ConnectionStatus, SymbolMeta, Ticker24h, Timeframe } from '../../core/types';
 import { timeframeSeconds } from '../../core/types';
+import { readSeries, seriesKey, type CachedSeries } from '../cache/db';
 import { ReconnectingSocket } from '../socket/ReconnectingSocket';
+import { catchUp, validCandles } from './catchUp';
 import { forgetBinanceHost, resolveBinanceHost, type BinanceHost } from './hosts';
 import { mergeTrade, parseMiniTicker, parseWsKline, type WsKline, type WsMiniTicker } from './mapping';
 import { fetchKlines, fetchSymbolMeta, fetchTicker24h } from './rest';
@@ -8,13 +10,72 @@ import { fetchKlines, fetchSymbolMeta, fetchTicker24h } from './rest';
 export interface FeedHandlers {
   onSource?: (host: BinanceHost) => void;
   onMeta?: (meta: SymbolMeta) => void;
-  /** Histórico completo (al empezar). */
-  onHistory?: (candles: Candle[]) => void;
-  /** Velas nuevas o actualizadas, en orden temporal (vivo o relleno de huecos). */
+  /**
+   * Histórico completo. `stale`: viene de la caché local (se pinta al instante y luego se pone al día);
+   * `savedAt` es cuándo se guardó.
+   */
+  onHistory?: (candles: Candle[], info: { stale: boolean; savedAt?: number }) => void;
+  /** Velas nuevas o actualizadas, en orden temporal (vivo o puesta al día). */
   onCandles?: (candles: Candle[]) => void;
   onTicker?: (t: Ticker24h) => void;
   onStatus?: (s: ConnectionStatus) => void;
+  /** Los datos mostrados ya están al día con la red. */
+  onFresh?: () => void;
+  /** Error SIN nada que mostrar (si hay caché, solo se marca "sin conexión" y se reintenta). */
   onError?: (message: string) => void;
+}
+
+/** Dependencias inyectables (tests). */
+export interface FeedDeps {
+  readCache: (key: string) => Promise<CachedSeries | null>;
+  resolveHost: () => Promise<BinanceHost>;
+  forgetHost: () => void;
+  fetchKlines: typeof fetchKlines;
+  fetchMeta: typeof fetchSymbolMeta;
+  fetchTicker: typeof fetchTicker24h;
+  WebSocketImpl?: typeof WebSocket;
+  isOnline: () => boolean;
+}
+
+const defaultDeps: FeedDeps = {
+  readCache: readSeries,
+  resolveHost: () => resolveBinanceHost(),
+  forgetHost: forgetBinanceHost,
+  fetchKlines,
+  fetchMeta: fetchSymbolMeta,
+  fetchTicker: fetchTicker24h,
+  isOnline: () => typeof navigator === 'undefined' || navigator.onLine !== false,
+};
+
+/** Tope de tiempo para cargar/poner al día al conectar (incluye hasta 5 páginas de catch-up). */
+export const CONNECT_TIMEOUT_MS = 20_000;
+
+/**
+ * `signal` que además se aborta pasado `ms` con un error `TimeoutError`.
+ * (Sin `AbortSignal.any`/`timeout`: no están en Safari < 17.4 y no respetan los temporizadores falsos de los tests.)
+ */
+export function withTimeout(signal: AbortSignal, ms: number): AbortSignal {
+  const c = new AbortController();
+  const onAbort = () => {
+    clearTimeout(t);
+    c.abort(signal.reason);
+  };
+  const t = setTimeout(() => {
+    signal.removeEventListener('abort', onAbort);
+    c.abort(new DOMException('Tiempo de espera agotado', 'TimeoutError'));
+  }, ms);
+  if (signal.aborted) onAbort();
+  else signal.addEventListener('abort', onAbort, { once: true });
+  return c.signal;
+}
+
+function isTimeout(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && (err as { name?: string }).name === 'TimeoutError';
+}
+
+/** Espera entre reintentos sin red: 2 s, 4 s, 8 s… hasta 30 s, con jitter. */
+export function retryDelay(attempt: number, random = Math.random): number {
+  return Math.round(Math.min(30_000, 2000 * 2 ** attempt) * (0.5 + random() * 0.5));
 }
 
 type StreamMsg =
@@ -22,7 +83,10 @@ type StreamMsg =
   | { stream: string; data: { e: 'aggTrade'; p: string; q: string; T: number } }
   | { stream: string; data: { e: '24hrMiniTicker' } & WsMiniTicker };
 
-/** Mercado en vivo de un símbolo/temporalidad en Binance: histórico REST + klines, operaciones y ticker por WS. */
+/**
+ * Mercado en vivo de un símbolo/temporalidad en Binance:
+ * caché local → (red) puesta al día hacia delante → WebSocket (klines, operaciones y ticker).
+ */
 export class BinanceFeed {
   private socket: ReconnectingSocket | null = null;
   private host: BinanceHost | null = null;
@@ -30,6 +94,14 @@ export class BinanceFeed {
   private abort = new AbortController();
   private stopped = false;
   private readonly interval: number;
+  private readonly d: FeedDeps;
+  /** Host del que venía la caché (si no coincide, no se puede "poner al día": se recarga). */
+  private cachedHostId: string | null = null;
+  private hasData = false;
+  private metaKnown: boolean;
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private retryAttempt = 0;
+  private connecting = false;
 
   constructor(
     private readonly symbol: string,
@@ -37,35 +109,128 @@ export class BinanceFeed {
     private readonly h: FeedHandlers,
     /** Metadatos ya conocidos (del catálogo): se ahorra la petición de exchangeInfo. */
     private readonly knownMeta: SymbolMeta | null = null,
+    deps: Partial<FeedDeps> = {},
   ) {
+    this.d = { ...defaultDeps, ...deps };
+    this.metaKnown = !!knownMeta;
     this.interval = timeframeSeconds(tf);
+    if (typeof window !== 'undefined') window.addEventListener('online', this.onOnline);
     void this.start();
   }
 
   private async start() {
     this.h.onStatus?.('connecting');
+    if (this.knownMeta) this.h.onMeta?.(this.knownMeta);
+    // 1) Caché local: se pinta al instante (también sin red).
+    const cached = await this.d.readCache(seriesKey('BINANCE', this.symbol, this.tf));
+    if (this.stopped) return;
+    if (cached && validCandles(cached.candles)) {
+      this.cachedHostId = cached.hostId;
+      if (!this.metaKnown && cached.meta) {
+        this.metaKnown = true;
+        this.h.onMeta?.(cached.meta);
+      }
+      this.current = cached.candles[cached.candles.length - 1];
+      this.hasData = true;
+      this.h.onHistory?.(cached.candles, { stale: true, savedAt: cached.savedAt });
+    }
+    // 2) Red.
+    await this.connect();
+  }
+
+  private connect = async () => {
+    if (this.stopped || this.connecting) return;
+    this.connecting = true;
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryTimer = null;
     try {
-      const host = await resolveBinanceHost();
+      const host = await this.d.resolveHost();
       if (this.stopped) return;
-      this.host = host;
       this.h.onSource?.(host);
-      const signal = this.abort.signal;
-      const [meta, candles, ticker] = await Promise.all([
-        this.knownMeta ? Promise.resolve(this.knownMeta) : fetchSymbolMeta(host, this.symbol, signal),
-        fetchKlines(host, this.symbol, this.tf, { limit: 1000, signal }),
-        fetchTicker24h(host, this.symbol, signal),
-      ]);
+      // Con tope de tiempo: una petición colgada (wifi sin salida, portal cautivo) no deja el feed en "Conectando…".
+      const signal = withTimeout(this.abort.signal, CONNECT_TIMEOUT_MS);
+
+      const metaP = this.metaKnown ? null : this.d.fetchMeta(host, this.symbol, signal);
+      metaP?.catch(() => {}); // evita "Uncaught (in promise)" si falla antes de esperarla
+      if (this.current && this.cachedHostId === host.id) await this.catchUpFrom(host, this.current.time, signal);
+      else await this.fullLoad(host, signal);
       if (this.stopped) return;
-      this.h.onMeta?.(meta);
-      this.current = candles.at(-1) ?? null;
-      this.h.onHistory?.(candles);
-      this.h.onTicker?.(ticker);
-      this.openSocket(host);
+      // El host solo se da por bueno tras cargar bien (no mezclar velas de dos hosts en la misma serie).
+      this.host = host;
+
+      if (metaP) {
+        const meta = await metaP;
+        if (this.stopped) return;
+        this.metaKnown = true;
+        this.h.onMeta?.(meta);
+      }
+      // El ticker no es imprescindible: si falla, lo traerá el WS.
+      void this.d
+        .fetchTicker(host, this.symbol, signal)
+        .then((t) => !this.stopped && this.h.onTicker?.(t))
+        .catch(() => {});
+
+      this.retryAttempt = 0;
+      this.h.onFresh?.();
+      // 3) En vivo, solo con el hueco ya cerrado (si no, la vela en vivo quedaría tras un agujero).
+      if (!this.socket) this.openSocket(host);
     } catch (err) {
       if (this.stopped) return;
-      forgetBinanceHost();
+      // Sin red no se olvida el host (al volver la red seguirá siendo válido).
+      const network = err instanceof TypeError || isTimeout(err) || !this.d.isOnline();
+      if (!network) this.d.forgetHost();
       this.h.onStatus?.('offline');
-      this.h.onError?.(err instanceof Error ? err.message : String(err));
+      if (!this.hasData) this.h.onError?.(err instanceof Error ? err.message : String(err));
+      this.scheduleRetry();
+    } finally {
+      this.connecting = false;
+    }
+  };
+
+  private scheduleRetry() {
+    if (this.stopped || this.retryTimer) return;
+    const delay = retryDelay(this.retryAttempt++);
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null;
+      void this.connect();
+    }, delay);
+  }
+
+  /** Al volver la red, reintentar ya (si estaba esperando). */
+  private onOnline = () => {
+    if (this.retryTimer) void this.connect();
+  };
+
+  /** Histórico desde cero (sin caché utilizable o hueco demasiado grande). */
+  private async fullLoad(host: BinanceHost, signal: AbortSignal) {
+    const candles = await this.d.fetchKlines(host, this.symbol, this.tf, { limit: 1000, signal });
+    if (this.stopped) return;
+    this.current = candles.at(-1) ?? null;
+    this.hasData = this.hasData || candles.length > 0;
+    this.cachedHostId = host.id;
+    this.h.onHistory?.(candles, { stale: false });
+  }
+
+  /** Pone al día desde una vela conocida pidiendo páginas hacia delante. */
+  private async catchUpFrom(host: BinanceHost, fromUtc: number, signal: AbortSignal) {
+    const r = await catchUp(
+      (startTime) => this.d.fetchKlines(host, this.symbol, this.tf, { startTime, limit: 1000, signal }),
+      fromUtc,
+    );
+    if (this.stopped) return;
+    if (r.kind === 'reload') return this.fullLoad(host, signal);
+    const fresh = r.candles;
+    // Mientras llegaba la respuesta el WS pudo seguir actualizando la vela en vivo:
+    // no pisarla con una foto REST más antigua ni hacer retroceder `current`.
+    const cur = this.current;
+    if (cur) {
+      const i = fresh.findIndex((c) => c.time === cur.time);
+      if (i >= 0 && fresh[i].volume < cur.volume) fresh[i] = cur;
+    }
+    if (fresh.length) {
+      const last = fresh[fresh.length - 1];
+      if (!this.current || last.time >= this.current.time) this.current = last;
+      this.h.onCandles?.(fresh);
     }
   }
 
@@ -81,6 +246,7 @@ export class BinanceFeed {
         else if (st === 'connecting') this.h.onStatus?.('connecting');
       },
       onResume: () => void this.fillGap(),
+      ...(this.d.WebSocketImpl ? { WebSocketImpl: this.d.WebSocketImpl } : {}),
     });
   }
 
@@ -110,30 +276,17 @@ export class BinanceFeed {
     }
   }
 
-  /** Tras un corte o volver de segundo plano: recarga las últimas velas y añade lo que falte. */
+  /** Tras un corte o volver de segundo plano: poner al día sin perder el histórico cargado. */
   private async fillGap() {
-    if (!this.host || this.stopped) return;
+    const host = this.host;
+    if (!host || this.stopped) return;
     try {
-      const recent = await fetchKlines(this.host, this.symbol, this.tf, { limit: 300, signal: this.abort.signal });
-      if (this.stopped || !recent.length) return;
-      const cur = this.current;
-      const from = cur?.time ?? 0;
-      if (recent[0].time > from) {
-        // El hueco es más largo que 300 velas: recarga completa del histórico.
-        const full = await fetchKlines(this.host, this.symbol, this.tf, { limit: 1000, signal: this.abort.signal });
-        if (this.stopped) return;
-        this.current = full.at(-1) ?? null;
-        this.h.onHistory?.(full);
-      } else {
-        const fresh = recent.filter((c) => c.time >= from);
-        // Si la vela actual coincide, no pisar datos en vivo más recientes (aggTrade) con la foto REST.
-        if (cur && fresh[0]?.time === cur.time && fresh[0].volume < cur.volume) fresh[0] = cur;
-        if (fresh.length) {
-          this.current = fresh.at(-1)!;
-          this.h.onCandles?.(fresh);
-        }
-      }
-      this.h.onTicker?.(await fetchTicker24h(this.host, this.symbol, this.abort.signal));
+      const signal = withTimeout(this.abort.signal, CONNECT_TIMEOUT_MS);
+      if (this.current) await this.catchUpFrom(host, this.current.time, signal);
+      else await this.fullLoad(host, signal);
+      if (this.stopped) return;
+      this.h.onFresh?.();
+      this.h.onTicker?.(await this.d.fetchTicker(host, this.symbol, signal));
     } catch {
       /* el siguiente mensaje en vivo corregirá */
     }
@@ -141,18 +294,29 @@ export class BinanceFeed {
 
   /** Velas anteriores a `beforeUtc` (segundos). Lista vacía = no hay más histórico. */
   async loadOlder(beforeUtc: number): Promise<Candle[]> {
-    if (!this.host || this.stopped) return [];
-    return fetchKlines(this.host, this.symbol, this.tf, {
+    if (this.stopped) return [];
+    // Sin host aún (sin red o conectando): error, no lista vacía, para que el gráfico reintente
+    // en vez de dar el histórico por terminado.
+    if (!this.host) throw new Error('Sin conexión');
+    return this.d.fetchKlines(this.host, this.symbol, this.tf, {
       limit: 1000,
       endTime: beforeUtc * 1000 - 1,
       signal: this.abort.signal,
     });
   }
 
+  /** Host actual (para guardar la caché con su origen). */
+  get hostId(): string | null {
+    return this.host?.id ?? this.cachedHostId;
+  }
+
   stop() {
     this.stopped = true;
     this.abort.abort();
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    if (typeof window !== 'undefined') window.removeEventListener('online', this.onOnline);
     this.socket?.close();
     this.socket = null;
   }
 }
+

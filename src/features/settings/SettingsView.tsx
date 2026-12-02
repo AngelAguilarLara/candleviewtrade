@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { forgetBinanceHost } from '../../data/binance/hosts';
+import { clearCache as clearIndexedDbCache } from '../../data/cache/db';
+import { promptInstall, useInstallState } from '../../app/pwa';
 import { useMarkets } from '../../data/markets';
 import { PALETTES, useSettings, type ThemePref } from '../../state/settingsStore';
 import { useToast } from '../../ui/toast';
@@ -21,6 +23,7 @@ export function SettingsView({ compact = false }: { compact?: boolean }) {
   const source = useMarkets((s) => s.source);
   const show = useToast((s) => s.show);
   const [confirmClear, setConfirmClear] = useState(false);
+  const install = useInstallState();
 
   function clearCache() {
     try {
@@ -31,8 +34,9 @@ export function SettingsView({ compact = false }: { compact?: boolean }) {
       /* almacenamiento bloqueado */
     }
     forgetBinanceHost();
+    void clearIndexedDbCache();
     setConfirmClear(false);
-    show('Caché borrada: se recargará la lista de mercados.');
+    show('Caché borrada. Tus favoritos y ajustes se mantienen.');
   }
 
   function resetSettings() {
@@ -84,11 +88,45 @@ export function SettingsView({ compact = false }: { compact?: boolean }) {
         </Row>
       </Section>
 
+      <Section title="App">
+        {install === 'installed' ? (
+          <Row label="App instalada" hint="Funciona sin conexión con los últimos datos guardados">
+            <span className="text-sm text-up">✓</span>
+          </Row>
+        ) : install === 'available' ? (
+          <Row label="Instalar app" hint="Acceso directo, pantalla completa y datos sin conexión">
+            <button
+              type="button"
+              onClick={() => void promptInstall()}
+              className="min-h-9 rounded-lg bg-accent px-3 text-sm font-medium text-white"
+            >
+              Instalar
+            </button>
+          </Row>
+        ) : install === 'ios' ? (
+          <div className="rounded-xl border border-border p-3 text-sm">
+            <p className="font-medium">Instalar en iPhone/iPad</p>
+            <ol className="mt-1 list-decimal pl-5 text-muted">
+              <li>
+                En Safari, pulsa <span className="text-text">Compartir</span> (cuadrado con flecha).
+              </li>
+              <li>
+                Elige <span className="text-text">Añadir a pantalla de inicio</span>.
+              </li>
+            </ol>
+          </div>
+        ) : (
+          <Row label="Instalar app" hint="Desde el menú del navegador: «Instalar» o «Añadir a pantalla de inicio»">
+            <span className="text-xs text-muted">—</span>
+          </Row>
+        )}
+      </Section>
+
       <Section title="Datos">
         <Row label="Fuente" hint="Datos públicos, sin cuenta ni clave">
           <span className="text-sm text-muted">{source ?? 'Binance'}</span>
         </Row>
-        <Row label="Borrar caché local" hint="Lista de mercados y fuente elegida">
+        <Row label="Borrar caché local" hint="Mercados, velas guardadas y fuente (no favoritos)">
           {confirmClear ? (
             <div className="flex gap-2">
               <button type="button" onClick={() => setConfirmClear(false)} className="min-h-9 rounded-lg px-3 text-sm text-muted">

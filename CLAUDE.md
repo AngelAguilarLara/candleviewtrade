@@ -4,9 +4,11 @@ App multiplataforma (móvil + PC) para ver **gráficos de velas en tiempo real**
 
 ## Antes de nada (al empezar una sesión nueva)
 
-1. Lee **`docs/PROGRESO.md`** entero: estado actual, decisiones tomadas y siguientes pasos.
-2. Revisa `git log --oneline -20` y `gh pr list` para ver lo último que se hizo.
-3. Continúa desde la sección "Siguientes pasos" de `docs/PROGRESO.md`.
+1. Lee **`docs/TRASPASO.md`**: dónde se quedó el trabajo, qué iba a hacer después, cómo trabajo y trampas conocidas.
+2. Lee **`docs/PROGRESO.md`** entero: estado actual, decisiones tomadas e historial detallado.
+3. Revisa `git branch -a`, `git log --oneline -20` y `gh pr list` (incluidas PR en borrador) para ver lo último que se hizo.
+4. Continúa desde "Lo siguiente que iba a hacer" de `docs/TRASPASO.md` (y "Siguientes pasos" de `PROGRESO.md`).
+5. Al terminar o pausar un bloque de trabajo, **actualiza `docs/TRASPASO.md`** además de `PROGRESO.md`, y sube la rama a GitHub para que se pueda retomar desde otro ordenador.
 
 ## Requisitos permanentes del usuario
 
@@ -28,7 +30,7 @@ App multiplataforma (móvil + PC) para ver **gráficos de velas en tiempo real**
 ## Entorno
 
 - Windows 11, PowerShell. Node.js LTS instalado con winget (v26.x) en `C:\Program Files\nodejs` (si `node` no se reconoce en una shell vieja, añadirlo al PATH de la sesión).
-- Repo: https://github.com/AngelAguilarLara/candleviewtrade (privado). Carpeta local: `C:\Users\aguil\Desktop\candleviewtrade`.
+- Repo: https://github.com/AngelAguilarLara/candleviewtrade (privado). Carpeta local: `Desktop\candleviewtrade` (en un PC es `C:\Users\aguil\...`, en otro `C:\Users\Angel\...`).
 
 ## Comandos
 

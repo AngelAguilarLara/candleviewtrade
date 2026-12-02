@@ -17,6 +17,8 @@ export interface LiveMarket {
   /** Valores de indicadores para la leyenda (bajo la cruz o de la última vela). */
   legend: LegendValues | null;
   lastUpdate: number | null;
+  /** Si lo que se ve viene de la caché local: cuándo se guardó (ms). null = datos al día. */
+  dataAt: number | null;
   error: string | null;
 }
 
@@ -29,6 +31,7 @@ const initial: LiveMarket = {
   hover: null,
   legend: null,
   lastUpdate: null,
+  dataAt: null,
   error: null,
 };
 
