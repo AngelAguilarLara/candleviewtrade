@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { change24h } from '../../core/stats';
 import { isAvailable, useMarkets } from '../../data/markets';
 import { marketBoard } from '../../state/marketBoard';
 import { DEFAULT_FAVORITES, splitMarketId, useWatchlist, type WatchSort } from '../../state/watchlistStore';
@@ -41,7 +42,7 @@ export function Watchlist({ activeId, onSelect, onPrefetch, onOpenSearch, compac
     if (sort === 'manual') return favorites;
     const pct = (id: string) => {
       const t = marketBoard.get(splitMarketId(id).symbol).ticker;
-      return t && t.open ? (t.last - t.open) / t.open : -Infinity;
+      return change24h(t?.last, t?.open)?.pct ?? -Infinity;
     };
     return [...favorites].sort((a, b) => pct(b) - pct(a));
   }, [favorites, sort, tick]);

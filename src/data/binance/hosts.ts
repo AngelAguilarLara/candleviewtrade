@@ -91,6 +91,16 @@ export function resolveBinanceHost(deps: Partial<Deps> = {}): Promise<BinanceHos
   return run;
 }
 
+/** Último host elegido (aunque haya caducado), sin red: para no enseñar precios guardados de otro exchange. */
+export function knownBinanceHostId(): string | null {
+  try {
+    const raw = defaultStorage()?.getItem(STORAGE_KEY);
+    return raw ? ((JSON.parse(raw) as { id?: string }).id ?? null) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Olvida el host elegido (p. ej. tras fallos repetidos) para volver a sondear. */
 export function forgetBinanceHost(): void {
   inflight = null;

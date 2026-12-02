@@ -10,9 +10,11 @@ export interface BoardEntry {
   /** Cierres 1h de las últimas 24 h (el último se sustituye por el precio en vivo). */
   spark: number[] | null;
   meta: SymbolMeta | null;
+  /** Si el precio viene de la caché local: hora (ms) de ese dato. null = en vivo (o sin dato). */
+  savedAt: number | null;
 }
 
-const EMPTY: BoardEntry = { ticker: null, spark: null, meta: null };
+const EMPTY: BoardEntry = { ticker: null, spark: null, meta: null, savedAt: null };
 
 const entries = new Map<string, BoardEntry>();
 const listeners = new Map<string, Set<() => void>>();

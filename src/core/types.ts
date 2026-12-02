@@ -36,6 +36,14 @@ export interface Ticker24h {
   high: number;
   low: number;
   quoteVolume: number;
+  /** Solo con el ticker completo (REST FULL o `@ticker`): volumen en la moneda base. */
+  volume?: number;
+  /** Precio medio ponderado por volumen de las últimas 24 h. */
+  vwap?: number;
+  /** Número de operaciones en 24 h. */
+  count?: number;
+  /** Fin de la ventana de 24 h (ms): para descartar una foto REST más vieja que la del WS. */
+  closeTime?: number;
 }
 
 export type ConnectionStatus = 'connecting' | 'live' | 'reconnecting' | 'offline';

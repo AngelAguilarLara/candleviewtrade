@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { mergeTrade, parseMiniTicker, parseRestKline, parseSymbolMeta, parseWsKline } from './mapping';
+import { mergeTrade, parseMiniTicker, parseRestKline, parseRestTicker, parseSymbolMeta, parseTicker, parseWsKline } from './mapping';
 
 describe('parseo de Binance', () => {
+  it('ticker WS completo (24hrTicker) → precio medio, volumen base y operaciones', () => {
+    const t = parseTicker({ c: '101', o: '100', h: '105', l: '99', q: '5000', v: '50', w: '100.5', n: 1234, C: 1733011200000 });
+    expect(t).toEqual({ last: 101, open: 100, high: 105, low: 99, quoteVolume: 5000, volume: 50, vwap: 100.5, count: 1234, closeTime: 1733011200000 });
+  });
+
+  it('ticker REST FULL y MINI (sin campos opcionales)', () => {
+    const base = { lastPrice: '2', openPrice: '1', highPrice: '3', lowPrice: '0.5', quoteVolume: '10' };
+    expect(parseRestTicker({ ...base, volume: '7', weightedAvgPrice: '1.5', count: 9, closeTime: 5 })).toMatchObject({ volume: 7, vwap: 1.5, count: 9, closeTime: 5 });
+    expect(parseRestTicker(base)).toEqual({ last: 2, open: 1, high: 3, low: 0.5, quoteVolume: 10 });
+  });
+
   it('kline REST → vela en segundos', () => {
     const c = parseRestKline([1733011200000, '96000.10', '96500.00', '95800.50', '96210.00', '123.45', 1733012099999]);
     expect(c).toEqual({ time: 1733011200, open: 96000.1, high: 96500, low: 95800.5, close: 96210, volume: 123.45 });

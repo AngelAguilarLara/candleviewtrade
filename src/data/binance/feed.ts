@@ -4,7 +4,7 @@ import { readSeries, seriesKey, type CachedSeries } from '../cache/db';
 import { ReconnectingSocket } from '../socket/ReconnectingSocket';
 import { catchUp, validCandles } from './catchUp';
 import { forgetBinanceHost, resolveBinanceHost, type BinanceHost } from './hosts';
-import { mergeTrade, parseMiniTicker, parseWsKline, type WsKline, type WsMiniTicker } from './mapping';
+import { mergeTrade, parseTicker, parseWsKline, type WsKline, type WsTicker } from './mapping';
 import { fetchKlines, fetchSymbolMeta, fetchTicker24h } from './rest';
 
 export interface FeedHandlers {
@@ -81,7 +81,7 @@ export function retryDelay(attempt: number, random = Math.random): number {
 type StreamMsg =
   | { stream: string; data: { e: 'kline'; k: WsKline } }
   | { stream: string; data: { e: 'aggTrade'; p: string; q: string; T: number } }
-  | { stream: string; data: { e: '24hrMiniTicker' } & WsMiniTicker };
+  | { stream: string; data: { e: '24hrTicker' } & WsTicker };
 
 /**
  * Mercado en vivo de un símbolo/temporalidad en Binance:
@@ -167,7 +167,7 @@ export class BinanceFeed {
       // El ticker no es imprescindible: si falla, lo traerá el WS.
       void this.d
         .fetchTicker(host, this.symbol, signal)
-        .then((t) => !this.stopped && this.h.onTicker?.(t))
+        .then((t) => !this.stopped && this.emitTicker(t))
         .catch(() => {});
 
       this.retryAttempt = 0;
@@ -236,7 +236,7 @@ export class BinanceFeed {
 
   private openSocket(host: BinanceHost) {
     const s = this.symbol.toLowerCase();
-    const streams = [`${s}@kline_${this.tf}`, `${s}@aggTrade`, `${s}@miniTicker`].join('/');
+    const streams = [`${s}@kline_${this.tf}`, `${s}@aggTrade`, `${s}@ticker`].join('/');
     this.socket = new ReconnectingSocket({
       url: `${host.ws}/stream?streams=${streams}`,
       onMessage: (raw) => this.onMessage(raw),
@@ -271,9 +271,19 @@ export class BinanceFeed {
         this.current = merged;
         this.h.onCandles?.([merged]);
       }
-    } else if (d.e === '24hrMiniTicker') {
-      this.h.onTicker?.(parseMiniTicker(d));
+    } else if (d.e === '24hrTicker') {
+      this.emitTicker(parseTicker(d));
     }
+  }
+
+  /** Fin de ventana del último ticker emitido: una foto REST que llega tarde no pisa una más nueva del WS. */
+  private tickerAt = 0;
+  private emitTicker(t: Ticker24h) {
+    if (t.closeTime !== undefined) {
+      if (t.closeTime < this.tickerAt) return;
+      this.tickerAt = t.closeTime;
+    }
+    this.h.onTicker?.(t);
   }
 
   /** Tras un corte o volver de segundo plano: poner al día sin perder el histórico cargado. */
@@ -286,7 +296,7 @@ export class BinanceFeed {
       else await this.fullLoad(host, signal);
       if (this.stopped) return;
       this.h.onFresh?.();
-      this.h.onTicker?.(await this.d.fetchTicker(host, this.symbol, signal));
+      this.emitTicker(await this.d.fetchTicker(host, this.symbol, signal));
     } catch {
       /* el siguiente mensaje en vivo corregirá */
     }
