@@ -35,7 +35,8 @@ export interface Ticker24h {
   open: number;
   high: number;
   low: number;
-  quoteVolume: number;
+  /** Volumen en la moneda de cotización (no lo hay en bolsa/divisas). */
+  quoteVolume?: number;
   /** Solo con el ticker completo (REST FULL o `@ticker`): volumen en la moneda base. */
   volume?: number;
   /** Precio medio ponderado por volumen de las últimas 24 h. */
@@ -46,7 +47,13 @@ export interface Ticker24h {
   closeTime?: number;
 }
 
-export type ConnectionStatus = 'connecting' | 'live' | 'reconnecting' | 'offline';
+/**
+ * - live: precio al momento (WebSocket). NUNCA con datos que se consultan cada cierto tiempo.
+ * - delayed: se consulta cada cierto tiempo (bolsa/divisas con el plan gratuito).
+ * - closed: el mercado está cerrado (se muestra el último cierre).
+ * - paused: no se consulta para ahorrar consultas del día.
+ */
+export type ConnectionStatus = 'connecting' | 'live' | 'reconnecting' | 'offline' | 'delayed' | 'closed' | 'paused';
 
 export interface SymbolMeta {
   symbol: string; // p. ej. BTCUSDT
@@ -54,4 +61,6 @@ export interface SymbolMeta {
   quote: string; // USDT
   precision: number; // decimales del precio
   minMove: number; // tickSize
+  /** false en divisas (sin volumen): se oculta la serie de volumen. Por defecto, true. */
+  hasVolume?: boolean;
 }

@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+import { classifyTdError, parseTdSeries, splitSearchResults, tdTime } from './twelveData';
+
+describe('parseTdSeries', () => {
+  it('invierte el orden, pasa a segundos UTC, deduce decimales y detecta el volumen', () => {
+    const s = parseTdSeries(
+      {
+        meta: { symbol: 'AAPL', currency: 'USD', exchange: 'NASDAQ', type: 'Common Stock' },
+        values: [
+          { datetime: '2026-12-01 20:30:00', open: '350.89999', high: '351.57999', low: '350.5', close: '351.20999', volume: '4564474' },
+          { datetime: '2026-12-01 19:30:00', open: '351.059998', high: '351.41000', low: '350.5', close: '350.875', volume: '38524780' },
+        ],
+        status: 'ok',
+      },
+      'us',
+    );
+    expect(s.candles.map((c) => c.time)).toEqual([tdTime('2026-12-01 19:30:00'), tdTime('2026-12-01 20:30:00')]);
+    expect(s.candles[0].time).toBe(Date.UTC(2026, 11, 1, 19, 30) / 1000);
+    expect(s.candles[1]).toMatchObject({ open: 350.89999, close: 351.20999, volume: 4564474 });
+    expect(s.hasVolume).toBe(true);
+    expect(s.precision).toBe(6);
+    expect(s.exchange).toBe('NASDAQ');
+  });
+
+  it('divisas sin volumen (0) y diarias con fecha sola', () => {
+    const s = parseTdSeries(
+      { values: [{ datetime: '2026-12-02', open: '1.08603', high: '1.08735', low: '1.08509', close: '1.08626' }] },
+      'fx',
+    );
+    expect(s.hasVolume).toBe(false);
+    expect(s.candles[0]).toMatchObject({ time: Date.UTC(2026, 11, 2) / 1000, volume: 0 });
+    expect(s.precision).toBe(5);
+  });
+
+  it('acciones sin decimales en el texto: al menos 2', () => {
+    const s = parseTdSeries({ values: [{ datetime: '2026-12-02', open: '351', high: '352', low: '350', close: '351', volume: '1' }] }, 'us');
+    expect(s.precision).toBe(2);
+  });
+
+  it('descarta duplicados y desorden', () => {
+    const v = (d: string) => ({ datetime: d, open: '1', high: '1', low: '1', close: '1' });
+    const s = parseTdSeries({ values: [v('2026-12-02'), v('2026-12-02'), v('2026-12-01')] }, 'fx');
+    expect(s.candles).toHaveLength(2);
+  });
+});
+
+describe('classifyTdError', () => {
+  it('clave, límites, plan y símbolo', () => {
+    expect(classifyTdError(401, '**apikey** parameter is incorrect')).toBe('key');
+    expect(classifyTdError(429, 'You have run out of API credits for the current minute.')).toBe('minute');
+    expect(classifyTdError(429, 'You have run out of API credits for the day.')).toBe('day');
+    expect(classifyTdError(403, 'This symbol is available exclusively with Pro plan. Consider upgrading.')).toBe('plan');
+    expect(classifyTdError(404, 'symbol not found')).toBe('notfound');
+  });
+});
+
+describe('splitSearchResults', () => {
+  it('EE. UU. y divisas utilizables; otras bolsas contadas; cripto fuera', () => {
+    const r = splitSearchResults([
+      { symbol: 'AAPL', instrument_name: 'Apple Inc.', exchange: 'NASDAQ', instrument_type: 'Common Stock', country: 'United States', currency: 'USD' },
+      { symbol: 'AAPL', instrument_name: 'Apple Inc.', exchange: 'NASDAQ', instrument_type: 'Common Stock', country: 'United States', currency: 'USD' },
+      { symbol: 'SPY', instrument_name: 'SPDR S&P 500 ETF Trust', exchange: 'NYSE', instrument_type: 'ETF', country: 'United States', currency: 'USD' },
+      { symbol: '0R2V', instrument_name: 'Apple Inc.', exchange: 'LSE', instrument_type: 'Common Stock', country: 'United Kingdom', currency: 'USD' },
+      { symbol: 'EUR/USD', instrument_name: 'Euro / US Dollar', exchange: 'PHYSICAL CURRENCY', instrument_type: 'Physical Currency', country: '', currency: 'USD' },
+      { symbol: 'BTC/USD', instrument_name: 'Bitcoin', exchange: 'Coinbase Pro', instrument_type: 'Digital Currency', country: '', currency: 'USD' },
+    ]);
+    expect(r.usable.map((x) => `${x.kind}:${x.symbol}:${x.typeLabel}`)).toEqual([
+      'us:AAPL:Acción',
+      'us:SPY:Fondo cotizado (ETF)',
+      'fx:EUR/USD:Divisa',
+    ]);
+    expect(r.otherMarkets).toBe(1);
+  });
+});

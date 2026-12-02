@@ -1,3 +1,4 @@
+import { isValidSymbol, kindOfExchange } from './market';
 import { TIMEFRAMES, type Timeframe } from './types';
 
 /**
@@ -5,13 +6,13 @@ import { TIMEFRAMES, type Timeframe } from './types';
  *   #/mercados
  *   #/ajustes
  *   #/grafico/BINANCE:BTCUSDT?tf=1h
+ *   #/grafico/US:AAPL?tf=1d
+ *   #/grafico/FX:EUR%2FUSD?tf=1h   (la "/" de las divisas va codificada)
  */
 export type Route =
   | { view: 'markets' }
   | { view: 'settings' }
   | { view: 'chart'; exchange: string; symbol: string; tf?: Timeframe };
-
-const SYMBOL_RE = /^[A-Z0-9]{2,30}$/;
 
 function isTimeframe(v: string | null): v is Timeframe {
   return !!v && TIMEFRAMES.some((t) => t.id === v);
@@ -31,11 +32,14 @@ export function parseRoute(hash: string): Route | null {
   if (view === 'mercados' || view === 'markets') return { view: 'markets' };
   if (view === 'ajustes' || view === 'settings') return { view: 'settings' };
   if (view === 'grafico' || view === 'chart') {
-    const raw = (segs[1] ?? '').toUpperCase();
-    const [exchange, symbol] = raw.includes(':') ? raw.split(':', 2) : ['BINANCE', raw];
-    if (!SYMBOL_RE.test(symbol)) return null;
+    // Una "/" sin codificar (enlace escrito a mano: FX:EUR/USD) parte el símbolo en dos segmentos.
+    const raw = segs.slice(1).join('/').toUpperCase();
+    const i = raw.indexOf(':');
+    const [exchange, symbol] = i >= 0 ? [raw.slice(0, i) || 'BINANCE', raw.slice(i + 1)] : ['BINANCE', raw];
+    const kind = kindOfExchange(exchange);
+    if (!kind || !isValidSymbol(kind, symbol)) return null;
     const tf = new URLSearchParams(query).get('tf');
-    return { view: 'chart', exchange: exchange || 'BINANCE', symbol, ...(isTimeframe(tf) ? { tf } : {}) };
+    return { view: 'chart', exchange, symbol, ...(isTimeframe(tf) ? { tf } : {}) };
   }
   return null;
 }
@@ -44,5 +48,5 @@ export function formatRoute(r: Route): string {
   if (r.view === 'markets') return '#/mercados';
   if (r.view === 'settings') return '#/ajustes';
   const tf = r.tf ? `?tf=${r.tf}` : '';
-  return `#/grafico/${r.exchange}:${r.symbol}${tf}`;
+  return `#/grafico/${r.exchange}:${encodeURIComponent(r.symbol)}${tf}`;
 }

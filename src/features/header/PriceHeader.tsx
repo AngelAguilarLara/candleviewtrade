@@ -8,7 +8,7 @@ import { formatCandleTime } from '../../core/format/date';
 import { isDailyOrMore, type Timeframe } from '../../core/types';
 import { StatusPill } from './StatusPill';
 import { change24h } from '../../core/stats';
-import { useBoardEntry } from '../../state/marketBoard';
+import { boardKey, useBoardEntry } from '../../state/marketBoard';
 
 function Arrow({ up }: { up: boolean }) {
   return <span aria-hidden>{up ? '▲' : '▼'}</span>;
@@ -16,21 +16,26 @@ function Arrow({ up }: { up: boolean }) {
 
 /** Cabecera: símbolo, fuente, precio grande con destello, cambio 24 h y tira OHLC al usar la cruz. */
 export function PriceHeader({
+  exchange,
   symbol,
   timeframe,
   onOpenSearch,
   onOpenSettings,
 }: {
+  exchange: string;
   symbol: string;
   timeframe: Timeframe;
   onOpenSearch: () => void;
   /** Solo en escritorio (en móvil, Ajustes es una pestaña). */
   onOpenSettings?: () => void;
 }) {
+  const crypto = exchange === 'BINANCE';
+  // Con la bolsa cerrada (p. ej. en fin de semana) el cambio es el de la última sesión, no "de hoy".
+  const closed = useLiveMarket((s) => s.status === 'closed');
   const meta = useLiveMarket((s) => s.meta);
   const liveTicker = useLiveMarket((s) => s.ticker);
   // Sin conexión el gráfico no trae ticker: de respaldo, el guardado de la watchlist (si es favorito).
-  const saved = useBoardEntry(symbol);
+  const saved = useBoardEntry(boardKey(exchange, symbol));
   const ticker = liveTicker ?? saved.ticker;
   const last = useLiveMarket((s) => s.last);
   const hover = useLiveMarket((s) => s.hover);
@@ -53,7 +58,8 @@ export function PriceHeader({
   const changePct = ch?.pct ?? null;
   const up = (change ?? 0) >= 0;
 
-  const pair = meta ? `${meta.base}/${meta.quote}` : symbol;
+  // Acciones: solo el código (AAPL); cripto y divisas: el par.
+  const pair = exchange === 'US' ? symbol : meta && meta.symbol === symbol ? `${meta.base}/${meta.quote}` : symbol;
 
   // Título de la pestaña con el precio (como mucho una vez por segundo).
   useEffect(() => {
@@ -70,7 +76,7 @@ export function PriceHeader({
   return (
     <header className="flex flex-col gap-1 px-4 pt-[max(env(safe-area-inset-top),0.75rem)]">
       <div className="flex items-center justify-between gap-3">
-        <div className="-ml-2 flex min-w-0 items-center">
+        <div className="-ml-2 flex max-w-[60%] shrink-0 items-center">
           <button
             type="button"
             data-pair-button
@@ -84,10 +90,10 @@ export function PriceHeader({
             </svg>
             <span className="sr-only">Cambiar de mercado</span>
           </button>
-          <StarButton symbol={marketId('BINANCE', symbol)} label={pair} focusable />
+          <StarButton symbol={marketId(exchange, symbol)} label={pair} focusable />
           {source ? <span className="hidden truncate text-xs text-muted sm:inline">{source}</span> : null}
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex min-w-0 items-center gap-1">
           <StatusPill />
           {onOpenSettings ? (
             <button
@@ -123,7 +129,12 @@ export function PriceHeader({
         ) : change !== null && changePct !== null ? (
           <span className={`num pb-1.5 text-sm font-medium ${stale ? 'text-muted' : up ? 'text-up' : 'text-down'}`}>
             <Arrow up={up} /> {formatPrice(Math.abs(change), precision)} ({formatPercent(changePct)})
-            <span className="ml-1.5 font-normal text-muted">24 h</span>
+            <span
+              className="ml-1.5 font-normal text-muted"
+              title={crypto ? 'Cambio en las últimas 24 horas' : 'Cambio desde el cierre de la sesión anterior'}
+            >
+              {crypto ? '24 h' : closed ? 'última sesión' : 'hoy'}
+            </span>
           </span>
         ) : null}
       </div>

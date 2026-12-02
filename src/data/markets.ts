@@ -210,11 +210,12 @@ async function flushWatchCache() {
   if (!cacheDirty) return;
   cacheDirty = false;
   const value = buildWatchCache(
-    watched,
+    [...watched, ...otherWatched],
     (s) => {
       const at = liveAt.get(s);
       const e = marketBoard.get(s);
-      return at !== undefined && e.ticker && e.savedAt === null ? { ticker: e.ticker, spark: e.spark, at } : null;
+      // Vivo en esta sesión: cripto (savedAt null) o bolsa consultada ahora (savedAt = su hora de consulta).
+      return at !== undefined && e.ticker && (e.savedAt === null || e.savedAt === at) ? { ticker: e.ticker, spark: e.spark, at } : null;
     },
     cached,
     cacheHostId,
@@ -249,7 +250,35 @@ function scheduleWatchRetry() {
   }
 }
 
-/** Fija los símbolos vigilados (los favoritos). */
+/**
+ * Favoritos de bolsa y divisas (ids `US:AAPL`, `FX:EUR/USD`): no tienen precio al momento (plan gratuito);
+ * la fila enseña el último precio conocido (de cuando se abrió su gráfico), guardado en la misma caché.
+ */
+const otherWatched = new Set<string>();
+
+/** Todos los favoritos: los de Binance al WebSocket; el resto, a la caché de último precio. */
+export function setWatchedMarkets(ids: readonly string[]) {
+  const binance: string[] = [];
+  otherWatched.clear();
+  for (const id of ids) {
+    const i = id.indexOf(':');
+    const exchange = i < 0 ? 'BINANCE' : id.slice(0, i);
+    if (exchange === 'BINANCE') binance.push(id.slice(i + 1));
+    else otherWatched.add(id);
+  }
+  setWatched(binance);
+}
+
+/** Precio de bolsa/divisas recién consultado (desde el gráfico abierto): fila al día y a la caché. */
+export function applyExternalTicker(id: string, t: Ticker24h) {
+  // Con su hora siempre: la fila no se actualiza sola (plan gratuito), así que nunca debe parecer "de ahora".
+  const now = Date.now();
+  marketBoard.patch(id, { ticker: t, savedAt: now });
+  liveAt.set(id, now);
+  if (otherWatched.has(id)) cacheDirty = true;
+}
+
+/** Fija los símbolos de Binance vigilados. */
 export function setWatched(symbols: readonly string[]) {
   const next = new Set(symbols);
   for (const s of next) if (!watched.has(s)) pendingAdded.add(s);

@@ -8,7 +8,7 @@
 
 ## 1. Estado en una frase
 
-PR1–PR4 y PR4b están **fusionadas en `main`** (PWA sin conexión, panel de estadísticas 24 h y watchlist con precios guardados; 118 tests). Lo siguiente es la **PR5** (acciones y forex).
+PR1–PR5 están **fusionadas en `main`**: cripto en vivo, PWA sin conexión, estadísticas, y **acciones de EE. UU. y divisas con Twelve Data** (clave gratuita del usuario; 147 tests). Lo siguiente es la **PR6 "Explicado para todos"** (pedida por el usuario) y después la **PR5b** (precio al segundo con Finnhub).
 
 | PR | Contenido | Estado |
 |---|---|---|
@@ -17,15 +17,19 @@ PR1–PR4 y PR4b están **fusionadas en `main`** (PWA sin conexión, panel de es
 | PR3 | Gráfico: 6 tipos, indicadores (Vol, EMA20, SMA50, BB, RSI, MACD), leyenda, Ajustes, tema claro/oscuro, paletas para daltonismo | ✅ `main` (#3) |
 | PR4 | PWA instalable + caché IndexedDB + arranque sin conexión | ✅ `main` (#4) |
 | PR4b | Panel de estadísticas 24 h (≥1200 px; hoja por debajo) + watchlist sin conexión | ✅ `main` |
-| **PR5** | **Acciones y forex (Twelve Data / Finnhub, con claves del usuario)** | ⏭️ **siguiente** |
+| PR5 | Acciones de EE. UU./ETF y divisas con Twelve Data (clave del usuario, consultas repartidas, horario de mercado) | ✅ `main` |
+| **PR6** | **"Explicado para todos": ayudas "¿Qué es esto?" y señales técnicas de posible compra/venta con su porqué (educativas, con aviso)** | ⏭️ **siguiente** (pedido por el usuario) |
+| PR5b | Precio al segundo de bolsa/divisas con Finnhub (segunda clave, opcional) | pendiente |
 | PR5 | Acciones y forex (Twelve Data / Finnhub, con claves del usuario) | pendiente |
 
 ---
 
 ## 2. Lo siguiente que iba a hacer (en orden)
 
-1. **PR5** (acciones y forex; ver `PLAN.md`), con el ciclo de la sección 3. Necesitará claves de API del usuario → **pedir permiso** antes de crear cuentas o usar claves.
-2. Pendientes menores:
+1. **PR6 "Explicado para todos"** con el ciclo de la sección 3 (requisito "Público" de `CLAUDE.md`): botón "¿Qué es esto?" en cada dato e indicador y un panel de señales técnicas (RSI, medias, MACD, Bollinger, volumen) que explique en llano qué indica cada una y por qué, con su fiabilidad limitada y el aviso de que no es asesoramiento financiero. Nunca "compra ya"/"vende ya".
+2. **PR5b**: Finnhub (WS de operaciones → vela en vivo, segunda clave opcional con beneficio claro "precios al segundo"). Comprobar antes con una clave real: 1 conexión por clave, forex de OANDA en el WS gratis.
+3. El usuario tiene que crear su cuenta gratuita de Twelve Data y pegar la clave (Ajustes › Bolsa y divisas). Claude **no** escribe claves reales: para probar se simulan las respuestas (script de Edge en la sección 6).
+4. Pendientes menores:
    - De PR3: las miniaturas de paleta en Ajustes usan siempre los colores del tema oscuro.
    - Recortado de PR4b: cambio 7 d (`/api/v3/ticker?windowSize=7d`), tira compacta de estadísticas en móvil, guardar volumen base/operaciones de la watchlist (sin conexión el panel muestra "—").
    - `formatVolume` en es-ES da "1218,8 M" para miles de millones (sin "mil M").
@@ -33,6 +37,13 @@ PR1–PR4 y PR4b están **fusionadas en `main`** (PWA sin conexión, panel de es
 ### Decisiones pendientes del usuario
 - **Hosting HTTPS**: sin HTTPS no se puede instalar ni probar la PWA en el móvil, porque `http://IP-LAN` es un contexto inseguro. Opciones: Cloudflare Pages o Vercel (gratis, pero hay que crear una cuenta) o GitHub Pages (de pago con el repo privado). **Hay que preguntar antes de crear nada.**
 - **Gestos táctiles** (pellizcar, pulsación larga): pendientes de probar en un móvil real.
+
+### Qué aportó la PR5
+- Ids por mercado: `BINANCE:BTCUSDT`, `US:AAPL`, `FX:EUR/USD` (ruta con la `/` codificada: `#/grafico/FX:EUR%2FUSD`). `appStore` v2 recuerda también el mercado.
+- `src/data/stocks/`: `twelveData.ts` (cliente; la clave solo va a `api.twelvedata.com`; búsqueda sin clave), `quota.ts` (8/min, 800/día en localStorage, intervalo de sondeo según lo que queda), `stockFeed.ts` (caché → carga desde la última vela → sondeo de la vela actual; estados `delayed`/`closed`/`paused`; nunca "En vivo").
+- `src/core/marketHours.ts`: horario de NYSE con festivos 2026–2027 (**renovar antes de oct 2027**: un test lo recuerda) y divisas 24×5.
+- `src/features/keys/ConnectKeyCard.tsx`: alta de la clave en 3 pasos (en el gráfico y en Ajustes).
+- Búsqueda con chips Todo/Cripto/Acciones/Divisas.
 
 ### Qué aportó la PR4b
 - `src/features/stats/StatsPanel.tsx`: rango 24 h con barra, actividad (volúmenes, operaciones, precio medio ponderado) y vela actual (cuenta atrás por reloj). A ≥1200 px es un panel fijo plegable (`S` o botón de la barra; `settingsStore.statsPanel`); por debajo, hoja (capa `stats`).
@@ -133,6 +144,7 @@ Después, en Claude Code, basta con decir "sigue con el proyecto". `CLAUDE.md` l
 - **Panel de navegador de Claude oculto**: el gráfico se queda con ancho 0. El encuadre inicial ya espera a tener ancho.
 - **Servidor de Vite colgado** tras cambiar de rama (404 o CSS sin estilos): reiniciarlo.
 - **El panel de navegador de Claude no admite service workers** (falla el registro aunque `/sw.js` dé 200). Para probar la PWA real: `vite preview` (:4173) + **Edge sin ventana con `puppeteer-core`** instalado en una carpeta temporal (no en el repo); `page.setOfflineMode(true)` para "sin red" y `Page.getInstallabilityErrors` (CDP) para la instalabilidad. Para el aviso de versión nueva hay que hacer el build nuevo **con la página abierta** y llamar a `registration.update()`.
+- **Probar bolsa sin clave real**: Edge sin ventana con `page.setRequestInterception(true)` respondiendo a `api.twelvedata.com` (`/api_usage`, `/time_series`, `/quote`) con datos simulados y una clave inventada; `/symbol_search` se deja pasar (no usa clave). Twelve Data tiene una clave pública `demo` (solo AAPL, EUR/USD…) útil con `curl` para ver formatos.
 - **`preview_start` de Claude** no encuentra `.claude/launch.json`. Arrancar Vite en segundo plano (`node node_modules/vite/bin/vite.js --host --port 5173`) y abrir la URL.
 - **jsdom** comparte el historial entre tests: medir `history.length` relativo, no absoluto.
 - **lightweight-charts 5.3**:

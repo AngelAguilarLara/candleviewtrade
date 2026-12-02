@@ -4,7 +4,8 @@
 
 ## Estado actual
 
-- **Fase**: PR1–PR4 y PR4b fusionadas en `main` (PR4b: panel de estadísticas 24 h + watchlist sin conexión). Siguiente: **PR5** (acciones y forex).
+- **Fase**: PR1–PR5 fusionadas en `main` (PR5: acciones de EE. UU. y divisas con Twelve Data). Siguiente: **PR6 "Explicado para todos"** (ayudas y señales técnicas con su porqué) y **PR5b** (precio al segundo con Finnhub).
+- **Pendiente del usuario**: crear su cuenta gratuita en Twelve Data y pegar la clave en Ajustes › Bolsa y divisas (o al abrir una acción). La PR5 se probó con respuestas simuladas.
 - **Flujo de ramas**: rama `feat/...` por PR → `gh pr create --body-file` (en PowerShell 5.1 `--body` rompe las comillas) → `gh pr merge N --squash --delete-branch` → `git checkout main; git pull`.
 - **Plan**: `docs/PLAN.md` (5 PRs). PR1 ✅ · PR2 ✅ Mercados · PR3 Potencia del gráfico · PR4 PWA y resiliencia · PR5 Acciones y forex.
 - **Bloqueos**: ninguno. **Pregunta pendiente al usuario**: hosting HTTPS para probar en el móvil fuera de casa (GitHub Pages con repo privado requiere plan de pago; Cloudflare Pages / Vercel requieren cuenta). Mientras, `npm run dev` + IP local del PC desde el móvil en la misma wifi.
@@ -13,7 +14,7 @@
 
 1. ~~Terminar PR4~~ ✅ (2026-12-02).
 2. ~~PR4b~~ ✅ (2026-12-02). Recortado de ella: cambio 7 d, tira compacta en móvil, volumen base/operaciones en la watchlist sin conexión.
-3. PR5 – Acciones y forex (ver `docs/PLAN.md`).
+3. ~~PR5~~ ✅ (2026-12-02, solo Twelve Data). Siguientes: PR6 "Explicado para todos" y PR5b (Finnhub). Recortado de PR5: Finnhub, histórico hacia atrás de bolsa, CSP, chips de ETF/índices/materias primas.
 4. **Pregunta al usuario**: hosting HTTPS. Sin HTTPS no se puede probar la PWA (instalación, service worker, persistencia) en el móvil: `http://IP-LAN` es contexto inseguro.
 5. Probar gestos en un móvil real.
 
@@ -203,3 +204,45 @@
   5. (Baja) Al plegar el panel con su botón se perdía el foco → pasa al botón de estadísticas de la barra.
   6. (Baja) `S` abría la hoja sobre Mercados/Ajustes en estrecho y alternaba en bucle con la tecla mantenida → ignorado con `e.repeat` y fuera del gráfico.
 - Re-probado en Edge (watchlist sin conexión, panel, hojas): sin errores. 118 tests, build OK.
+- PR4b fusionada (squash `bc66959`, PR #5) con el visto bueno del usuario (el permiso automático bloqueó otra vez el primer `gh pr merge`).
+
+### 2026-12-02 (PR5)
+- El usuario aprobó empezar la PR5. Rama `feat/pr5-acciones-forex` desde `main`.
+- **Decisión del usuario**: usar **ambas** claves gratuitas, Twelve Data (histórico y búsqueda) y Finnhub (precio en vivo). Las cuentas las crea el usuario y **las claves las pega él en Ajustes** (Claude no crea cuentas ni escribe claves reales). Mientras, se prueba con respuestas simuladas.
+- Lanzada la investigación en paralelo (2 × `general-purpose`/sonnet): proveedores (planes gratis actuales, créditos, CORS, WS, horario de mercado, seguridad de claves) y UX (alta de la clave, búsqueda multi-activo, estado de mercado y cuota). Resumen de UX en `docs/investigacion/acciones-forex.md`.
+- **Nuevo requisito del usuario** (guardado en `CLAUDE.md`): la app la usarán él y sus amigos, sin formación en bolsa. Interfaz y datos lo más familiares posible, todo explicado, y señales de posible compra/venta con el porqué. Plan:
+  - En la PR5 ya: textos llanos (alta de la clave, estado del mercado, cuota) y explicaciones de los datos nuevos.
+  - **PR6 "Explicado para todos"** (ver abajo).
+- Comprobado con `curl` (clave pública `demo` de Twelve Data): CORS `*` en ambos proveedores; errores con código HTTP real; sin cabeceras de créditos; `symbol_search` sin clave; forex sin volumen; **velas 1h/4h de acciones ancladas a las 9:30 NY** (14:30 UTC), la última del día más corta; `/api_usage` existe (uso real). Detalle en `docs/investigacion/acciones-forex.md`.
+- Crítico `Plan` (opus). Decisiones:
+  - **Ids por mercado, no por proveedor**: `US:AAPL` (acciones/ETF de EE. UU.) y `FX:EUR/USD` (divisas), junto a `BINANCE:…`. El horario sale del prefijo. El mercado viaja de extremo a extremo (ruta, `appStore` v2 con `market` y migración, `ChartView`, `StatsPanel`, `marketBoard`, favoritos). La watchlist de Binance solo vigila los `BINANCE:`.
+  - Ruta: `formatRoute` codifica (`EUR%2FUSD`); expresión regular por prefijo (admite `BRK.B`, tickers de 1 letra y `/` en divisas); tests de ida y vuelta.
+  - **Velas de bolsa ancladas a la sesión** (9:30 NY + k·intervalo, recortadas al cierre); forex/cripto con `floor`.
+  - **Sin "vivo" por `/quote`**: el sondeo pide `/time_series?outputsize=2` del intervalo (1 consulta: trae la vela real y corrige la anterior).
+  - **Presupuesto de consultas**: intervalo de sondeo = máx(60 s, tiempo hasta las 00:00 UTC / (consultas que quedan − reserva de 100)); pausa tras 10 min sin interacción ("Pausado para ahorrar consultas · toca para seguir"); cola con prioridad (gráfico > resto) y cancelación de lo obsoleto; 8/min con espera. 429 del minuto → esperar; del día → pausa hasta las 00:00 UTC (en hora local). Contador local "≈ quedan N", sincronizable con `/api_usage`.
+  - **Ahorro**: con el mercado cerrado y caché posterior al último cierre, 0 consultas; con caché, pedir desde la última vela.
+  - Tipos: `Ticker24h.quoteVolume` opcional; `SymbolMeta` con `hasVolume` y precisión deducida de los decimales; `ConnectionStatus` + `'delayed' | 'closed' | 'paused'` (nunca "En vivo" con datos sondeados). Sin volumen → `volume: 0` y sin serie de volumen.
+  - Búsqueda: `AbortController`; sin `Digital Currency` (ya está Binance); cripto al instante y "Acciones y divisas" debajo; lo de otras bolsas en una sola línea ("N resultados de otras bolsas no están en el plan gratuito").
+  - Lenguaje llano: "Divisa", "Fondo cotizado (ETF)", "consultas de hoy", "Hoy (desde el cierre de ayer)", "Mercado de divisas cerrado" frente a "Bolsa cerrada"; la tarjeta explica por qué hace falta la cuenta.
+  - Festivos solo 2026–2027; fuera de rango, solo L–V (+ test que avisa en oct 2027).
+  - **Recortado**: **Finnhub entero → PR5b** (precio al segundo, segunda clave opcional con beneficio claro); `loadOlder` de bolsa; CSP (a su propia PR con prueba de la PWA); chips de ETF/índices/materias primas. Favoritos de bolsa en PR5: último precio conocido, sin vivo.
+- **Implementado** (PR5):
+  - Puro con tests: `core/market.ts` (tipos de mercado y validación de símbolos), `core/route.ts` (codifica la `/`; +1 test de ida y vuelta con `US:BRK.B`, `US:F`, `FX:EUR/USD`), `core/marketHours.ts` (+6 tests: NY con cambio de hora, festivos y cierres a las 13:00, divisas 24×5, velas de bolsa ancladas a las 9:30, último cierre, recordatorio de festivos en oct 2027), `core/format/date.ts` `formatWhen` ("hoy/mañana/el lun a las 15:30") (+1), `data/stocks/quota.ts` (+4: 8/min, 800/día compartido entre pestañas, 429 de minuto/día, intervalo de sondeo según lo que queda), `data/stocks/twelveData.ts` (+6: interpretación de velas, decimales, sin volumen, errores, búsqueda), `data/stocks/stockFeed.ts` (+6: 0 consultas con mercado cerrado y caché al día, carga + sondeo "retrasado", `start_date` con caché, pausa por inactividad y reanudación al tocar, sin consultas de sobra, límites de minuto/día).
+  - Integración: `appStore` v2 (`exchange`, con migración), `keysStore` (`cvt:keys`), `ChartView` elige feed por mercado y sin clave muestra `ConnectKeyCard`; divisas sin serie de volumen; `PriceHeader` ("hoy" en bolsa, estrella con el id correcto); `StatusPill` con "Bolsa cerrada · abre hoy a las 15:30" (corto en móvil), "Actualizado a las 10:36", "En pausa · toca para seguir", "Sin consultas hasta …"; `StatsPanel` "de hoy" para bolsa (cierre anterior, volumen en títulos; cuenta atrás anclada a la sesión; "—" con el mercado cerrado); favoritos `US:`/`FX:` con el último precio consultado (misma caché `watch`) o "Ábrelo para ver el precio"; búsqueda con chips Todo/Cripto/Acciones/Divisas, `symbol_search` sin clave con espera de 300 ms y `AbortController`, sugerencias "Para empezar en bolsa", aviso de otras bolsas en una línea; Ajustes › "Bolsa y divisas" (conectar, clave enmascarada, consultas que quedan, cambiar/borrar con deshacer).
+- **Probado** (Edge sin ventana, respuestas de Twelve Data **simuladas** y una clave inventada; la búsqueda real sin clave):
+  - "apple" → "AAPL · Acción · NASDAQ" + "29 resultados de otras bolsas…"; abrir AAPL sin clave → tarjeta con los 3 pasos; "Probar y guardar" → `/api_usage`, `/time_series`, `/quote` solo a `api.twelvedata.com` con la clave; "Bolsa cerrada · abre hoy a las 15:30" (miércoles por la mañana en España); panel "Rango de hoy / Cierre anterior / Volumen (títulos)"; estrella en AAPL → fila con su último precio; `FX:EUR%2FUSD` → "Actualizado a las 10:37", sin volumen; cuota contada (6). Móvil 375×812: cabecera y búsqueda con chips. Sin errores de consola.
+  - Bugs de la prueba arreglados: marca de agua "AAPL/USD" → "AAPL"; "Volumen (títulos)" en divisas; "1 resultados"; en móvil el nombre del mercado se cortaba ("AA…") por la píldora larga y el texto de SPY pisaba la insignia.
+  - **No probado**: con una clave real (la pondrá el usuario) ni con la bolsa abierta de verdad (sondeo real cada ~minuto).
+- **Revisión de código** (agente `general-purpose`, opus): sin fallos en el envío de la clave (solo a `api.twelvedata.com`, `no-referrer`, nunca en la ruta ni en errores), `parseRoute`, migraciones, festivos/cambio de hora, orden de velas ni StrictMode. 10 hallazgos, todos aplicados (`StockFeed` reescrito con estados `loaded`/`inFlight`/`halted`):
+  1. Huecos silenciosos al volver tras un rato (pestaña oculta, pausas, límites): el sondeo de 2 velas se pegaba a una vela de hace horas → con más de 2 velas sin consultar se carga desde la última (+test).
+  2. Si la primera puesta al día chocaba con el límite del minuto, luego solo se sondeaba (hueco y la serie no se guardaba) → se reintenta la **carga** hasta que termina bien (+test).
+  3. Precio de cierre equivocado todo el fin de semana (`savedAt` es la hora de guardar, no la del dato) → "al día" exige que la última vela llegue al cierre; y con el mercado abierto se consulta justo después del cierre para traer la vela final (+test).
+  4. Un feed parado a mitad del resumen avisaba de "al día" y podía guardar velas en la caché del mercado anterior → comprobación de `stopped` (+test).
+  5. Sin red, los reintentos gastaban consultas del contador local → solo cuenta si llega al servidor; reintentos solo con la pestaña visible.
+  6. Volver a la pestaña saltaba la pausa por cuota y repetía consultas que fallan (clave mala…) o duplicaba una en curso → `halted` e `inFlight` (+test).
+  7. Cambiar la clave en Ajustes reiniciaba el gráfico de cripto → la clave solo es dependencia en bolsa.
+  8. Con la caché al día (sábado), "Rango de hoy" en esqueleto para siempre → el resumen del día se guarda con la serie (`CachedSeries.ticker`, opcional) y el esqueleto solo sale mientras se espera.
+  9. La fila de un favorito de bolsa parecía "de ahora" → siempre con la hora de la consulta.
+  10. Textos: abrir gasta 2 consultas (no 1); tras el límite del día se reanuda sola a las 00:00 UTC; con la bolsa cerrada el cambio dice "última sesión", no "hoy".
+- 147 tests, build OK; prueba en Edge repetida sin errores (bolsa y cripto).
+- **PR6 "Explicado para todos"**: botón "¿Qué es esto?" en estadísticas e indicadores, y un panel de **señales técnicas** (RSI, medias, MACD, Bollinger, volumen) que dice en llano qué indica cada uno y por qué, como lectura educativa con su fiabilidad limitada y el aviso de que no es asesoramiento financiero; sin "compra ya"/"vende ya".

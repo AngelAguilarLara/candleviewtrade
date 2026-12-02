@@ -1,5 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
-import type { Candle, SymbolMeta } from '../../core/types';
+import type { Candle, SymbolMeta, Ticker24h } from '../../core/types';
 
 /**
  * Caché local en IndexedDB. Es PRESCINDIBLE: el navegador puede borrarla entera y la app debe
@@ -18,6 +18,8 @@ export interface CachedSeries {
   /** Host del que vienen (binance.com y binance.us tienen precios distintos). */
   hostId: string;
   meta: SymbolMeta | null;
+  /** Resumen del día (bolsa): con el mercado cerrado se enseña sin volver a consultarlo. Opcional. */
+  ticker?: Ticker24h | null;
   /** Velas en UTC (nunca en tiempo de gráfico). */
   candles: Candle[];
   /** Cuándo se guardó (ms). */
@@ -110,7 +112,7 @@ function isQuota(e: unknown) {
 export async function writeSeries(
   key: string,
   candles: readonly Candle[],
-  info: { hostId: string; meta: SymbolMeta | null } = { hostId: '', meta: null },
+  info: { hostId: string; meta: SymbolMeta | null; ticker?: Ticker24h | null } = { hostId: '', meta: null },
 ): Promise<boolean> {
   if (!candles.length) return false;
   try {
@@ -122,6 +124,7 @@ export async function writeSeries(
       v: SERIES_FORMAT,
       hostId: info.hostId,
       meta: info.meta,
+      ...(info.ticker ? { ticker: info.ticker } : {}),
       candles: candles.slice(-MAX_CANDLES),
       savedAt: now,
       lastAccess: now,

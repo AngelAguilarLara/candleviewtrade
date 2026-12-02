@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Timeframe } from '../core/types';
+import type { Candle, Timeframe } from '../core/types';
+import { kindOfExchange } from '../core/market';
 import { BinanceFeed } from '../data/binance/feed';
-import { getSymbolMeta } from '../data/markets';
+import { applyExternalTicker, getSymbolMeta } from '../data/markets';
+import { StockFeed, type StockFeedHandlers } from '../data/stocks/stockFeed';
+import { useKeys } from '../state/keysStore';
+import { marketId } from '../state/watchlistStore';
+import { ConnectKeyCard } from '../features/keys/ConnectKeyCard';
 import { MAX_CANDLES, seriesKey, writeSeries } from '../data/cache/db';
 import { liveMarket, useLiveMarket } from '../state/liveMarket';
 import { THEME_EVENT } from '../app/theme';
@@ -10,7 +15,16 @@ import { TIMEFRAMES } from '../core/types';
 import { ChartLegend } from './ChartLegend';
 import { ChartController } from './chartController';
 
+/** Lo que el gráfico necesita de un feed (Binance o bolsa). */
+interface ChartFeed {
+  loadOlder(beforeUtc: number): Promise<Candle[]>;
+  readonly hostId: string | null;
+  stop(): void;
+}
+
 interface Props {
+  /** BINANCE, US o FX. */
+  exchange: string;
   symbol: string;
   timeframe: Timeframe;
   /** false cuando el gráfico está oculto (pestaña Mercados en móvil): no pinta, pero sigue en vivo. */
@@ -18,10 +32,14 @@ interface Props {
 }
 
 /** Gráfico conectado al mercado en vivo. Se crea una sola vez y cambia de símbolo sin desmontarse. */
-export function ChartView({ symbol, timeframe, active = true }: Props) {
+export function ChartView({ exchange, symbol, timeframe, active = true }: Props) {
+  const kind = kindOfExchange(exchange) ?? 'crypto';
+  const tdKey = useKeys((s) => s.twelveData);
+  // Bolsa y divisas necesitan la clave gratuita del usuario: sin ella, la tarjeta para conectarla.
+  const needsKey = kind !== 'crypto' && !tdKey;
   const containerRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<ChartController | null>(null);
-  const feedRef = useRef<BinanceFeed | null>(null);
+  const feedRef = useRef<ChartFeed | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,16 +84,21 @@ export function ChartView({ symbol, timeframe, active = true }: Props) {
   // Tipo de gráfico e indicadores desde los ajustes.
   const chartType = useSettings((s) => s.chartType);
   const indicators = useSettings((s) => s.indicators);
+  const meta = useLiveMarket((s) => s.meta);
+  // Divisas: sin volumen → sin serie de volumen (nunca barras a 0 que parezcan "no se negocia").
+  const noVolume = meta?.symbol === symbol && meta.hasVolume === false;
   useEffect(() => controllerRef.current?.setChartType(chartType), [chartType]);
-  useEffect(() => controllerRef.current?.setIndicators(indicators), [indicators]);
+  useEffect(
+    () => controllerRef.current?.setIndicators(noVolume ? { ...indicators, volume: false } : indicators),
+    [indicators, noVolume],
+  );
 
   // Marca de agua con el mercado y la temporalidad.
-  const meta = useLiveMarket((s) => s.meta);
   useEffect(() => {
-    const pair = meta && meta.symbol === symbol ? `${meta.base}/${meta.quote}` : symbol;
+    const pair = exchange !== 'US' && meta && meta.symbol === symbol ? `${meta.base}/${meta.quote}` : symbol;
     const tf = TIMEFRAMES.find((t) => t.id === timeframe)?.label ?? timeframe;
     controllerRef.current?.setWatermark(`${pair} · ${tf}`);
-  }, [meta, symbol, timeframe]);
+  }, [meta, exchange, symbol, timeframe]);
 
   // Un feed por símbolo + temporalidad.
   useEffect(() => {
@@ -85,6 +108,7 @@ export function ChartView({ symbol, timeframe, active = true }: Props) {
     setLoadingOlder(false);
     setError(null);
     setAway(false);
+    const knownMeta = kind === 'crypto' ? getSymbolMeta(symbol) : null;
     liveMarket.set({
       last: null,
       hover: null,
@@ -92,18 +116,28 @@ export function ChartView({ symbol, timeframe, active = true }: Props) {
       error: null,
       ticker: null,
       dataAt: null,
-      meta: getSymbolMeta(symbol),
+      meta: knownMeta,
+      kind,
+      nextOpen: null,
+      resume: null,
     });
+    if (needsKey) {
+      setLoading(false);
+      liveMarket.set({ status: 'paused', source: 'Twelve Data' });
+      return;
+    }
 
     // Caché local: se guarda lo que se ve, solo cuando está al día con la red (lo guardado no se re-guarda).
     let fresh = false;
     let lastTime = -Infinity;
-    const key = seriesKey('BINANCE', symbol, timeframe);
+    const key = seriesKey(exchange, symbol, timeframe);
+    const id = marketId(exchange, symbol);
     const save = () => {
       const hostId = feed.hostId;
       if (!fresh || !hostId) return;
       const candles = ctrl.snapshot(MAX_CANDLES);
-      if (candles.length) void writeSeries(key, candles, { hostId, meta: liveMarket.get().meta });
+      const lm = liveMarket.get();
+      if (candles.length) void writeSeries(key, candles, { hostId, meta: lm.meta, ticker: kind === 'crypto' ? null : lm.ticker });
     };
     // Al ir a segundo plano (en iOS no hay garantía de que termine, pero casi siempre lo hace).
     const onHide = () => {
@@ -112,10 +146,7 @@ export function ChartView({ symbol, timeframe, active = true }: Props) {
     document.addEventListener('visibilitychange', onHide);
     window.addEventListener('pagehide', save);
 
-    const feed = new BinanceFeed(
-      symbol,
-      timeframe,
-      {
+    const handlers: StockFeedHandlers = {
         onSource: (h) => liveMarket.set({ source: h.label }),
         onMeta: (meta) => {
           ctrl.setMeta(meta);
@@ -149,16 +180,23 @@ export function ChartView({ symbol, timeframe, active = true }: Props) {
           liveMarket.set({ dataAt: null, error: null });
           if (firstFresh) save();
         },
-        onTicker: (ticker) => liveMarket.set({ ticker }),
+        onTicker: (ticker) => {
+          liveMarket.set({ ticker });
+          // Bolsa/divisas: la fila de favoritos guarda este último precio conocido.
+          if (kind !== 'crypto') applyExternalTicker(id, ticker);
+        },
         onStatus: (status) => liveMarket.set({ status }),
+        onMarket: ({ nextOpen, resume }) => liveMarket.set({ nextOpen, resume }),
         onError: (msg) => {
           setError(msg);
           setLoading(false);
           liveMarket.set({ error: msg });
         },
-      },
-      getSymbolMeta(symbol),
-    );
+    };
+    const feed: ChartFeed =
+      kind === 'crypto'
+        ? new BinanceFeed(symbol, timeframe, handlers, knownMeta)
+        : new StockFeed(kind, symbol, timeframe, tdKey, handlers);
     feedRef.current = feed;
     return () => {
       save();
@@ -167,13 +205,24 @@ export function ChartView({ symbol, timeframe, active = true }: Props) {
       feed.stop();
       if (feedRef.current === feed) feedRef.current = null;
     };
-  }, [symbol, timeframe, retry]);
+    // La clave solo importa en bolsa: cambiarla en Ajustes no debe reiniciar un gráfico de cripto.
+  }, [exchange, symbol, timeframe, retry, needsKey, kind === 'crypto' ? '' : tdKey]);
 
   return (
     <div className="relative min-h-0 flex-1">
       <div ref={containerRef} className="absolute inset-0" />
 
-      {loading ? <SkeletonCandles /> : <ChartLegend />}
+      {needsKey ? (
+        <div className="absolute inset-0 z-20 overflow-y-auto bg-bg p-4 md:p-8">
+          <div className="mx-auto max-w-lg rounded-2xl border border-border bg-surface p-5">
+            <ConnectKeyCard />
+          </div>
+        </div>
+      ) : loading ? (
+        <SkeletonCandles />
+      ) : (
+        <ChartLegend />
+      )}
 
       {loadingOlder ? (
         <div className="pointer-events-none absolute bottom-10 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 rounded-full border border-border bg-surface/90 px-3 py-1 text-xs text-muted shadow">

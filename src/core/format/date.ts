@@ -64,6 +64,24 @@ export function formatClock(ms: number): string {
   return dtf('time', false).format(new Date(ms));
 }
 
+const weekdayFmt = new Intl.DateTimeFormat('es-ES', { weekday: 'short' });
+
+/**
+ * Momento futuro cercano en hora local: "hoy a las 15:30", "mañana a las 15:30", "el lun a las 15:30".
+ * (Para "Bolsa cerrada · abre …".)
+ */
+export function formatWhen(ms: number, now = Date.now()): string {
+  const d = new Date(ms);
+  const n = new Date(now);
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(d) - day(n)) / 86400_000);
+  const at = `a las ${formatClock(ms)}`;
+  if (diff === 0) return `hoy ${at}`;
+  if (diff === 1) return `mañana ${at}`;
+  if (diff > 1 && diff < 7) return `el ${weekdayFmt.format(d).replace('.', '')} ${at}`;
+  return formatDataTime(ms, now);
+}
+
 /**
  * Hora de unos datos guardados: "18:42" si son de hoy, "ayer 18:42", o "28 nov 18:42".
  * (Unos datos de hace días con solo la hora parecerían de hoy.)

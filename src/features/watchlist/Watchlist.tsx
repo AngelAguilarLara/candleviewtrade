@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { change24h } from '../../core/stats';
 import { isAvailable, useMarkets } from '../../data/markets';
-import { marketBoard } from '../../state/marketBoard';
+import { boardKey, marketBoard } from '../../state/marketBoard';
 import { DEFAULT_FAVORITES, splitMarketId, useWatchlist, type WatchSort } from '../../state/watchlistStore';
 import { useToast } from '../../ui/toast';
 import { WatchRow } from './WatchRow';
@@ -41,7 +41,8 @@ export function Watchlist({ activeId, onSelect, onPrefetch, onOpenSearch, compac
   const ordered = useMemo(() => {
     if (sort === 'manual') return favorites;
     const pct = (id: string) => {
-      const t = marketBoard.get(splitMarketId(id).symbol).ticker;
+      const { exchange, symbol } = splitMarketId(id);
+      const t = marketBoard.get(boardKey(exchange, symbol)).ticker;
       return change24h(t?.last, t?.open)?.pct ?? -Infinity;
     };
     return [...favorites].sort((a, b) => pct(b) - pct(a));
@@ -117,14 +118,15 @@ export function Watchlist({ activeId, onSelect, onPrefetch, onOpenSearch, compac
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2 outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-inset"
         >
           {ordered.map((id) => {
-            const { symbol } = splitMarketId(id);
+            const { exchange, symbol } = splitMarketId(id);
             return (
               <WatchRow
                 key={id}
                 id={id}
+                exchange={exchange}
                 symbol={symbol}
                 active={id === activeId}
-                available={isAvailable(symbol)}
+                available={exchange !== 'BINANCE' || isAvailable(symbol)}
                 source={source}
                 onSelect={() => onSelect(id)}
                 onPrefetch={onPrefetch ? () => onPrefetch(id) : undefined}

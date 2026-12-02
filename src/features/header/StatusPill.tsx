@@ -1,38 +1,89 @@
 import { useLiveMarket } from '../../state/liveMarket';
-import { formatClock, formatDataTime } from '../../core/format/date';
+import { formatClock, formatDataTime, formatWhen } from '../../core/format/date';
+import type { ConnectionStatus } from '../../core/types';
 
-const LABEL = {
+const LABEL: Record<ConnectionStatus, string> = {
   connecting: 'Conectando…',
   live: 'En vivo',
   reconnecting: 'Reconectando…',
   offline: 'Sin conexión',
-} as const;
+  delayed: 'Actualizado',
+  closed: 'Cerrado',
+  paused: 'En pausa',
+};
 
-const DOT = {
+const DOT: Record<ConnectionStatus, string> = {
   connecting: 'bg-warn',
   live: 'bg-up pulse-dot',
   reconnecting: 'bg-warn',
   offline: 'bg-muted',
-} as const;
+  delayed: 'bg-warn',
+  closed: 'bg-muted',
+  paused: 'bg-muted',
+};
 
+/** Estado de los datos en palabras llanas. "En vivo" solo cuando de verdad llegan al momento. */
 export function StatusPill() {
   const status = useLiveMarket((s) => s.status);
   const lastUpdate = useLiveMarket((s) => s.lastUpdate);
   const dataAt = useLiveMarket((s) => s.dataAt);
-  // Datos guardados (caché) → siempre su hora; sin red tras haber estado en vivo → hora del último dato.
-  const time = dataAt ?? ((status === 'offline' || status === 'reconnecting') && lastUpdate ? lastUpdate : null);
-  const showTime = time !== null;
+  const kind = useLiveMarket((s) => s.kind);
+  const nextOpen = useLiveMarket((s) => s.nextOpen);
+  const resume = useLiveMarket((s) => s.resume);
+
+  let text: string;
+  /** Versión corta para móvil (si no, se corta justo la hora). */
+  let short: string | null = null;
+  let title: string | undefined;
+  if (status === 'closed') {
+    const what = kind === 'fx' ? 'Mercado de divisas cerrado' : 'Bolsa cerrada';
+    const when = nextOpen ? formatWhen(nextOpen) : null;
+    text = when ? `${what} · abre ${when}` : what;
+    short = when ? `Cerrado · abre ${when.replace(' a las ', ' ')}` : 'Cerrado';
+    title = `${text}. Se muestra el último precio. Las horas están en tu hora local.`;
+  } else if (status === 'delayed') {
+    text = lastUpdate ? `Actualizado a las ${formatClock(lastUpdate)}` : 'Actualizando…';
+    title = 'El precio se consulta cada cierto tiempo (plan gratuito): no es al segundo.';
+  } else if (status === 'paused') {
+    if (resume) {
+      text = 'En pausa · toca para seguir';
+      title = 'Se ha dejado de actualizar para no gastar las consultas gratuitas de hoy.';
+    } else if (nextOpen) {
+      text = `Sin consultas hasta ${formatWhen(nextOpen)}`;
+      title = 'Se han acabado las consultas gratuitas de hoy.';
+    } else {
+      text = 'Sin datos';
+    }
+  } else {
+    // Datos guardados (caché) → siempre su hora; sin red tras haber estado en vivo → hora del último dato.
+    const time = dataAt ?? ((status === 'offline' || status === 'reconnecting') && lastUpdate ? lastUpdate : null);
+    text = LABEL[status] + (time !== null ? ` · datos de ${dataAt !== null ? formatDataTime(time) : formatClock(time)}` : '');
+  }
+
+  const cls = 'flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-xs text-muted';
+  const body = (
+    <>
+      <span className={`size-2 shrink-0 rounded-full ${DOT[status]}`} aria-hidden />
+      {short ? (
+        <>
+          <span className="num truncate sm:hidden">{short}</span>
+          <span className="num hidden truncate sm:inline">{text}</span>
+        </>
+      ) : (
+        <span className="num truncate">{text}</span>
+      )}
+    </>
+  );
+  if (status === 'paused' && resume) {
+    return (
+      <button type="button" onClick={resume} title={title} className={`${cls} hover:text-text`}>
+        {body}
+      </button>
+    );
+  }
   return (
-    <div
-      className="flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-xs text-muted"
-      role="status"
-      aria-live="polite"
-    >
-      <span className={`size-2 rounded-full ${DOT[status]}`} aria-hidden />
-      <span>
-        {LABEL[status]}
-        {showTime ? <span className="num"> · datos de {dataAt !== null ? formatDataTime(time) : formatClock(time)}</span> : null}
-      </span>
+    <div className={`${cls} min-w-0`} role="status" aria-live="polite" title={title}>
+      {body}
     </div>
   );
 }

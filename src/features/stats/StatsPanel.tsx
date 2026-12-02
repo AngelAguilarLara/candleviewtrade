@@ -4,7 +4,8 @@ import { formatPercent, formatPriceCompact, formatVolume } from '../../core/form
 import { candleCloseAt, formatCountdown, rangePosition, vwapDiff } from '../../core/stats';
 import { timeframeSeconds, type Ticker24h, type Timeframe } from '../../core/types';
 import { useLiveMarket } from '../../state/liveMarket';
-import { useBoardEntry } from '../../state/marketBoard';
+import { boardKey, useBoardEntry } from '../../state/marketBoard';
+import { usCandleCloseAt } from '../../core/marketHours';
 
 /**
  * Estadísticas de las últimas 24 h del mercado abierto (panel derecho en escritorio ancho u hoja).
@@ -26,7 +27,8 @@ function useStatsTicker(symbol: string): StatsTicker {
   const status = useLiveMarket((s) => s.status);
   const dataAt = useLiveMarket((s) => s.dataAt);
   const board = useBoardEntry(symbol);
-  const stale = status !== 'live' || dataAt !== null;
+  // Consultado cada minuto (bolsa) o mercado cerrado: datos válidos, no "viejos".
+  const stale = !(status === 'live' || status === 'delayed' || status === 'closed') || dataAt !== null;
   if (live) return { ticker: live, savedAt: stale ? dataAt : null, stale, fromSaved: false };
   if (board.ticker) {
     const fromSaved = board.savedAt !== null;
@@ -45,8 +47,9 @@ function usePrecision() {
   return useLiveMarket((s) => s.meta?.precision ?? 2);
 }
 
-export function StatsContent({ symbol, timeframe }: { symbol: string; timeframe: Timeframe }) {
-  const { ticker, savedAt, stale, fromSaved } = useStatsTicker(symbol);
+export function StatsContent({ exchange, symbol, timeframe }: { exchange: string; symbol: string; timeframe: Timeframe }) {
+  const crypto = exchange === 'BINANCE';
+  const { ticker, savedAt, stale, fromSaved } = useStatsTicker(boardKey(exchange, symbol));
   return (
     <div className={`flex flex-col gap-5 px-4 pt-1 pb-4 transition-opacity ${stale ? 'opacity-70' : ''}`}>
       {stale ? (
@@ -55,9 +58,9 @@ export function StatsContent({ symbol, timeframe }: { symbol: string; timeframe:
           {savedAt !== null ? `Sin datos en vivo · datos de ${formatDataTime(savedAt)}` : 'Sin datos en vivo'}
         </p>
       ) : null}
-      <RangeGroup ticker={ticker} fromSaved={fromSaved} />
-      <ActivityGroup ticker={ticker} fromSaved={fromSaved} />
-      <CandleGroup timeframe={timeframe} stale={stale} />
+      <RangeGroup ticker={ticker} fromSaved={fromSaved} crypto={crypto} />
+      {crypto ? <ActivityGroup ticker={ticker} fromSaved={fromSaved} /> : <DayGroup ticker={ticker} stock={exchange === 'US'} />}
+      <CandleGroup timeframe={timeframe} stale={stale} exchange={exchange} />
     </div>
   );
 }
@@ -82,24 +85,28 @@ function Row({ label, value, hint }: { label: string; value: React.ReactNode; hi
 
 const dash = <span className="text-muted">—</span>;
 
-function RangeGroup({ ticker, fromSaved }: { ticker: Ticker24h | null; fromSaved: boolean }) {
+function RangeGroup({ ticker, fromSaved, crypto }: { ticker: Ticker24h | null; fromSaved: boolean; crypto: boolean }) {
   const precision = usePrecision();
   const price = useCalcPrice(ticker, fromSaved);
+  const title = crypto ? 'Rango 24 h' : 'Rango de hoy';
+  const span = crypto ? 'de las últimas 24 horas' : 'de hoy';
+  const waiting = useLiveMarket((s) => s.status === 'connecting' || s.status === 'reconnecting');
   if (!ticker || price === null) {
     return (
-      <Group title="Rango 24 h">
-        <div className="skeleton h-12 rounded-lg" />
+      <Group title={title}>
+        {/* Esqueleto solo mientras se espera algo; si no va a llegar (mercado cerrado, sin datos), "—". */}
+        {waiting ? <div className="skeleton h-12 rounded-lg" /> : <p className="text-sm text-muted">—</p>}
       </Group>
     );
   }
   const pos = rangePosition(price, ticker.low, ticker.high);
   const pct = Math.round(pos * 100);
   return (
-    <Group title="Rango 24 h">
+    <Group title={title}>
       <div
         className="relative mt-1 h-1.5 rounded-full bg-surface-2"
         role="img"
-        aria-label={`Precio al ${pct} % entre el mínimo y el máximo de 24 horas`}
+        aria-label={`Precio al ${pct} % entre el mínimo y el máximo ${span}`}
       >
         <div className="absolute inset-y-0 left-0 rounded-full bg-accent/35" style={{ width: `${pct}%` }} />
         <div
@@ -110,7 +117,26 @@ function RangeGroup({ ticker, fromSaved }: { ticker: Ticker24h | null; fromSaved
       <dl className="mt-2.5">
         <Row label="Mínimo" value={formatPriceCompact(ticker.low, precision)} />
         <Row label="Máximo" value={formatPriceCompact(ticker.high, precision)} />
-        <Row label="Posición" value={`${pct} %`} hint="0 % = en el mínimo de 24 h, 100 % = en el máximo" />
+        <Row label="Posición" value={`${pct} %`} hint={`0 % = en el mínimo ${span}, 100 % = en el máximo`} />
+      </dl>
+    </Group>
+  );
+}
+
+/** Bolsa y divisas: lo que se sabe del día (el resto de datos del plan gratuito no existe). */
+function DayGroup({ ticker, stock }: { ticker: Ticker24h | null; stock: boolean }) {
+  const precision = usePrecision();
+  return (
+    <Group title="Hoy">
+      <dl>
+        <Row
+          label="Cierre anterior"
+          hint="Precio al que terminó la sesión anterior: el cambio de «hoy» se mide desde aquí"
+          value={ticker ? formatPriceCompact(ticker.open, precision) : dash}
+        />
+        {stock && ticker?.volume !== undefined ? (
+          <Row label="Volumen (títulos)" hint="Cuántas acciones han cambiado de manos hoy" value={formatVolume(ticker.volume)} />
+        ) : null}
       </dl>
     </Group>
   );
@@ -126,7 +152,7 @@ function ActivityGroup({ ticker, fromSaved }: { ticker: Ticker24h | null; fromSa
     <Group title="Actividad 24 h">
       <dl>
         <Row label={`Volumen${base ? ` (${base})` : ''}`} value={ticker?.volume !== undefined ? formatVolume(ticker.volume) : dash} />
-        <Row label={`Volumen${quote ? ` (${quote})` : ''}`} value={ticker ? formatVolume(ticker.quoteVolume) : dash} />
+        <Row label={`Volumen${quote ? ` (${quote})` : ''}`} value={ticker?.quoteVolume !== undefined ? formatVolume(ticker.quoteVolume) : dash} />
         <Row label="Operaciones" value={ticker?.count !== undefined ? formatVolume(ticker.count) : dash} />
         <Row
           label="Precio medio"
@@ -151,21 +177,27 @@ function ActivityGroup({ ticker, fromSaved }: { ticker: Ticker24h | null; fromSa
   );
 }
 
-function CandleGroup({ timeframe, stale }: { timeframe: Timeframe; stale: boolean }) {
+function CandleGroup({ timeframe, stale, exchange }: { timeframe: Timeframe; stale: boolean; exchange: string }) {
   const volume = useLiveMarket((s) => s.last?.volume ?? null);
   const base = useLiveMarket((s) => s.meta?.base ?? '');
+  const hasVolume = useLiveMarket((s) => s.meta?.hasVolume !== false);
+  const closed = useLiveMarket((s) => s.status === 'closed');
   return (
     <Group title="Vela actual">
       <dl>
-        <Row label="Cierra en" value={stale ? dash : <Countdown timeframe={timeframe} />} hint="Tiempo hasta que cierre la vela en curso" />
-        <Row label={`Volumen${base ? ` (${base})` : ''}`} value={volume !== null ? formatVolume(volume) : dash} />
+        <Row
+          label="Cierra en"
+          value={stale || closed ? dash : <Countdown timeframe={timeframe} us={exchange === 'US'} />}
+          hint={closed ? 'Mercado cerrado: la vela no avanza hasta que abra' : 'Tiempo hasta que cierre la vela en curso'}
+        />
+        {hasVolume ? <Row label={`Volumen${base ? ` (${base})` : ''}`} value={volume !== null ? formatVolume(volume) : dash} /> : null}
       </dl>
     </Group>
   );
 }
 
-/** Se repinta solo a sí misma, alineada al cambio de segundo. */
-function Countdown({ timeframe }: { timeframe: Timeframe }) {
+/** Se repinta solo a sí misma, alineada al cambio de segundo. Bolsa: velas ancladas a la apertura (9:30 NY). */
+function Countdown({ timeframe, us = false }: { timeframe: Timeframe; us?: boolean }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     let t: ReturnType<typeof setTimeout>;
@@ -177,17 +209,31 @@ function Countdown({ timeframe }: { timeframe: Timeframe }) {
     return () => clearTimeout(t);
   }, []);
   const nowSec = now / 1000;
-  return <span>{formatCountdown(candleCloseAt(nowSec, timeframeSeconds(timeframe)) - nowSec)}</span>;
+  const interval = timeframeSeconds(timeframe);
+  const close = us ? usCandleCloseAt(nowSec, interval) : candleCloseAt(nowSec, interval);
+  return <span>{close === null ? '—' : formatCountdown(close - nowSec)}</span>;
 }
 
 /** Panel fijo a la derecha (escritorio ancho). */
-export function StatsPanel({ symbol, timeframe, onCollapse }: { symbol: string; timeframe: Timeframe; onCollapse: () => void }) {
+export function StatsPanel({
+  exchange,
+  symbol,
+  timeframe,
+  onCollapse,
+}: {
+  exchange: string;
+  symbol: string;
+  timeframe: Timeframe;
+  onCollapse: () => void;
+}) {
   return (
     <aside id="stats-panel" aria-label="Estadísticas" className="flex w-[300px] shrink-0 flex-col border-l border-border">
       <div className="flex items-center gap-2 px-4 pt-3 pb-2">
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-semibold tracking-tight">Estadísticas</h2>
-          <p className="text-[11px] text-muted">Últimas 24 h (ventana móvil)</p>
+          <p className="text-[11px] text-muted">
+            {exchange === 'BINANCE' ? 'Últimas 24 h (ventana móvil)' : 'Hoy (desde el cierre anterior)'}
+          </p>
         </div>
         <button
           type="button"
@@ -204,7 +250,7 @@ export function StatsPanel({ symbol, timeframe, onCollapse }: { symbol: string; 
         </button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <StatsContent symbol={symbol} timeframe={timeframe} />
+        <StatsContent exchange={exchange} symbol={symbol} timeframe={timeframe} />
       </div>
     </aside>
   );

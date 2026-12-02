@@ -1,13 +1,14 @@
 import { formatDataTime } from '../../core/format/date';
 import { formatPercent, formatPriceCompact } from '../../core/format/price';
 import { change24h } from '../../core/stats';
-import { useBoardEntry } from '../../state/marketBoard';
+import { boardKey, useBoardEntry } from '../../state/marketBoard';
 import { usePriceFlash } from '../../ui/hooks';
 import { Sparkline } from './Sparkline';
 import { StarButton } from './StarButton';
 
 interface Props {
   id: string;
+  exchange: string;
   symbol: string;
   active: boolean;
   available: boolean;
@@ -17,18 +18,25 @@ interface Props {
 }
 
 /** Fila de la watchlist: par, sparkline 24 h, precio en vivo (o guardado, atenuado y con su hora) y cambio 24 h. */
-export function WatchRow({ id, symbol, active, available, source, onSelect, onPrefetch }: Props) {
-  const { ticker, spark, meta, savedAt } = useBoardEntry(symbol);
+export function WatchRow({ id, exchange, symbol, active, available, source, onSelect, onPrefetch }: Props) {
+  const crypto = exchange === 'BINANCE';
+  const { ticker, spark, meta, savedAt } = useBoardEntry(boardKey(exchange, symbol));
   const stale = savedAt !== null;
   const price = ticker?.last ?? null;
   const flash = usePriceFlash(price, { armed: !stale });
   const pct = change24h(price, ticker?.open)?.pct ?? null;
   const up = (pct ?? 0) >= 0;
-  const base = meta?.base ?? symbol.replace(/(USDT|USDC|FDUSD|BTC|EUR|ETH)$/, '');
-  const quote = meta?.quote ?? symbol.slice(base.length);
-  const label = `${base}/${quote}`;
+  // Cripto: BTC / USDT. Acciones: AAPL / "Acción EE. UU.". Divisas: EUR/USD / "Divisa".
+  const [base, quote] = crypto
+    ? [meta?.base ?? symbol.replace(/(USDT|USDC|FDUSD|BTC|EUR|ETH)$/, ''), meta?.quote ?? '']
+    : exchange === 'FX'
+      ? [symbol, 'Divisa']
+      : [symbol, 'Bolsa EE. UU.'];
+  const quoteText = crypto ? quote || symbol.slice(base.length) : quote;
+  const label = crypto ? `${base}/${quoteText}` : symbol;
   const savedTxt = stale ? formatDataTime(savedAt) : null;
-  const precision = meta?.precision ?? 2;
+  // Bolsa/divisas no tienen metadatos en la lista: 2 decimales en acciones; 5 en divisas (3 si el precio es alto, p. ej. USD/JPY).
+  const precision = meta?.precision ?? (exchange === 'FX' ? (price !== null && price > 20 ? 3 : 5) : 2);
 
   return (
     <li
@@ -58,7 +66,7 @@ export function WatchRow({ id, symbol, active, available, source, onSelect, onPr
             <span className="num truncate">{savedTxt}</span>
           </div>
         ) : (
-          <div className="truncate text-xs text-muted">{quote}</div>
+          <div className="truncate text-xs text-muted">{quoteText}</div>
         )}
       </div>
 
@@ -69,7 +77,13 @@ export function WatchRow({ id, symbol, active, available, source, onSelect, onPr
           </div>
           <div className="flex w-[6.5rem] shrink-0 flex-col items-end gap-0.5 md:w-24">
             {price === null ? (
-              <div className="skeleton h-4 w-16 rounded" />
+              crypto ? (
+                <div className="skeleton h-4 w-16 rounded" />
+              ) : (
+                <span className="text-right text-[11px] leading-tight text-muted" title="Los precios de bolsa se consultan al abrir su gráfico (plan gratuito)">
+                  Ábrelo para ver el precio
+                </span>
+              )
             ) : (
               <span
                 key={flash.key}
@@ -83,7 +97,7 @@ export function WatchRow({ id, symbol, active, available, source, onSelect, onPr
                 className={`num rounded px-1.5 text-xs font-medium ${
                   stale ? 'bg-surface-2 text-muted' : up ? 'bg-up/12 text-up' : 'bg-down/12 text-down'
                 }`}
-                aria-label={`${formatPercent(pct)} en 24 horas`}
+                aria-label={`${formatPercent(pct)} ${crypto ? 'en 24 horas' : 'hoy'}`}
               >
                 <span aria-hidden>{up ? '▲' : '▼'}</span> {formatPercent(pct)}
               </span>

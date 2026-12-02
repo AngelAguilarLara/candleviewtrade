@@ -26,6 +26,7 @@ App multiplataforma (móvil + PC) para ver **gráficos de velas en tiempo real**
   - Modelo: tareas mecánicas o búsquedas sencillas → `haiku`; investigación normal → `sonnet`; diseño, crítica y decisiones difíciles → `opus`.
 - **Libertad creativa**: Claude tiene libertad de diseño, pero el diseño debe ser original (no copiar la marca o aspecto de otras apps).
 - Idioma: el usuario habla español; la UI de la app y la documentación en español.
+- **Público (2026-12-02)**: la usarán el usuario y sus amigos, **sin formación en bolsa ni trading**. Todo debe ser lo más familiar posible: lenguaje llano, sin jerga sin explicar, cada dato e indicador con su explicación ("¿qué es esto?") a mano. Quieren ver **señales de posible compra/venta y el porqué**: se muestran como lectura educativa de los indicadores ("el RSI está en sobreventa: a veces precede a un rebote, pero falla a menudo"), nunca como recomendación ni garantía, con un aviso claro de que no es asesoramiento financiero y de que las señales técnicas se equivocan con frecuencia.
 
 ## Entorno
 
