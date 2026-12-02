@@ -39,6 +39,9 @@ interface SettingsState {
   flashes: boolean;
   /** Panel derecho de estadísticas en escritorio ancho. */
   statsPanel: boolean;
+  /** Ya se leyó la explicación de la lectura de indicadores (se muestra una sola vez). */
+  readingIntroSeen: boolean;
+  setReadingIntroSeen: (v: boolean) => void;
   setTheme: (t: ThemePref) => void;
   setPalette: (p: Palette) => void;
   setChartType: (c: ChartType) => void;
@@ -56,6 +59,8 @@ export const useSettings = create<SettingsState>()(
       indicators: { volume: true, sma: false, ema: false, bb: false, rsi: false, macd: false },
       flashes: true,
       statsPanel: true,
+      readingIntroSeen: false,
+      setReadingIntroSeen: (readingIntroSeen) => set({ readingIntroSeen }),
       setTheme: (theme) => set({ theme }),
       setPalette: (palette) => set({ palette }),
       setChartType: (chartType) => set({ chartType }),
@@ -66,13 +71,14 @@ export const useSettings = create<SettingsState>()(
     {
       name: 'cvt:settings',
       version: 1,
-      partialize: ({ theme, palette, chartType, indicators, flashes, statsPanel }) => ({
+      partialize: ({ theme, palette, chartType, indicators, flashes, statsPanel, readingIntroSeen }) => ({
         theme,
         palette,
         chartType,
         indicators,
         flashes,
         statsPanel,
+        readingIntroSeen,
       }),
       // Indicadores nuevos en versiones futuras: rellenar con los valores por defecto.
       merge: (persisted, current) => {

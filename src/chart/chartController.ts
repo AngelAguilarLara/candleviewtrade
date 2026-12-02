@@ -43,7 +43,15 @@ export interface ChartCallbacks {
    * La respuesta se entrega con `prependHistory(velas, gen)`; si cambió el símbolo entretanto se descarta.
    */
   onNeedOlder?: (beforeUtc: number, gen: number) => void;
+  /**
+   * El final de la serie ha cambiado (histórico nuevo o velas en vivo): las últimas velas, incluida la
+   * que pueda estar en curso, para la lectura de indicadores. No se llama al anteponer histórico antiguo.
+   */
+  onTail?: (tail: readonly Candle[]) => void;
 }
+
+/** Velas que se pasan a onTail (la lectura usa hasta 1000 cerradas). */
+const TAIL = 1001;
 
 /** Con menos de estas velas ocultas a la izquierda se pide más histórico. */
 const OLDER_THRESHOLD = 50;
@@ -614,6 +622,7 @@ export class ChartController {
     }
     this.applyInitialRange();
     this.scheduleLegend();
+    this.cb.onTail?.(this.data.slice(-TAIL));
   }
 
   private maybeRequestOlder() {
@@ -717,6 +726,7 @@ export class ChartController {
       this.updateFrom(from);
     }
     if (this.hoverIndex === null) this.scheduleLegend();
+    this.cb.onTail?.(this.data.slice(-TAIL));
   };
 
   private scheduleLegend() {

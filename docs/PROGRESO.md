@@ -246,3 +246,79 @@
   10. Textos: abrir gasta 2 consultas (no 1); tras el límite del día se reanuda sola a las 00:00 UTC; con la bolsa cerrada el cambio dice "última sesión", no "hoy".
 - 147 tests, build OK; prueba en Edge repetida sin errores (bolsa y cripto).
 - **PR6 "Explicado para todos"**: botón "¿Qué es esto?" en estadísticas e indicadores, y un panel de **señales técnicas** (RSI, medias, MACD, Bollinger, volumen) que dice en llano qué indica cada uno y por qué, como lectura educativa con su fiabilidad limitada y el aviso de que no es asesoramiento financiero; sin "compra ya"/"vende ya".
+
+### 2026-12-02 (PR6 "Explicado para todos", rama `feat/pr6-explicado`)
+
+Pedida por el usuario: la app la usarán él y sus amigos, sin formación en bolsa. Todo explicado, y "si es oportunidad de compra o de venta y por qué".
+
+**Investigación** (2 subagentes sonnet):
+- `docs/investigacion/senales-tecnicas.md`: reglas, evidencia y fiabilidad.
+- `docs/investigacion/ux-principiantes.md`: toggletips, honestidad y marco MAR/MiFID.
+
+Conclusión: la evidencia es débil (los cruces de MACD en cripto aciertan como el azar). Se presenta como **lectura educativa**, con aviso fijo, y nunca "compra"/"vende".
+
+**Crítico (Plan, opus). Decisiones adoptadas:**
+1. Vela cerrada por reloj, con una regla pura (`core/candleClosed.ts`):
+   - 1w no se cierra al cerrar la bolsa.
+   - La última vela de 1h de bolsa dura 30 min.
+2. **Sin lectura mientras se ven datos de la caché** (`dataAt !== null`): la caché guarda la vela en curso a medias y saldría un cierre falso.
+3. Recalcular en cada volcado del gráfico, con memo por la última vela cerrada. En bolsa, el sondeo corrige la vela anterior.
+4. `ChartController.onClosedBars` en lugar de `snapshot()`, que tiene efectos. No se recalcula al cargar histórico antiguo.
+5. Hasta 1000 velas de calentamiento, para que el RSI coincida con la leyenda. Cada lectura dice qué vela leyó.
+6. Umbrales de tendencia en unidades de **ATR 14** (nuevo `fillAtr`), no en % fijo.
+7. Volumen: solo si `meta.hasVolume !== false` y las 21 velas tienen volumen > 0.
+8. Lecturas sin datos suficientes, agrupadas en una sola línea.
+9. **Sin pestañas ni botón nuevo**:
+   - La lectura es la primera sección del panel/hoja de estadísticas, que pasa a llamarse **"Lectura y datos"**.
+   - Atajo S, más L como alias.
+10. Explicaciones dentro de paneles como desplegables inline (nunca otra hoja: el router solo tiene una capa).
+11. Titulares sin jerga ("El precio lleva tiempo subiendo poco a poco"). El nombre técnico va en gris.
+12. Bienvenida inline una vez (`settingsStore.readingIntroSeen`) y aviso fijo al pie.
+
+**Recortado a PR6b:**
+- Glosario navegable en Ajustes.
+- Popover anclado.
+- "?" en la cabecera, la píldora y la hoja de indicadores.
+- "Volver a ver la bienvenida".
+
+En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sustituye a los `title`, invisibles en táctil.
+
+- `src/core/glossary.ts`: 22 términos en llano (`short` y `long`) y una búsqueda sin tildes.
+- Implementado (sin PR todavía):
+  - `core/candleClosed.ts`, `fillAtr`, `core/signals.ts` (con tests);
+  - `ChartController.onTail`;
+  - lectura en `ChartView`, que guarda el resultado en `liveMarket.signals`;
+  - `ui/Help.tsx`;
+  - `features/reading/MarketReading.tsx`;
+  - panel "Lectura y datos" con "?" en grupos y filas;
+  - botón con bombilla y atajos S/L.
+- Probado en escritorio (1400 px, BTC 1h).
+- **Pausa** a petición del usuario para seguir en otro ordenador. Lo que falta está en `TRASPASO.md` › "PR6 a medias".
+
+### 2026-12-02 (noche, otro ordenador: retomando PR6)
+- "Haz pull y sigue": `main` traía PR4–PR5. Por error no se revisaron las ramas remotas al empezar y se rehizo en paralelo parte de la PR6 (glosario y ayudas con capa apilable en el historial). Al ir a subirla, el push se rechazó porque `feat/pr6-explicado` ya existía en GitHub (commit del usuario de las 15:25, más avanzado: `core/signals.ts`, panel "Lectura y datos", bienvenida). **Se sigue la rama remota**; lo rehecho quedó guardado en la rama `backup/pr6a-ayudas-capas` (subida) por si se quiere reaprovechar: capa `help` apilable en `router.ts` con tests, `HelpLabel`/`HelpSheet`, "Aprende" en Ajustes, aviso único y ayudas en leyenda/cabecera/píldora/hoja de indicadores (encaja con lo previsto para la PR6b).
+- Lección (añadida a TRASPASO › trampas): al retomar, mirar SIEMPRE `git branch -r` y `gh pr list` antes de crear una rama.
+- Hecho sobre la rama remota:
+  - `whatIs(term)` en `core/glossary.ts` (+2 tests): "¿Qué son las bandas de Bollinger?", "¿Qué son la apertura y el cierre?", "¿Qué es Heikin-Ashi?"… Sustituye a `withArticle`.
+  - `HelpButton` recibe `entry` (id del glosario) y formula la pregunta con el término del glosario, no con la etiqueta visible (antes salía "¿Qué es esta lectura?" y, con artículo, "¿Qué es el actividad 24 h?").
+  - Mercado sin ninguna vela cerrada (recién listado): explica "Todavía no ha terminado ninguna vela de 1 día: este mercado es muy reciente…" en vez de "Aún no hay datos que leer".
+- Probado en el navegador:
+  - Móvil 375×812: botón bombilla, hoja "Lectura y datos" con bienvenida, resumen, tarjetas y aviso fijo.
+  - Tablet 900 px: diálogo.
+  - 1m con aviso de ruido; 1S.
+  - Recién listados: ARTYB (7 velas, explica que hacen falta 60) y MON (ninguna cerrada).
+  - Sin red (fetch/WS rotos en la página): "Sin datos al día…" y píldora "Sin conexión · datos de 21:10".
+  - Bolsa y divisas con Twelve Data **simulado** en la propia página (fetch interceptado y clave inventada, borrada después): AAPL con "Actualizado a las…", "hoy" y última vela cerrada correcta; EUR/USD sin lectura ni fila de volumen.
+  - Sin errores de consola.
+- 181 tests; build OK. Pendiente: revisión de código, PR y fusión.
+- **Revisión de código** (agente `general-purpose`, opus), aplicada:
+  - La lectura no se actualizaba si no llegaba otro dato (mercado que cierra, par poco negociado) → temporizador hasta el fin de la vela en curso (`candleEndsAt` + margen).
+  - Repintado por datos tardíos/reloj adelantado → la última vela solo cuenta como cerrada tras un margen (3 s cripto, 90 s bolsa/divisas por el sondeo). `closedCandles(..., marginSec)` + test.
+  - Resumen con 50–60 velas o con la tendencia en contra sin "ligeramente" → el resumen exige `MIN_BARS.trend` (ahora 61: la histéresis lee la vela anterior) y es "ligeramente" salvo con la tendencia a favor.
+  - Series planas (monedas estables, valores suspendidos): restos de coma flotante se leían como "por encima de su media", "mitad alta", "impulso a la baja" → tolerancia relativa al precio (`flatEps`, `sgn`) en tendencia, medias, cruces, MACD, Bollinger y resumen; ATR 0 = "de lado" (no "faltan velas"). Tests con precios fijos de 0,00001234 a 187,33.
+  - Motivo real de lo no disponible (`reason: 'bars' | 'novolume'`): "Sin lectura de volumen: en algunas de las últimas velas no hubo actividad".
+  - Panel sin lectura según el motivo: datos guardados, consultas en pausa/sin clave, recién listado (`liveMarket.readingTooNew`), error, cargando.
+  - Lenguaje: "suele leerse como que el movimiento gana fuerza…"; etiquetas "Lectura al alza / a la baja" en vez de "Hacia la subida/bajada".
+  - Esc cierra el "?" desplegado.
+  - **No aplicado (menor, apuntado)**: volumen relativo con velas de distinta duración en bolsa (última vela corta de la sesión).
+- 191 tests; build OK; re-probado en el navegador (BTC 1m: lectura al cerrar la vela sola, sin errores).

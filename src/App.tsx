@@ -73,7 +73,7 @@ export default function App() {
   const volumes = useMarkets((s) => s.volumes);
   const source = useMarkets((s) => s.source);
 
-  // Estadísticas: en ancho se pliega/despliega el panel; si no, hoja.
+  // Lectura y datos: en ancho se pliega/despliega el panel; si no, hoja.
   const toggleStats = useCallback(() => {
     if (window.matchMedia('(min-width: 1200px)').matches) {
       const s = useSettings.getState();
@@ -83,7 +83,7 @@ export default function App() {
   // Al plegar con el botón del propio panel, ese botón desaparece: el foco pasa al de la barra.
   const collapseStatsPanel = useCallback(() => {
     setStatsPanel(false);
-    requestAnimationFrame(() => document.querySelector<HTMLElement>('button[aria-label="Estadísticas 24 h"]')?.focus());
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('button[aria-label="Lectura y datos"]')?.focus());
   }, [setStatsPanel]);
   // Si la ventana se ensancha con la hoja abierta, el panel aparecería además: cerrar la hoja.
   useEffect(() => {
@@ -99,7 +99,7 @@ export default function App() {
     void ensureVolumes();
   }, []);
 
-  // Atajos: "/" o Ctrl/⌘+K búsqueda, I indicadores, "," ajustes.
+  // Atajos: "/" o Ctrl/⌘+K búsqueda, I indicadores, "," ajustes, S o L lectura y datos.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
@@ -116,7 +116,7 @@ export default function App() {
       } else if (plain && e.key === ',') {
         e.preventDefault();
         openOverlay('settings');
-      } else if (plain && e.key.toLowerCase() === 's') {
+      } else if (plain && (e.key.toLowerCase() === 's' || e.key.toLowerCase() === 'l')) {
         // Mantener pulsada no abre/cierra en bucle; en estrecho, solo con el gráfico a la vista.
         if (e.repeat) return;
         if (!window.matchMedia('(min-width: 768px)').matches && !location.hash.startsWith('#/grafico')) return;
@@ -230,7 +230,7 @@ export default function App() {
       {overlay === 'chartType' ? <ChartTypeSheet onClose={closeOverlay} /> : null}
       {overlay === 'indicators' ? <IndicatorsSheet onClose={closeOverlay} /> : null}
       {overlay === 'stats' && !xwide ? (
-        <Sheet title={exchange === 'BINANCE' ? 'Estadísticas · últimas 24 h' : 'Estadísticas de hoy'} onClose={closeOverlay}>
+        <Sheet title="Lectura y datos" onClose={closeOverlay}>
           <StatsContent exchange={exchange} symbol={symbol} timeframe={timeframe} />
         </Sheet>
       ) : null}

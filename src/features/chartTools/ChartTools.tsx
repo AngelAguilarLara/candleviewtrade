@@ -41,7 +41,7 @@ const TYPE_HINT: Partial<Record<ChartType, string>> = {
   hollow: 'Subida hueca, bajada rellena',
 };
 
-/** Botones de la barra del gráfico: tipo de gráfico, indicadores y estadísticas. */
+/** Botones de la barra del gráfico: tipo de gráfico, indicadores y lectura y datos. */
 export function ChartToolButtons({
   onOpen,
   onStats,
@@ -84,17 +84,19 @@ export function ChartToolButtons({
       <button
         type="button"
         onClick={onStats}
-        title="Estadísticas 24 h (S)"
-        aria-label="Estadísticas 24 h"
+        title="Lectura y datos: qué dicen los indicadores, explicado (S)"
+        aria-label="Lectura y datos"
         aria-pressed={statsShown}
-        className={`grid size-9 place-items-center rounded-lg hover:bg-surface-2 hover:text-text ${
+        className={`flex h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-medium hover:bg-surface-2 hover:text-text ${
           statsShown ? 'bg-surface-2 text-text' : 'bg-surface text-muted'
         }`}
       >
-        <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
-          <path d="M4 20h16" />
-          <path d="M7 16v-5M12 16V6M17 16v-8" strokeWidth="2.2" />
+        {/* Bombilla: "entender el gráfico". */}
+        <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M9 18h6M10 21h4" />
+          <path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3Z" />
         </svg>
+        <span className="hidden sm:inline">Lectura</span>
       </button>
     </div>
   );

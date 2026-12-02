@@ -8,7 +8,7 @@
 
 ## 1. Estado en una frase
 
-PR1–PR5 están **fusionadas en `main`**: cripto en vivo, PWA sin conexión, estadísticas, y **acciones de EE. UU. y divisas con Twelve Data** (clave gratuita del usuario; 147 tests). Lo siguiente es la **PR6 "Explicado para todos"** (pedida por el usuario) y después la **PR5b** (precio al segundo con Finnhub).
+PR1–PR6 están **fusionadas en `main`** (siguiente: PR6b, ver 2): cripto en vivo, PWA sin conexión, estadísticas, y **acciones de EE. UU. y divisas con Twelve Data** (clave gratuita del usuario; 147 tests). Lo siguiente es la **PR6 "Explicado para todos"** (pedida por el usuario) y después la **PR5b** (precio al segundo con Finnhub).
 
 | PR | Contenido | Estado |
 |---|---|---|
@@ -18,13 +18,24 @@ PR1–PR5 están **fusionadas en `main`**: cripto en vivo, PWA sin conexión, es
 | PR4 | PWA instalable + caché IndexedDB + arranque sin conexión | ✅ `main` (#4) |
 | PR4b | Panel de estadísticas 24 h (≥1200 px; hoja por debajo) + watchlist sin conexión | ✅ `main` |
 | PR5 | Acciones de EE. UU./ETF y divisas con Twelve Data (clave del usuario, consultas repartidas, horario de mercado) | ✅ `main` |
-| **PR6** | **"Explicado para todos": ayudas "¿Qué es esto?" y señales técnicas de posible compra/venta con su porqué (educativas, con aviso)** | ⏭️ **siguiente** (pedido por el usuario) |
+| PR6 | "Explicado para todos": lectura educativa de indicadores con su porqué + "?" en los datos | ✅ `main` |
+| **PR6b** | **Ayudas por todas partes (reaprovechar `backup/pr6a-ayudas-capas`) + volver a ver la bienvenida** | ⏭️ siguiente |
 | PR5b | Precio al segundo de bolsa/divisas con Finnhub (segunda clave, opcional) | pendiente |
 | PR5 | Acciones y forex (Twelve Data / Finnhub, con claves del usuario) | pendiente |
 
 ---
 
 ## 2. Lo siguiente que iba a hacer (en orden)
+
+### ✅ PR6 fusionada (2026-12-02, noche)
+Lectura educativa de indicadores ("Lectura y datos") + "?" en el panel. Detalle y revisión en `PROGRESO.md`.
+
+### Siguiente: PR6b "Ayudas por todas partes"
+- **Reaprovechar la rama `backup/pr6a-ayudas-capas`** (hecha en paralelo por error, ver trampas): capa `help` apilable en el historial (`router.ts`, con tests), `HelpLabel`/`HelpSheet`, Ajustes › "Aprende" con el glosario por temas, aviso único "toca lo subrayado", ayudas en la leyenda (tocar = ayuda, "Quitar/Mostrar" dentro), cabecera ("24 h"/"hoy"), píldora de estado (estado/horario), hoja de Indicadores y de tipos de gráfico. Hay que **adaptarla al glosario de `main`** (ids distintos: `bollinger`, `media-movil`, `precio-medio`…; aquel tenía `bb`, `ema`, `sma`, `vwap`…) y decidir con el patrón "?" en línea de la PR6 (en hojas: "?" en línea; fuera de hojas: hoja de ayuda).
+- "Volver a ver la bienvenida" en Ajustes.
+- Volumen relativo normalizado por duración de vela en bolsa (pendiente de la revisión).
+
+### Después de la PR6
 
 1. **PR6 "Explicado para todos"** con el ciclo de la sección 3 (requisito "Público" de `CLAUDE.md`): botón "¿Qué es esto?" en cada dato e indicador y un panel de señales técnicas (RSI, medias, MACD, Bollinger, volumen) que explique en llano qué indica cada una y por qué, con su fiabilidad limitada y el aviso de que no es asesoramiento financiero. Nunca "compra ya"/"vende ya".
 2. **PR5b**: Finnhub (WS de operaciones → vela en vivo, segunda clave opcional con beneficio claro "precios al segundo"). Comprobar antes con una clave real: 1 conexión por clave, forex de OANDA en el WS gratis.
@@ -141,6 +152,7 @@ Después, en Claude Code, basta con decir "sigue con el proyecto". `CLAUDE.md` l
 
 ## 6. Trampas conocidas
 
+- **Antes de crear una rama, mira `git branch -r` y `gh pr list`**: la PR6 se empezó en paralelo en dos ordenadores porque la rama remota no salía en el `TRASPASO.md` de `main` (lo rehecho quedó en `backup/pr6a-ayudas-capas`).
 - **Panel de navegador de Claude oculto**: el gráfico se queda con ancho 0. El encuadre inicial ya espera a tener ancho.
 - **Servidor de Vite colgado** tras cambiar de rama (404 o CSS sin estilos): reiniciarlo.
 - **El panel de navegador de Claude no admite service workers** (falla el registro aunque `/sw.js` dé 200). Para probar la PWA real: `vite preview` (:4173) + **Edge sin ventana con `puppeteer-core`** instalado en una carpeta temporal (no en el repo); `page.setOfflineMode(true)` para "sin red" y `Page.getInstallabilityErrors` (CDP) para la instalabilidad. Para el aviso de versión nueva hay que hacer el build nuevo **con la página abierta** y llamar a `registration.update()`.
