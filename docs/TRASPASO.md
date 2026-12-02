@@ -8,7 +8,7 @@
 
 ## 1. Estado en una frase
 
-PR1–PR6 están **fusionadas en `main`** (siguiente: PR6b, ver 2): cripto en vivo, PWA sin conexión, estadísticas, y **acciones de EE. UU. y divisas con Twelve Data** (clave gratuita del usuario; 147 tests). Lo siguiente es la **PR6 "Explicado para todos"** (pedida por el usuario) y después la **PR5b** (precio al segundo con Finnhub).
+PR1–PR6b están **fusionadas en `main`** (siguiente: PR5b, ver 2): cripto en vivo, PWA sin conexión, estadísticas, y **acciones de EE. UU. y divisas con Twelve Data** (clave gratuita del usuario; 147 tests). Lo siguiente es la **PR6 "Explicado para todos"** (pedida por el usuario) y después la **PR5b** (precio al segundo con Finnhub).
 
 | PR | Contenido | Estado |
 |---|---|---|
@@ -19,7 +19,7 @@ PR1–PR6 están **fusionadas en `main`** (siguiente: PR6b, ver 2): cripto en vi
 | PR4b | Panel de estadísticas 24 h (≥1200 px; hoja por debajo) + watchlist sin conexión | ✅ `main` |
 | PR5 | Acciones de EE. UU./ETF y divisas con Twelve Data (clave del usuario, consultas repartidas, horario de mercado) | ✅ `main` |
 | PR6 | "Explicado para todos": lectura educativa de indicadores con su porqué + "?" en los datos | ✅ `main` |
-| **PR6b** | **Ayudas por todas partes (reaprovechar `backup/pr6a-ayudas-capas`) + volver a ver la bienvenida** | ⏭️ siguiente |
+| PR6b | Ayudas "¿Qué es esto?" por toda la app + Ajustes › Aprende + volver a ver la bienvenida | ✅ `main` |
 | PR5b | Precio al segundo de bolsa/divisas con Finnhub (segunda clave, opcional) | pendiente |
 | PR5 | Acciones y forex (Twelve Data / Finnhub, con claves del usuario) | pendiente |
 
@@ -30,10 +30,11 @@ PR1–PR6 están **fusionadas en `main`** (siguiente: PR6b, ver 2): cripto en vi
 ### ✅ PR6 fusionada (2026-12-02, noche)
 Lectura educativa de indicadores ("Lectura y datos") + "?" en el panel. Detalle y revisión en `PROGRESO.md`.
 
-### Siguiente: PR6b "Ayudas por todas partes"
-- **Reaprovechar la rama `backup/pr6a-ayudas-capas`** (hecha en paralelo por error, ver trampas): capa `help` apilable en el historial (`router.ts`, con tests), `HelpLabel`/`HelpSheet`, Ajustes › "Aprende" con el glosario por temas, aviso único "toca lo subrayado", ayudas en la leyenda (tocar = ayuda, "Quitar/Mostrar" dentro), cabecera ("24 h"/"hoy"), píldora de estado (estado/horario), hoja de Indicadores y de tipos de gráfico. Hay que **adaptarla al glosario de `main`** (ids distintos: `bollinger`, `media-movil`, `precio-medio`…; aquel tenía `bb`, `ema`, `sma`, `vwap`…) y decidir con el patrón "?" en línea de la PR6 (en hojas: "?" en línea; fuera de hojas: hoja de ayuda).
-- "Volver a ver la bienvenida" en Ajustes.
-- Volumen relativo normalizado por duración de vela en bolsa (pendiente de la revisión).
+### ✅ PR6b fusionada (2026-12-02, noche)
+Ayudas apilables (`help` en el historial) fuera de las hojas, "?" en línea dentro, Ajustes › Aprende, aviso único, volumen relativo por duración en bolsa intradía. Detalle en `PROGRESO.md`. La rama `backup/pr6a-ayudas-capas` ya está aprovechada (se puede borrar).
+
+### Siguiente: PR5b (Finnhub)
+Ver abajo. Antes, comprobar con una clave real: 1 conexión por clave, forex de OANDA en el WS gratis. **Pedir permiso al usuario** para la cuenta/clave de Finnhub (servicio externo).
 
 ### Después de la PR6
 

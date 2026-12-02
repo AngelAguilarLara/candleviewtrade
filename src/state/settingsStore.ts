@@ -41,6 +41,9 @@ interface SettingsState {
   statsPanel: boolean;
   /** Ya se leyó la explicación de la lectura de indicadores (se muestra una sola vez). */
   readingIntroSeen: boolean;
+  /** Ya se aceptó el aviso "toca lo subrayado para saber qué es". */
+  helpHintSeen: boolean;
+  setHelpHintSeen: (v: boolean) => void;
   setReadingIntroSeen: (v: boolean) => void;
   setTheme: (t: ThemePref) => void;
   setPalette: (p: Palette) => void;
@@ -60,6 +63,8 @@ export const useSettings = create<SettingsState>()(
       flashes: true,
       statsPanel: true,
       readingIntroSeen: false,
+      helpHintSeen: false,
+      setHelpHintSeen: (helpHintSeen) => set({ helpHintSeen }),
       setReadingIntroSeen: (readingIntroSeen) => set({ readingIntroSeen }),
       setTheme: (theme) => set({ theme }),
       setPalette: (palette) => set({ palette }),
@@ -71,7 +76,8 @@ export const useSettings = create<SettingsState>()(
     {
       name: 'cvt:settings',
       version: 1,
-      partialize: ({ theme, palette, chartType, indicators, flashes, statsPanel, readingIntroSeen }) => ({
+      partialize: ({ theme, palette, chartType, indicators, flashes, statsPanel, readingIntroSeen, helpHintSeen }) => ({
+        helpHintSeen,
         theme,
         palette,
         chartType,

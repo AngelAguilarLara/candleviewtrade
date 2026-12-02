@@ -1,5 +1,5 @@
 import { useCallback, useEffect } from 'react';
-import { closeOverlay, goToTab, navigate, openOverlay, useRouteState } from './app/router';
+import { closeHelp, closeOverlay, goToTab, navigate, openOverlay, useRouteState } from './app/router';
 import { ChartView } from './chart/ChartView';
 import { parseRoute } from './core/route';
 import type { Timeframe } from './core/types';
@@ -15,7 +15,9 @@ import { Watchlist } from './features/watchlist/Watchlist';
 import { useAppStore } from './state/appStore';
 import { marketId, splitMarketId, useWatchlist } from './state/watchlistStore';
 import { useMediaQuery } from './ui/hooks';
-import { ToastHost } from './ui/toast';
+import { ToastHost, useToast } from './ui/toast';
+import { HelpSheet } from './features/help/HelpSheet';
+import { isGlossaryId } from './core/glossary';
 import { PwaUpdater } from './app/pwa';
 import { StatsContent, StatsPanel } from './features/stats/StatsPanel';
 import { useSettings } from './state/settingsStore';
@@ -23,8 +25,10 @@ import { useSettings } from './state/settingsStore';
 /** Precarga del catálogo cuando la app ya está pintada y en vivo. */
 const CATALOG_PRELOAD_MS = 5000;
 
+const HELP_HINT = 'Toca cualquier texto subrayado con ⓘ para saber qué es';
+
 export default function App() {
-  const { hash, overlay } = useRouteState();
+  const { hash, overlay, help } = useRouteState();
   const route = parseRoute(hash);
   const lastExchange = useAppStore((s) => s.exchange);
   const lastSymbol = useAppStore((s) => s.symbol);
@@ -56,6 +60,34 @@ export default function App() {
   const settingsDialog = overlay === 'settings' || (wide && tab === 'settings');
   const searchOpen = overlay === 'search';
   const anyOverlay = !!overlay || settingsDialog;
+  // Ayuda "¿Qué es esto?": apilada encima de todo (también de otra capa, que sigue montada e inactiva).
+  const helpId = help && isGlossaryId(help) ? help : null;
+  // Ayuda guardada en el historial con un id que ya no existe (versión nueva): cerrarla.
+  useEffect(() => {
+    if (help && !isGlossaryId(help)) closeHelp();
+  }, [help]);
+
+  // Una sola vez: avisar de que lo subrayado se explica al tocarlo (sin tapar hojas abiertas).
+  const helpHintSeen = useSettings((s) => s.helpHintSeen);
+  const setHelpHintSeen = useSettings((s) => s.setHelpHintSeen);
+  const showToast = useToast((s) => s.show);
+  const covered = !!overlay || !!help;
+  useEffect(() => {
+    if (helpHintSeen) return;
+    if (covered || tab !== 'chart') {
+      if (useToast.getState().toast?.message === HELP_HINT) useToast.getState().dismiss();
+      return;
+    }
+    const t = setTimeout(
+      () => {
+        // No pisar otro aviso (p. ej. "Quitado de favoritos · Deshacer"): se reintenta más tarde.
+        if (useToast.getState().toast) return;
+        showToast(HELP_HINT, { label: 'Entendido', run: () => setHelpHintSeen(true) }, Infinity);
+      },
+      2500,
+    );
+    return () => clearTimeout(t);
+  }, [helpHintSeen, tab, covered, showToast, setHelpHintSeen]);
 
   // Precios en vivo de los favoritos (el gráfico ya trae los suyos: no reconectar al cambiar de mercado).
   const favorites = useWatchlist((s) => s.favorites);
@@ -105,7 +137,7 @@ export default function App() {
       const t = e.target as HTMLElement | null;
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
       // Nada de atajos con una capa o el diálogo de Ajustes abiertos (no apilar diálogos).
-      if (history.state?.overlay || (location.hash.startsWith('#/ajustes') && window.matchMedia('(min-width: 768px)').matches)) return;
+      if (history.state?.overlay || history.state?.help || (location.hash.startsWith('#/ajustes') && window.matchMedia('(min-width: 768px)').matches)) return;
       const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
       if ((e.key === '/' && plain) || (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey))) {
         e.preventDefault();
@@ -157,7 +189,7 @@ export default function App() {
     <>
     <div
       className="relative flex h-dvh flex-col overflow-hidden bg-bg md:flex-row"
-      inert={anyOverlay}
+      inert={anyOverlay || !!helpId}
     >
       {showMarkets ? (
         <aside
@@ -212,6 +244,8 @@ export default function App() {
       {!wide ? <BottomTabs value={tab} onChange={onTab} /> : null}
     </div>
 
+      {/* Capas: inactivas mientras haya una ayuda encima. */}
+      <div className="contents" inert={!!helpId}>
       {searchOpen ? (
         <SearchOverlay
           symbols={catalog}
@@ -239,6 +273,10 @@ export default function App() {
           <SettingsView compact />
         </Sheet>
       ) : null}
+
+      </div>
+
+      {helpId ? <HelpSheet key={helpId} id={helpId} /> : null}
 
       <ToastHost />
       <PwaUpdater />

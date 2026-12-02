@@ -183,7 +183,17 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
       if (k === readKey) return;
       readKey = k;
       const hasVolume = kind !== 'fx' && liveMarket.get().meta?.hasVolume !== false;
-      liveMarket.set({ signals: readSignals(closed, { hasVolume, timeframe }), readingTooNew: !closed.length && lastTail.length > 0 });
+      // Bolsa: velas de distinta duración (la última de la sesión es más corta).
+      // Solo intradía (en 1D/1S la "duración" saldría en horas de reloj, no de sesión). Nunca ≤ 0
+      // (barras fuera de sesión, cierres tempranos): ahí se usa la duración nominal.
+      const durationOf =
+        kind === 'us' && intervalSec < 86400
+          ? (t: number) => {
+              const d = candleEndsAt(kind, intervalSec, t) - t;
+              return d > 0 ? d : intervalSec;
+            }
+          : undefined;
+      liveMarket.set({ signals: readSignals(closed, { hasVolume, timeframe, durationOf }), readingTooNew: !closed.length && lastTail.length > 0 });
     };
     tailRef.current = (tail) => {
       lastTail = tail;

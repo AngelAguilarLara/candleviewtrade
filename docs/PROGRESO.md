@@ -322,3 +322,28 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
   - Esc cierra el "?" desplegado.
   - **No aplicado (menor, apuntado)**: volumen relativo con velas de distinta duración en bolsa (última vela corta de la sesión).
 - 191 tests; build OK; re-probado en el navegador (BTC 1m: lectura al cerrar la vela sola, sin errores).
+
+### 2026-12-02 (PR6b "Ayudas por todas partes")
+- PR6 fusionada (#7, squash `b0d4c4a`). El usuario aprobó la PR6b. Antes de crear la rama se comprobaron `git branch -r` y `gh pr list` (solo `main` y `backup/pr6a-ayudas-capas`). Rama `feat/pr6b-ayudas`.
+- Sin investigación ni crítico nuevos: es la continuación directa de lo ya investigado y criticado en la PR6 (`explicado-ux.md` y `ux-principiantes.md`, y las decisiones del crítico de la PR6: capa `help` apilable, etiqueta entera como botón, test de lenguaje).
+- Hecho:
+  - `app/router.ts` y su test traídos tal cual del respaldo (capa `help` apilable; `main` no los había tocado).
+  - `core/glossary.ts`: nuevas entradas `velas-huecas`, `tipos-grafico`, `estado` y `horario`; `GLOSSARY_SECTIONS` (3 temas, cubren todo el glosario) e `isGlossaryId`. Tests: secciones sin huecos ni repetidos, y control de lenguaje (imperativos y consejos; se permiten negaciones como "no garantiza").
+  - `features/help/HelpSheet.tsx`: `HelpLabel` (etiqueta subrayada con ⓘ) y `HelpSheet` (corto + largo; mostrar/quitar el indicador; en la media móvil, EMA 20 y SMA 50). `GLOSSARY_OF_INDICATOR`.
+  - **Criterio**: dentro de hojas y paneles, el "?" en línea de la PR6 (`ui/Help.tsx`), que no apila diálogos (hoja de Indicadores por fila; hoja de tipos). Fuera, la etiqueta abre la ayuda apilada (leyenda, chip HA, "24 h/hoy" de la cabecera, píldora: estado / retraso / horario).
+  - Leyenda: tocar una fila ya no quita el indicador; abre su ayuda con "Quitar … del gráfico".
+  - Ajustes › Aprende (`features/help/Learn.tsx`): glosario por temas con buscador (`searchGlossary`) y "Volver a ver la bienvenida" (también vuelve a mostrar el aviso de las ayudas).
+  - Aviso único "Toca cualquier texto subrayado con ⓘ…" (`settingsStore.helpHintSeen`), oculto mientras haya hojas o ayudas abiertas.
+  - Volumen relativo por segundo en bolsa (`readSignals(..., { durationOf })`, con `candleEndsAt`): la última vela corta de la sesión ya no sale como "poca actividad". Con test.
+- Probado en el navegador: en móvil, el "?" en línea de Indicadores, la leyenda → ayuda RSI con "Quitar", la cabecera → Cambio, la píldora → Estado, y Aprende con búsqueda ("mecha") y ayuda; en escritorio a 1280 px, Ajustes (atajo `,`) con la ayuda apilada encima (Ajustes `inert` debajo) y atrás vuelve. Sin errores.
+- Trampa vista: con el panel del navegador oculto (`innerWidth` 0) la app se cree en móvil; tras `resize_window`, consultar después de que React repinte.
+- 195 tests; build OK.
+- **Revisión de código** (agente `general-purpose`, opus): sin fallos graves. Los 9 hallazgos aplicados:
+  - Volumen por duración: solo intradía (en 1D/1S salía en horas de reloj, no de sesión) y duración nominal si sale ≤ 0 (barras fuera de sesión, cierres tempranos); `readVolume` no normaliza si alguna duración no es > 0.
+  - Píldora: el anuncio va en una región `role=status` aparte y el botón conserva su texto visible (+ "¿Qué significa?" oculto).
+  - `HelpLabel` sin `aria-label`: el texto visible ("24 h") sigue siendo el nombre (control por voz) + pregunta oculta.
+  - El aviso único no pisa otro aviso visible.
+  - Glosario: `estado` explica también Conectando/Reconectando/En pausa/Sin consultas; `horario` corrige divisas (domingo 23:00 a viernes 23:00, hora española).
+  - Esc en el buscador de Aprende borra la búsqueda sin cerrar Ajustes.
+  - `openHelp` solo copia la capa de debajo (no `fromMarkets`/`cvtBase`); ayuda con id inexistente (tras actualizar) → se cierra.
+- 195 tests; build OK; re-probado en el navegador sin errores.

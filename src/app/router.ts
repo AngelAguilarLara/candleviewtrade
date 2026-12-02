@@ -15,10 +15,15 @@ type HistoryState = {
   /** El gráfico se abrió encima de Mercados: la pestaña Mercados vuelve atrás en vez de apilar. */
   fromMarkets?: true;
   overlay?: string;
+  /**
+   * Ayuda "¿Qué es esto?" abierta (id del glosario). Va APARTE de `overlay` para poder apilarse
+   * encima de otra capa (p. ej. la hoja de Indicadores) sin desmontarla.
+   */
+  help?: string;
 } | null;
 
 const listeners = new Set<() => void>();
-let snapshot: { hash: string; overlay: string | null } = read();
+let snapshot: { hash: string; overlay: string | null; help: string | null } = read();
 /** `history.back()` es asíncrono: evita retroceder dos veces si se pulsa "Cancelar" deprisa. */
 let closing = false;
 
@@ -27,13 +32,14 @@ function state(): HistoryState {
 }
 
 function read() {
-  return { hash: typeof location !== 'undefined' ? location.hash : '', overlay: state()?.overlay ?? null };
+  const st = state();
+  return { hash: typeof location !== 'undefined' ? location.hash : '', overlay: st?.overlay ?? null, help: st?.help ?? null };
 }
 
 function emit() {
   closing = false;
   const next = read();
-  if (next.hash === snapshot.hash && next.overlay === snapshot.overlay) return;
+  if (next.hash === snapshot.hash && next.overlay === snapshot.overlay && next.help === snapshot.help) return;
   snapshot = next;
   listeners.forEach((l) => l());
 }
@@ -63,8 +69,8 @@ export function currentRoute(): Route | null {
 export function navigate(route: Route, opts: { replace?: boolean; fromMarkets?: boolean } = {}) {
   const url = formatRoute(route);
   const st = state();
-  if (st?.overlay) {
-    // La nueva ruta sustituye la capa (no dejar la búsqueda "debajo").
+  if (st?.overlay || st?.help) {
+    // La nueva ruta sustituye la capa (no dejar la búsqueda o una ayuda "debajo").
     history.replaceState({ cvt: true }, '', url);
   } else if (opts.replace) {
     // Se conservan las marcas de la entrada actual (base / abierta desde Mercados).
@@ -130,6 +136,22 @@ export function openOverlay(name: string) {
 /** Cierra la capa con "atrás" si sigue abierta (una sola vez aunque se llame varias). */
 export function closeOverlay() {
   if (!state()?.overlay || closing) return;
+  closing = true;
+  history.back();
+}
+
+/** Abre la ayuda `id` ENCIMA de lo que haya (también de otra capa, que sigue montada debajo). */
+export function openHelp(id: string) {
+  const st = state();
+  if (st?.help === id) return;
+  // Solo se copia la capa de debajo (no `fromMarkets`/`cvtBase`, que son de la entrada de la ruta).
+  history.pushState(st?.overlay ? { cvt: true, overlay: st.overlay, help: id } : { cvt: true, help: id }, '', location.hash);
+  emit();
+}
+
+/** Cierra la ayuda con "atrás" (una sola vez aunque se llame varias). */
+export function closeHelp() {
+  if (!state()?.help || closing) return;
   closing = true;
   history.back();
 }
