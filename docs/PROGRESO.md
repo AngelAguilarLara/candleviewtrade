@@ -4,7 +4,7 @@
 
 ## Estado actual
 
-- **Fase**: PR1–PR5 fusionadas en `main` (PR5: acciones de EE. UU. y divisas con Twelve Data). Siguiente: **PR6 "Explicado para todos"** (ayudas y señales técnicas con su porqué) y **PR5b** (precio al segundo con Finnhub).
+- **Fase**: PR1–PR5 fusionadas en `main`. **PR6 "Explicado para todos" en curso** en la rama `feat/pr6-explicado`. Después, **PR5b** (Finnhub).
 - **Pendiente del usuario**: crear su cuenta gratuita en Twelve Data y pegar la clave en Ajustes › Bolsa y divisas (o al abrir una acción). La PR5 se probó con respuestas simuladas.
 - **Flujo de ramas**: rama `feat/...` por PR → `gh pr create --body-file` (en PowerShell 5.1 `--body` rompe las comillas) → `gh pr merge N --squash --delete-branch` → `git checkout main; git pull`.
 - **Plan**: `docs/PLAN.md` (5 PRs). PR1 ✅ · PR2 ✅ Mercados · PR3 Potencia del gráfico · PR4 PWA y resiliencia · PR5 Acciones y forex.
@@ -246,3 +246,24 @@
   10. Textos: abrir gasta 2 consultas (no 1); tras el límite del día se reanuda sola a las 00:00 UTC; con la bolsa cerrada el cambio dice "última sesión", no "hoy".
 - 147 tests, build OK; prueba en Edge repetida sin errores (bolsa y cripto).
 - **PR6 "Explicado para todos"**: botón "¿Qué es esto?" en estadísticas e indicadores, y un panel de **señales técnicas** (RSI, medias, MACD, Bollinger, volumen) que dice en llano qué indica cada uno y por qué, como lectura educativa con su fiabilidad limitada y el aviso de que no es asesoramiento financiero; sin "compra ya"/"vende ya".
+
+### 2026-12-02 (PR6 "Explicado para todos")
+- El usuario pidió "haz pull y sigue con el proyecto" desde este ordenador. `main` traía PR4, PR4b y PR5 hechas desde otro equipo (147 tests). Borrada la rama local obsoleta `feat/pr4-pwa`. Rama `feat/pr6-explicado` desde `main`.
+- Investigación en paralelo (2 × `general-purpose`/sonnet): UX y textos llanos para novatos (ayudas "¿Qué es esto?", cómo presentar señales sin que parezcan consejos, marco regulatorio orientativo, onboarding) y reglas técnicas de señales con su fiabilidad (RSI, medias, MACD, Bollinger, volumen; motor sin repintado).
+- Informes guardados: `docs/investigacion/explicado-ux.md` (ayudas accesibles tipo toggletip, borradores de textos llanos, cómo presentar señales, marco MAR/MiFID orientativo, onboarding) y `docs/investigacion/senales-tecnicas.md` (reglas exactas, fiabilidad, motor sin repintado; el agente no pudo navegar: URLs sin verificar).
+- Crítico `Plan` (opus). Decisiones:
+  - **Dividir**: **PR6a** = glosario + ayudas + capa de ayuda apilable + leyenda (tocar = ayuda, "Quitar" dentro) + "Aprende" en Ajustes + aviso único "toca cualquier dato subrayado". **PR6b** = motor de lecturas + panel.
+  - Capas: el historial solo admite una (`overlay`) → la ayuda va en un campo propio `help` del estado del historial, apilado encima (la capa de debajo sigue montada e `inert`; atajos bloqueados). Test en jsdom.
+  - Ayudas sin botones extra: la etiqueta entera es el botón (subrayado punteado + ⓘ decorativo, ≥44 px), fuera los `title` como pista.
+  - Test de lenguaje: ningún texto con /compra|vende|entra|sal|oportunidad|objetivo|stop|barato|caro|seguro|garantiza|fuerte/.
+  - Glosario con variantes por mercado (cripto 24 h móvil vs bolsa/divisas "hoy frente al cierre anterior"). Sin `now()` en `core` (no acoplar a la leyenda).
+  - PR6b (para luego): velas cerradas = hay una posterior o el mercado está `closed` (no el reloj); `onClosedTail` desde el controlador → `liveMarket.closedTail` → `computeReadings` puro con `useMemo`; sin recuento de votos ("coinciden / no coinciden"), orden fijo; `minBars` por lectura; volumen solo cripto; histéresis RSI 70/67; aceptación del aviso dentro del panel (`readingsAck` versionado); colores de tono propios (azul/ámbar/gris); tests con series sintéticas (sin mirar al futuro, invariancia de escala, sin parpadeo).
+  - Recortado: introducción de 3 pantallas (→ más adelante), histograma creciente/cruce de cero/caminar por la banda, resumen numérico.
+- **PR6a implementada** (rama `feat/pr6-explicado`):
+  - `app/router.ts`: campo `help` en el estado del historial (`openHelp`/`closeHelp`), apilado sobre `overlay`; `navigate` lo sustituye. +3 tests (14 en total).
+  - `core/glossary.ts`: 22 entradas en lenguaje llano (qué es · cómo leerlo · ojo), con variantes por mercado (cambio/rango: 24 h en cripto, "hoy" en bolsa/divisas; volumen en divisas). `GLOSSARY_SECTIONS` para "Aprende". `core/testing/language.ts` con `FORBIDDEN` (palabras de recomendación) usado por el test del glosario (+5 tests).
+  - `features/help/Help.tsx`: `HelpLabel` (la etiqueta entera es el botón: subrayado punteado + ⓘ decorativo, zona táctil ampliada) y `HelpSheet` ("Ver más" con "Cómo leerlo" y "Ojo"; en indicadores, "Mostrar/Quitar … del gráfico").
+  - Ayudas en: leyenda (tocar fila = ayuda; ya no quita el indicador), chip HA, hoja de Indicadores, hoja de tipos (enlaces), "24 h/hoy" de la cabecera, píldora de estado (estado u horario si está cerrado), filas del panel de estadísticas (adiós a los `title` como pista).
+  - Ajustes › "Aprende" (todas las entradas por temas). Aviso único "Toca cualquier texto subrayado con ⓘ…" (`settingsStore.helpHintSeen`), oculto mientras haya hojas/ayudas abiertas.
+- Probado en navegador (escritorio y móvil): Indicadores → ayuda RSI encima → atrás vuelve a la hoja; "Mostrar RSI" crea el panel; leyenda y píldora abren su ayuda; Aprende abre entradas; sin errores. Bug arreglado: el aviso único tapaba la hoja de ayuda en móvil.
+- 155 tests; build OK.

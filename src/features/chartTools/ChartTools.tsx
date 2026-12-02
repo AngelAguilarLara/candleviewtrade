@@ -1,6 +1,9 @@
 import { CHART_TYPES, INDICATORS, useSettings, type ChartType } from '../../state/settingsStore';
 import { Sheet } from '../../ui/Sheet';
 import { Switch } from '../settings/SettingsView';
+import { HelpLabel } from '../help/Help';
+import { openHelp } from '../../app/router';
+import type { GlossaryId } from '../../core/glossary';
 
 /** Iconos propios de cada tipo de gráfico (24 px, trazo 1,5). */
 export function ChartTypeIcon({ type, className = 'size-5' }: { type: ChartType; className?: string }) {
@@ -129,6 +132,14 @@ export function ChartTypeSheet({ onClose }: { onClose: () => void }) {
           );
         })}
       </div>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 px-4 pt-3 text-sm">
+        {(['tipos', 'heikin', 'huecas'] as GlossaryId[]).map((id) => (
+          <button key={id} type="button" onClick={() => openHelp(id)} className="min-h-9 text-accent hover:underline">
+            {id === 'tipos' ? '¿Qué diferencia hay entre los tipos?' : id === 'heikin' ? '¿Qué es Heikin-Ashi?' : '¿Para qué sirven las velas huecas?'}
+          </button>
+        ))}
+      </div>
+
     </Sheet>
   );
 }
@@ -155,7 +166,7 @@ export function IndicatorsSheet({ onClose }: { onClose: () => void }) {
                       style={{ background: i.id === 'volume' ? 'var(--text-muted)' : `var(--ind-${i.id})` }}
                       aria-hidden
                     />
-                    {i.label}
+                    <HelpLabel id={i.id === 'volume' ? 'volumen' : i.id}>{i.label}</HelpLabel>
                   </span>
                   <Switch checked={indicators[i.id]} onChange={() => toggle(i.id)} label={i.label} />
                 </li>
@@ -163,7 +174,7 @@ export function IndicatorsSheet({ onClose }: { onClose: () => void }) {
             </ul>
           </section>
         ))}
-        <p className="text-xs text-muted">Periodos fijos por ahora. Los valores aparecen arriba a la izquierda del gráfico.</p>
+        <p className="text-xs text-muted">Toca el nombre de cada indicador para saber qué es y cómo leerlo. Los valores aparecen arriba a la izquierda del gráfico.</p>
       </div>
     </Sheet>
   );

@@ -6,6 +6,8 @@ import { timeframeSeconds, type Ticker24h, type Timeframe } from '../../core/typ
 import { useLiveMarket } from '../../state/liveMarket';
 import { boardKey, useBoardEntry } from '../../state/marketBoard';
 import { usCandleCloseAt } from '../../core/marketHours';
+import type { GlossaryId } from '../../core/glossary';
+import { HelpLabel } from '../help/Help';
 
 /**
  * Estadísticas de las últimas 24 h del mercado abierto (panel derecho en escritorio ancho u hoja).
@@ -74,10 +76,11 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
-function Row({ label, value, hint }: { label: string; value: React.ReactNode; hint?: string }) {
+/** Fila de dato. Con `help`, la etiqueta explica qué es al tocarla. */
+function Row({ label, value, help }: { label: string; value: React.ReactNode; help?: GlossaryId }) {
   return (
-    <div className="flex min-h-7 items-baseline justify-between gap-3" title={hint}>
-      <dt className="text-xs text-muted">{label}</dt>
+    <div className="flex min-h-8 items-baseline justify-between gap-3">
+      <dt className="text-xs text-muted">{help ? <HelpLabel id={help}>{label}</HelpLabel> : label}</dt>
       <dd className="num text-right text-[13px] font-medium">{value}</dd>
     </div>
   );
@@ -115,9 +118,9 @@ function RangeGroup({ ticker, fromSaved, crypto }: { ticker: Ticker24h | null; f
         />
       </div>
       <dl className="mt-2.5">
-        <Row label="Mínimo" value={formatPriceCompact(ticker.low, precision)} />
-        <Row label="Máximo" value={formatPriceCompact(ticker.high, precision)} />
-        <Row label="Posición" value={`${pct} %`} hint={`0 % = en el mínimo ${span}, 100 % = en el máximo`} />
+        <Row label="Mínimo" value={formatPriceCompact(ticker.low, precision)} help="rango" />
+        <Row label="Máximo" value={formatPriceCompact(ticker.high, precision)} help="rango" />
+        <Row label="Posición" value={`${pct} %`} help="posicion" />
       </dl>
     </Group>
   );
@@ -131,11 +134,11 @@ function DayGroup({ ticker, stock }: { ticker: Ticker24h | null; stock: boolean 
       <dl>
         <Row
           label="Cierre anterior"
-          hint="Precio al que terminó la sesión anterior: el cambio de «hoy» se mide desde aquí"
+          help="cierreAnterior"
           value={ticker ? formatPriceCompact(ticker.open, precision) : dash}
         />
         {stock && ticker?.volume !== undefined ? (
-          <Row label="Volumen (títulos)" hint="Cuántas acciones han cambiado de manos hoy" value={formatVolume(ticker.volume)} />
+          <Row label="Volumen (títulos)" help="volumen" value={formatVolume(ticker.volume)} />
         ) : null}
       </dl>
     </Group>
@@ -151,12 +154,12 @@ function ActivityGroup({ ticker, fromSaved }: { ticker: Ticker24h | null; fromSa
   return (
     <Group title="Actividad 24 h">
       <dl>
-        <Row label={`Volumen${base ? ` (${base})` : ''}`} value={ticker?.volume !== undefined ? formatVolume(ticker.volume) : dash} />
-        <Row label={`Volumen${quote ? ` (${quote})` : ''}`} value={ticker?.quoteVolume !== undefined ? formatVolume(ticker.quoteVolume) : dash} />
-        <Row label="Operaciones" value={ticker?.count !== undefined ? formatVolume(ticker.count) : dash} />
+        <Row label={`Volumen${base ? ` (${base})` : ''}`} help="volumen" value={ticker?.volume !== undefined ? formatVolume(ticker.volume) : dash} />
+        <Row label={`Volumen${quote ? ` (${quote})` : ''}`} help="volumen" value={ticker?.quoteVolume !== undefined ? formatVolume(ticker.quoteVolume) : dash} />
+        <Row label="Operaciones" help="operaciones" value={ticker?.count !== undefined ? formatVolume(ticker.count) : dash} />
         <Row
           label="Precio medio"
-          hint="Precio medio ponderado por volumen de las últimas 24 h"
+          help="vwap"
           value={
             ticker?.vwap !== undefined ? (
               <>
@@ -188,9 +191,9 @@ function CandleGroup({ timeframe, stale, exchange }: { timeframe: Timeframe; sta
         <Row
           label="Cierra en"
           value={stale || closed ? dash : <Countdown timeframe={timeframe} us={exchange === 'US'} />}
-          hint={closed ? 'Mercado cerrado: la vela no avanza hasta que abra' : 'Tiempo hasta que cierre la vela en curso'}
+          help="velaActual"
         />
-        {hasVolume ? <Row label={`Volumen${base ? ` (${base})` : ''}`} value={volume !== null ? formatVolume(volume) : dash} /> : null}
+        {hasVolume ? <Row label={`Volumen${base ? ` (${base})` : ''}`} help="volumen" value={volume !== null ? formatVolume(volume) : dash} /> : null}
       </dl>
     </Group>
   );

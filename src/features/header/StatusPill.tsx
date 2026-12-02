@@ -1,4 +1,5 @@
 import { useLiveMarket } from '../../state/liveMarket';
+import { openHelp } from '../../app/router';
 import { formatClock, formatDataTime, formatWhen } from '../../core/format/date';
 import type { ConnectionStatus } from '../../core/types';
 
@@ -81,9 +82,17 @@ export function StatusPill() {
       </button>
     );
   }
+  // Tocar la píldora explica qué significa cada estado (y el horario si el mercado está cerrado).
   return (
-    <div className={`${cls} min-w-0`} role="status" aria-live="polite" title={title}>
-      {body}
+    <div role="status" aria-live="polite" className="min-w-0">
+      <button
+        type="button"
+        onClick={() => openHelp(status === 'closed' ? 'horario' : 'estado')}
+        aria-label={`${text}. ¿Qué significa?`}
+        className={`${cls} min-w-0 hover:text-text`}
+      >
+        {body}
+      </button>
     </div>
   );
 }

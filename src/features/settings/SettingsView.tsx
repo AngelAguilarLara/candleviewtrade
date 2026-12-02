@@ -6,6 +6,8 @@ import { resetWatchCache, useMarkets } from '../../data/markets';
 import { ConnectKeyCard } from '../keys/ConnectKeyCard';
 import { PALETTES, useSettings, type ThemePref } from '../../state/settingsStore';
 import { useToast } from '../../ui/toast';
+import { GLOSSARY_SECTIONS, glossaryEntry } from '../../core/glossary';
+import { openHelp } from '../../app/router';
 
 const THEMES: { id: ThemePref; label: string }[] = [
   { id: 'system', label: 'Sistema' },
@@ -50,6 +52,29 @@ export function SettingsView({ compact = false }: { compact?: boolean }) {
   return (
     <div className={`flex flex-col gap-6 ${compact ? 'p-5' : 'px-4 pt-[max(env(safe-area-inset-top),0.75rem)] pb-6'}`}>
       {!compact ? <h2 className="text-lg font-semibold tracking-tight">Ajustes</h2> : null}
+
+      <Section title="Aprende">
+        <p className="text-sm text-muted">
+          Qué es cada cosa, en palabras sencillas. También puedes tocar cualquier texto subrayado con ⓘ en la app.
+        </p>
+        {GLOSSARY_SECTIONS.map((sec) => (
+          <div key={sec.title}>
+            <p className="mb-1.5 text-xs text-muted">{sec.title}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {sec.ids.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => openHelp(id)}
+                  className="min-h-9 rounded-full border border-border px-3 text-sm hover:bg-surface-2"
+                >
+                  {glossaryEntry(id).title}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </Section>
 
       <Section title="Apariencia">
         <Row label="Tema">
