@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { formatDataTime } from './date';
+import { formatDataTime, formatWhen } from './date';
+
+describe('formatWhen', () => {
+  it('hoy, mañana, día de la semana', () => {
+    const now = new Date(2026, 11, 2, 10, 0).getTime(); // miércoles
+    expect(formatWhen(new Date(2026, 11, 2, 15, 30).getTime(), now)).toBe('hoy a las 15:30');
+    expect(formatWhen(new Date(2026, 11, 3, 15, 30).getTime(), now)).toBe('mañana a las 15:30');
+    expect(formatWhen(new Date(2026, 11, 7, 15, 30).getTime(), now)).toBe('el lun a las 15:30');
+  });
+});
 
 describe('formatDataTime', () => {
   it('hoy → solo la hora; otro día → fecha y hora', () => {

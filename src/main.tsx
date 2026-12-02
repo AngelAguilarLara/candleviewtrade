@@ -15,8 +15,8 @@ initInstall();
 void restoreWatchCache();
 
 // Ruta inicial antes del primer render: sin enlace, se abre el último gráfico usado.
-const { symbol, timeframe } = useAppStore.getState();
-initRouter({ view: 'chart', exchange: 'BINANCE', symbol, tf: timeframe });
+const { exchange, symbol, timeframe } = useAppStore.getState();
+initRouter({ view: 'chart', exchange, symbol, tf: timeframe });
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

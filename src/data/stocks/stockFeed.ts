@@ -1,0 +1,366 @@
+import { MARKET_PREFIX, type MarketKind } from '../../core/market';
+import { lastClose, marketStatus } from '../../core/marketHours';
+import { timeframeSeconds, type Candle, type SymbolMeta, type Ticker24h, type Timeframe } from '../../core/types';
+import { readSeries, seriesKey, type CachedSeries } from '../cache/db';
+import { retryDelay, type FeedHandlers } from '../binance/feed';
+import { validCandles } from '../binance/catchUp';
+import { tdQuota } from './quota';
+import { fetchTdQuote, fetchTdSeries, TdError, tdErrorText, type TdSeries } from './twelveData';
+
+/**
+ * Bolsa de EE. UU. y divisas con Twelve Data (plan gratuito: 8 consultas/min, 800/día).
+ * Misma interfaz que BinanceFeed. NO hay precio al segundo: se consulta la vela actual cada cierto tiempo
+ * (según las consultas que queden) y el estado es "delayed", nunca "live".
+ *
+ * Ahorro: con el mercado cerrado y una caché que ya incluye el cierre, 0 consultas.
+ * Con caché (o tras un hueco: pestaña oculta, pausa, sin red), se pide desde la última vela guardada.
+ */
+
+export const TD_HOST_ID = 'twelvedata';
+const FULL_LOAD = 1500;
+/** Sin tocar la app en este tiempo, se deja de consultar (se reanuda al tocar la app o la píldora). */
+export const IDLE_PAUSE_MS = 10 * 60_000;
+/** Tras el cierre del mercado, una última consulta para traer la vela final. */
+const AFTER_CLOSE_MS = 60_000;
+
+let lastInteraction = Date.now();
+/** El usuario ha tocado la app (también para tests). */
+export function noteInteraction(t = Date.now()) {
+  lastInteraction = t;
+}
+if (typeof window !== 'undefined') {
+  for (const ev of ['pointerdown', 'keydown', 'wheel']) window.addEventListener(ev, () => noteInteraction(), { passive: true });
+}
+
+export interface StockFeedDeps {
+  readCache: (key: string) => Promise<CachedSeries | null>;
+  fetchSeries: typeof fetchTdSeries;
+  fetchQuote: typeof fetchTdQuote;
+  now: () => number;
+  quota: Pick<typeof tdQuota, 'pollIntervalMs'>;
+  isVisible: () => boolean;
+}
+
+const defaultDeps: StockFeedDeps = {
+  readCache: readSeries,
+  fetchSeries: fetchTdSeries,
+  fetchQuote: fetchTdQuote,
+  now: Date.now,
+  quota: tdQuota,
+  isVisible: () => typeof document === 'undefined' || document.visibilityState === 'visible',
+};
+
+export interface StockFeedHandlers extends FeedHandlers {
+  /** Mercado cerrado (con la próxima apertura), en pausa (con cómo reanudar) o consultando. */
+  onMarket?: (s: { nextOpen: number | null; resume: (() => void) | null }) => void;
+}
+
+export class StockFeed {
+  private stopped = false;
+  private abort = new AbortController();
+  private current: Candle | null = null;
+  /** Hay velas que enseñar (de la caché o de la red). */
+  private hasData = false;
+  /** La carga/puesta al día con la red ha terminado bien al menos una vez. */
+  private loaded = false;
+  /** Hay una consulta en marcha (no lanzar otra). */
+  private inFlight = false;
+  /** Parado a propósito (pocas consultas, límite del día o error definitivo): no reanudar al volver a la pestaña. */
+  private halted = false;
+  /** Última consulta a la red que fue bien (ms). */
+  private lastFetchAt = 0;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private retryAttempt = 0;
+  private ticker: Ticker24h | null = null;
+  private metaSent = false;
+  private readonly d: StockFeedDeps;
+  private readonly prefix: string;
+  private readonly tfSec: number;
+
+  constructor(
+    private readonly kind: Exclude<MarketKind, 'crypto'>,
+    private readonly symbol: string,
+    private readonly tf: Timeframe,
+    private readonly key: string,
+    private readonly h: StockFeedHandlers,
+    deps: Partial<StockFeedDeps> = {},
+  ) {
+    this.d = { ...defaultDeps, ...deps };
+    this.prefix = MARKET_PREFIX[kind];
+    this.tfSec = timeframeSeconds(tf);
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.onVisible);
+    void this.start();
+  }
+
+  private async start() {
+    this.h.onStatus?.('connecting');
+    this.h.onSource?.({ id: TD_HOST_ID as never, label: 'Twelve Data', rest: '', ws: '' });
+    const cached = await this.d.readCache(seriesKey(this.prefix, this.symbol, this.tf));
+    if (this.stopped) return;
+    let cachedFresh = false;
+    if (cached && validCandles(cached.candles)) {
+      if (cached.meta) this.sendMeta(cached.meta);
+      const last = cached.candles[cached.candles.length - 1];
+      this.current = last;
+      this.hasData = true;
+      const now = this.d.now();
+      const lc = lastClose(this.kind, now);
+      // Al día con el mercado cerrado: la última vela llega hasta el cierre y se guardó después.
+      // (Guardar a las 17:00 lo que se consultó a las 14:00 no basta: por eso se mira la vela.)
+      cachedFresh =
+        !marketStatus(this.kind, now).open && lc !== null && (last.time + this.tfSec) * 1000 >= lc && cached.savedAt >= lc;
+      this.h.onHistory?.(cached.candles, { stale: !cachedFresh, savedAt: cached.savedAt });
+      if (cached.ticker) this.emitTicker(cached.ticker);
+    }
+    if (cachedFresh) {
+      this.loaded = true;
+      this.lastFetchAt = cached!.savedAt;
+      this.h.onFresh?.();
+      this.enterIdleState();
+      return;
+    }
+    await this.load();
+  }
+
+  private sendMeta(meta: SymbolMeta) {
+    this.metaSent = true;
+    this.h.onMeta?.(meta);
+  }
+
+  private metaFrom(s: TdSeries): SymbolMeta {
+    const [base, quote] = this.kind === 'fx' ? this.symbol.split('/') : [this.symbol, s.currency ?? 'USD'];
+    return {
+      symbol: this.symbol,
+      base,
+      quote: quote ?? '',
+      precision: s.precision,
+      minMove: 10 ** -s.precision,
+      hasVolume: s.hasVolume,
+    };
+  }
+
+  /** Carga (o pone al día desde la última vela) el histórico y el resumen de hoy: 2 consultas. */
+  private async load() {
+    if (this.stopped || this.inFlight) return;
+    this.inFlight = true;
+    const signal = this.abort.signal;
+    try {
+      const from = this.current;
+      const s = await this.d.fetchSeries(this.key, this.symbol, this.kind, this.tf, {
+        outputsize: FULL_LOAD,
+        ...(from ? { startDate: from.time } : {}),
+        signal,
+      });
+      if (this.stopped) return;
+      if (!this.metaSent || s.candles.length) this.sendMeta(this.metaFrom(s));
+      if (from && s.candles.length && s.candles[0].time <= from.time) {
+        // Continúa la serie que ya se ve, sin hueco.
+        this.current = s.candles[s.candles.length - 1];
+        this.h.onCandles?.(s.candles.filter((c) => c.time >= from.time));
+      } else if (s.candles.length || !from) {
+        this.current = s.candles.at(-1) ?? null;
+        this.h.onHistory?.(s.candles, { stale: false });
+      }
+      this.hasData = this.hasData || s.candles.length > 0;
+      if (!this.hasData) {
+        this.h.onError?.('Twelve Data no tiene velas de este mercado en esta temporalidad.');
+        this.halted = true;
+        return;
+      }
+      // Resumen de hoy (cierre anterior, máx./mín.).
+      try {
+        const t = await this.d.fetchQuote(this.key, this.symbol, signal);
+        if (t && !this.stopped) this.emitTicker(t);
+      } catch {
+        /* sin resumen: la cabecera muestra solo el precio */
+      }
+      if (this.stopped) return;
+      this.loaded = true;
+      this.lastFetchAt = this.d.now();
+      this.retryAttempt = 0;
+      this.h.onFresh?.();
+      this.enterIdleState();
+    } catch (e) {
+      this.fail(e);
+    } finally {
+      this.inFlight = false;
+    }
+  }
+
+  private emitTicker(t: Ticker24h) {
+    this.ticker = t;
+    this.h.onTicker?.(t);
+  }
+
+  /** Tras cargar: mercado cerrado → nada (salvo la vela final); abierto → consultar cada cierto tiempo. */
+  private enterIdleState() {
+    if (this.stopped) return;
+    const now = this.d.now();
+    const st = marketStatus(this.kind, now);
+    if (!st.open) {
+      const lc = lastClose(this.kind, now);
+      // Acaba de cerrar y la última consulta fue antes del cierre: traer la vela final (1 vez).
+      if (lc !== null && this.lastFetchAt < lc && !this.halted) {
+        void this.load();
+        return;
+      }
+      this.h.onMarket?.({ nextOpen: st.next, resume: null });
+      this.h.onStatus?.('closed');
+      // Volver a mirar cuando abra (si la app sigue abierta).
+      if (st.next) this.schedule(Math.max(1000, st.next - now + 5000), () => void this.load());
+      return;
+    }
+    this.h.onMarket?.({ nextOpen: null, resume: null });
+    this.h.onStatus?.('delayed');
+    this.scheduleNextPoll(st.next);
+  }
+
+  private scheduleNextPoll(closesAt: number | null) {
+    const every = this.d.quota.pollIntervalMs();
+    if (every === null) {
+      // Quedan pocas consultas: se guardan para abrir gráficos.
+      this.halted = true;
+      this.pause();
+      return;
+    }
+    // Si cierra antes, consultar justo después del cierre (vela final).
+    const untilClose = closesAt !== null ? closesAt - this.d.now() + AFTER_CLOSE_MS : Infinity;
+    this.schedule(Math.min(every, Math.max(1000, untilClose)), () => void this.poll());
+  }
+
+  private pause() {
+    this.h.onMarket?.({ nextOpen: null, resume: this.resume });
+    this.h.onStatus?.('paused');
+  }
+
+  private resume = () => {
+    this.stopWaitingInteraction();
+    this.halted = false;
+    lastInteraction = this.d.now();
+    void this.poll();
+  };
+
+  private waitingInteraction = false;
+  private waitInteraction() {
+    if (this.waitingInteraction || typeof window === 'undefined') return;
+    this.waitingInteraction = true;
+    window.addEventListener('pointerdown', this.resume);
+    window.addEventListener('keydown', this.resume);
+  }
+  private stopWaitingInteraction() {
+    if (!this.waitingInteraction) return;
+    this.waitingInteraction = false;
+    window.removeEventListener('pointerdown', this.resume);
+    window.removeEventListener('keydown', this.resume);
+  }
+
+  /** Vela actual y la anterior (corrige su cierre): 1 consulta. Con un hueco, carga desde la última vela. */
+  private async poll() {
+    if (this.stopped || this.inFlight) return;
+    if (!this.loaded) return this.load();
+    const now = this.d.now();
+    if (!marketStatus(this.kind, now).open) return this.enterIdleState();
+    if (!this.d.isVisible()) return; // se reanuda en visibilitychange
+    if (now - lastInteraction > IDLE_PAUSE_MS) {
+      // Nadie mira: pausa, y se reanuda sola en cuanto se toque la app (o la píldora).
+      this.pause();
+      this.waitInteraction();
+      return;
+    }
+    // Más de dos velas sin consultar (pestaña oculta, pausa, sin red): 2 velas dejarían un hueco.
+    if (this.current && now / 1000 - this.current.time > 2 * this.tfSec) return this.load();
+    this.inFlight = true;
+    try {
+      const s = await this.d.fetchSeries(this.key, this.symbol, this.kind, this.tf, { outputsize: 2, signal: this.abort.signal });
+      if (this.stopped) return;
+      const fresh = s.candles.filter((c) => !this.current || c.time >= this.current.time);
+      if (fresh.length) {
+        this.current = fresh[fresh.length - 1];
+        this.h.onCandles?.(fresh);
+        if (this.ticker) {
+          const last = this.current.close;
+          this.emitTicker({ ...this.ticker, last, high: Math.max(this.ticker.high, last), low: Math.min(this.ticker.low, last) });
+        }
+      }
+      this.lastFetchAt = this.d.now();
+      this.retryAttempt = 0;
+      this.inFlight = false;
+      this.enterIdleState();
+    } catch (e) {
+      this.inFlight = false;
+      this.fail(e);
+    } finally {
+      this.inFlight = false;
+    }
+  }
+
+  private fail(e: unknown) {
+    if (this.stopped || this.abort.signal.aborted) return;
+    const again = () => void (this.loaded ? this.poll() : this.load());
+    if (e instanceof TdError) {
+      if (e.kind === 'minute') {
+        // Límite del minuto: esperar y seguir (sin asustar).
+        this.schedule(Math.max(e.waitMs, 2000), again);
+        return;
+      }
+      if (e.kind === 'day') {
+        // Hasta las 00:00 UTC: entonces se reanuda sola.
+        this.halted = true;
+        this.h.onMarket?.({ nextOpen: this.d.now() + e.waitMs, resume: null });
+        this.h.onStatus?.('paused');
+        if (!this.hasData) this.h.onError?.(tdErrorText(e));
+        this.schedule(e.waitMs + 5000, () => {
+          this.halted = false;
+          again();
+        });
+        return;
+      }
+      if (e.kind !== 'network') {
+        // Clave mala, mercado fuera del plan…: repetir no sirve.
+        this.halted = true;
+        this.h.onError?.(tdErrorText(e));
+        return;
+      }
+    }
+    // Sin red: reintentar con espera creciente (con la pestaña oculta, se espera a volver).
+    this.h.onStatus?.('offline');
+    if (!this.hasData) this.h.onError?.(tdErrorText(e instanceof TdError ? e : new TdError('network', '')));
+    this.schedule(retryDelay(this.retryAttempt++), () => {
+      if (this.d.isVisible()) again();
+    });
+  }
+
+  private schedule(ms: number, fn: () => void) {
+    if (this.timer) clearTimeout(this.timer);
+    // setTimeout no admite más de ~24,8 días; un fin de semana cabe de sobra.
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      fn();
+    }, Math.min(ms, 2_000_000_000));
+  }
+
+  private onVisible = () => {
+    if (this.stopped || this.halted || this.inFlight || !this.d.isVisible() || !this.hasData) return;
+    // Al volver a la pestaña: si había una consulta pendiente (o se perdió con la pestaña oculta), hacerla ya.
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    void (this.loaded ? this.poll() : this.load());
+  };
+
+  /** El histórico hacia atrás de bolsa queda para otra PR: lista vacía = no hay más. */
+  async loadOlder(): Promise<Candle[]> {
+    return [];
+  }
+
+  get hostId(): string {
+    return TD_HOST_ID;
+  }
+
+  stop() {
+    this.stopped = true;
+    this.abort.abort();
+    if (this.timer) clearTimeout(this.timer);
+    this.stopWaitingInteraction();
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.onVisible);
+  }
+}

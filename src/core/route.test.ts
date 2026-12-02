@@ -35,4 +35,20 @@ describe('parseRoute', () => {
     expect(parseRoute(formatRoute(r))).toEqual(r);
     expect(formatRoute({ view: 'markets' })).toBe('#/mercados');
   });
+
+  it('bolsa de EE. UU. y divisas (la "/" va codificada)', () => {
+    for (const r of [
+      { view: 'chart' as const, exchange: 'US', symbol: 'AAPL', tf: '1d' as const },
+      { view: 'chart' as const, exchange: 'US', symbol: 'BRK.B' },
+      { view: 'chart' as const, exchange: 'US', symbol: 'F' },
+      { view: 'chart' as const, exchange: 'FX', symbol: 'EUR/USD', tf: '1h' as const },
+    ]) {
+      expect(parseRoute(formatRoute(r))).toEqual(r);
+    }
+    expect(formatRoute({ view: 'chart', exchange: 'FX', symbol: 'EUR/USD' })).toBe('#/grafico/FX:EUR%2FUSD');
+    // Enlace escrito a mano con la "/" sin codificar.
+    expect(parseRoute('#/grafico/fx:eur/usd')).toMatchObject({ exchange: 'FX', symbol: 'EUR/USD' });
+    expect(parseRoute('#/grafico/FX:EURUSD')).toBeNull();
+    expect(parseRoute('#/grafico/NASDAQ:AAPL')).toBeNull();
+  });
 });

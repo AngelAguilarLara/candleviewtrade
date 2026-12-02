@@ -3,12 +3,12 @@ import { persist } from 'zustand/middleware';
 import type { Timeframe } from '../core/types';
 
 interface AppState {
+  /** Mercado del último gráfico: BINANCE, US o FX. */
+  exchange: string;
   symbol: string;
   timeframe: Timeframe;
-  setSymbol: (s: string) => void;
-  setTimeframe: (tf: Timeframe) => void;
   /** Recuerda el último gráfico abierto (para el próximo arranque sin enlace). */
-  remember: (symbol: string, tf: Timeframe) => void;
+  remember: (exchange: string, symbol: string, tf: Timeframe) => void;
 }
 
 /**
@@ -18,12 +18,24 @@ interface AppState {
 export const useAppStore = create<AppState>()(
   persist(
     (set) => ({
+      exchange: 'BINANCE',
       symbol: 'BTCUSDT',
       timeframe: '15m',
-      setSymbol: (symbol) => set({ symbol }),
-      setTimeframe: (timeframe) => set({ timeframe }),
-      remember: (symbol, timeframe) => set({ symbol, timeframe }),
+      remember: (exchange, symbol, timeframe) => set({ exchange, symbol, timeframe }),
     }),
-    { name: 'cvt:app', version: 1 },
+    {
+      name: 'cvt:app',
+      version: 2,
+      partialize: (s) => ({ exchange: s.exchange, symbol: s.symbol, timeframe: s.timeframe }),
+      // v1 solo guardaba el símbolo (siempre de Binance).
+      migrate: (persisted, version) => {
+        const p = (persisted ?? {}) as Partial<Pick<AppState, 'exchange' | 'symbol' | 'timeframe'>>;
+        return {
+          exchange: version < 2 ? 'BINANCE' : (p.exchange ?? 'BINANCE'),
+          symbol: p.symbol ?? 'BTCUSDT',
+          timeframe: p.timeframe ?? '15m',
+        };
+      },
+    },
   ),
 );

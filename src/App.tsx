@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect } from 'react';
 import { closeOverlay, goToTab, navigate, openOverlay, useRouteState } from './app/router';
 import { ChartView } from './chart/ChartView';
 import { parseRoute } from './core/route';
 import type { Timeframe } from './core/types';
-import { ensureCatalog, ensureVolumes, setWatched, useMarkets } from './data/markets';
+import { ensureCatalog, ensureVolumes, setWatchedMarkets, useMarkets } from './data/markets';
 import { PriceHeader } from './features/header/PriceHeader';
 import { BottomTabs, type Tab } from './features/nav/BottomTabs';
 import { ChartToolButtons, ChartTypeSheet, IndicatorsSheet } from './features/chartTools/ChartTools';
@@ -26,17 +26,20 @@ const CATALOG_PRELOAD_MS = 5000;
 export default function App() {
   const { hash, overlay } = useRouteState();
   const route = parseRoute(hash);
+  const lastExchange = useAppStore((s) => s.exchange);
   const lastSymbol = useAppStore((s) => s.symbol);
   const lastTf = useAppStore((s) => s.timeframe);
   const remember = useAppStore((s) => s.remember);
 
   // La ruta manda; appStore solo recuerda el último gráfico para el próximo arranque.
   const chartRoute = route?.view === 'chart' ? route : null;
+  const exchange = chartRoute?.exchange ?? lastExchange;
   const symbol = chartRoute?.symbol ?? lastSymbol;
   const timeframe = chartRoute?.tf ?? lastTf;
+  const market = marketId(exchange, symbol);
   useEffect(() => {
-    if (chartRoute) remember(chartRoute.symbol, chartRoute.tf ?? lastTf);
-  }, [chartRoute?.symbol, chartRoute?.tf]);
+    if (chartRoute) remember(chartRoute.exchange, chartRoute.symbol, chartRoute.tf ?? lastTf);
+  }, [chartRoute?.exchange, chartRoute?.symbol, chartRoute?.tf]);
 
   const wide = useMediaQuery('(min-width: 768px)');
   // ≥1200 px hay sitio para el panel de estadísticas fijo; por debajo, se abre como hoja.
@@ -57,8 +60,8 @@ export default function App() {
   // Precios en vivo de los favoritos (el gráfico ya trae los suyos: no reconectar al cambiar de mercado).
   const favorites = useWatchlist((s) => s.favorites);
   const addRecent = useWatchlist((s) => s.addRecent);
-  const watched = useMemo(() => favorites.map((f) => splitMarketId(f).symbol), [favorites]);
-  useEffect(() => void setWatched(watched), [watched]);
+  // Solo los de Binance van al WebSocket de Binance; los de bolsa guardan su último precio conocido.
+  useEffect(() => setWatchedMarkets(favorites), [favorites]);
 
   useEffect(() => {
     const t = setTimeout(() => void ensureCatalog(), CATALOG_PRELOAD_MS);
@@ -134,20 +137,20 @@ export default function App() {
   );
 
   const setTimeframe = useCallback(
-    (tf: Timeframe) => navigate({ view: 'chart', exchange: 'BINANCE', symbol, tf }, { replace: true }),
-    [symbol],
+    (tf: Timeframe) => navigate({ view: 'chart', exchange, symbol, tf }, { replace: true }),
+    [exchange, symbol],
   );
 
   const onTab = (t: Tab) => {
     if (t === tab) return;
     if (t === 'markets') goToTab({ view: 'markets' });
     else if (t === 'settings') goToTab({ view: 'settings' });
-    else navigate({ view: 'chart', exchange: 'BINANCE', symbol, tf: timeframe }, { replace: true });
+    else navigate({ view: 'chart', exchange, symbol, tf: timeframe }, { replace: true });
   };
 
   const closeSettingsDialog = () => {
     if (overlay === 'settings') closeOverlay();
-    else navigate({ view: 'chart', exchange: 'BINANCE', symbol, tf: timeframe }, { replace: true });
+    else navigate({ view: 'chart', exchange, symbol, tf: timeframe }, { replace: true });
   };
 
   return (
@@ -166,7 +169,7 @@ export default function App() {
         >
           <Watchlist
             compact={wide}
-            activeId={marketId('BINANCE', symbol)}
+            activeId={market}
             // Escritorio: cambiar de mercado sin llenar el historial. Móvil: "atrás" vuelve a Mercados.
             onSelect={(id) => goChart(id, wide ? { replace: true } : { fromMarkets: true })}
             onOpenSearch={openSearch}
@@ -189,6 +192,7 @@ export default function App() {
         aria-hidden={chartHidden || undefined}
       >
         <PriceHeader
+          exchange={exchange}
           symbol={symbol}
           timeframe={timeframe}
           onOpenSearch={openSearch}
@@ -200,10 +204,10 @@ export default function App() {
           </div>
           <ChartToolButtons onOpen={(w) => openOverlay(w)} onStats={toggleStats} statsShown={showStatsPanel} />
         </div>
-        <ChartView symbol={symbol} timeframe={timeframe} active={!chartHidden} />
+        <ChartView exchange={exchange} symbol={symbol} timeframe={timeframe} active={!chartHidden} />
       </main>
 
-      {showStatsPanel ? <StatsPanel symbol={symbol} timeframe={timeframe} onCollapse={collapseStatsPanel} /> : null}
+      {showStatsPanel ? <StatsPanel exchange={exchange} symbol={symbol} timeframe={timeframe} onCollapse={collapseStatsPanel} /> : null}
 
       {!wide ? <BottomTabs value={tab} onChange={onTab} /> : null}
     </div>
@@ -215,8 +219,7 @@ export default function App() {
           onRetry={() => void ensureCatalog()}
           source={source}
           volume={volumes}
-          onSelect={(s) => {
-            const id = marketId('BINANCE', s);
+          onSelect={(id) => {
             addRecent(id);
             goChart(id); // sustituye la entrada de la búsqueda
           }}
@@ -227,8 +230,8 @@ export default function App() {
       {overlay === 'chartType' ? <ChartTypeSheet onClose={closeOverlay} /> : null}
       {overlay === 'indicators' ? <IndicatorsSheet onClose={closeOverlay} /> : null}
       {overlay === 'stats' && !xwide ? (
-        <Sheet title="Estadísticas · últimas 24 h" onClose={closeOverlay}>
-          <StatsContent symbol={symbol} timeframe={timeframe} />
+        <Sheet title={exchange === 'BINANCE' ? 'Estadísticas · últimas 24 h' : 'Estadísticas de hoy'} onClose={closeOverlay}>
+          <StatsContent exchange={exchange} symbol={symbol} timeframe={timeframe} />
         </Sheet>
       ) : null}
       {settingsDialog ? (

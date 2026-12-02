@@ -27,7 +27,7 @@ export interface WatchCacheValue {
 function validTicker(t: unknown): t is Ticker24h {
   if (!t || typeof t !== 'object') return false;
   const x = t as Record<string, unknown>;
-  return ['last', 'open', 'high', 'low', 'quoteVolume'].every((k) => typeof x[k] === 'number' && Number.isFinite(x[k]));
+  return ['last', 'open', 'high', 'low'].every((k) => typeof x[k] === 'number' && Number.isFinite(x[k]));
 }
 
 /** Entradas utilizables de un registro leído (formato correcto, válidas y no caducadas). */

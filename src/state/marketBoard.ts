@@ -61,6 +61,11 @@ export const marketBoard = {
   version: () => version,
 };
 
+/** Clave en el tablero: el símbolo para Binance (como siempre) y el id completo para bolsa/divisas. */
+export function boardKey(exchange: string, symbol: string): string {
+  return exchange === 'BINANCE' ? symbol : `${exchange}:${symbol}`;
+}
+
 export function useBoardEntry(symbol: string): BoardEntry {
   const sub = useCallback((l: () => void) => marketBoard.subscribe(symbol, l), [symbol]);
   return useSyncExternalStore(sub, () => marketBoard.get(symbol));

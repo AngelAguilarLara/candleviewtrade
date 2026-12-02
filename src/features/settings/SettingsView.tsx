@@ -3,6 +3,7 @@ import { forgetBinanceHost } from '../../data/binance/hosts';
 import { clearCache as clearIndexedDbCache } from '../../data/cache/db';
 import { promptInstall, useInstallState } from '../../app/pwa';
 import { resetWatchCache, useMarkets } from '../../data/markets';
+import { ConnectKeyCard } from '../keys/ConnectKeyCard';
 import { PALETTES, useSettings, type ThemePref } from '../../state/settingsStore';
 import { useToast } from '../../ui/toast';
 
@@ -123,8 +124,12 @@ export function SettingsView({ compact = false }: { compact?: boolean }) {
         )}
       </Section>
 
+      <Section title="Bolsa y divisas">
+        <ConnectKeyCard compact />
+      </Section>
+
       <Section title="Datos">
-        <Row label="Fuente" hint="Datos públicos, sin cuenta ni clave">
+        <Row label="Fuente de cripto" hint="Datos públicos, sin cuenta ni clave">
           <span className="text-sm text-muted">{source ?? 'Binance'}</span>
         </Row>
         <Row label="Borrar caché local" hint="Mercados, velas guardadas y fuente (no favoritos)">
