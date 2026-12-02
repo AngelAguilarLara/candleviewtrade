@@ -311,3 +311,14 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
   - Bolsa y divisas con Twelve Data **simulado** en la propia página (fetch interceptado y clave inventada, borrada después): AAPL con "Actualizado a las…", "hoy" y última vela cerrada correcta; EUR/USD sin lectura ni fila de volumen.
   - Sin errores de consola.
 - 181 tests; build OK. Pendiente: revisión de código, PR y fusión.
+- **Revisión de código** (agente `general-purpose`, opus), aplicada:
+  - La lectura no se actualizaba si no llegaba otro dato (mercado que cierra, par poco negociado) → temporizador hasta el fin de la vela en curso (`candleEndsAt` + margen).
+  - Repintado por datos tardíos/reloj adelantado → la última vela solo cuenta como cerrada tras un margen (3 s cripto, 90 s bolsa/divisas por el sondeo). `closedCandles(..., marginSec)` + test.
+  - Resumen con 50–60 velas o con la tendencia en contra sin "ligeramente" → el resumen exige `MIN_BARS.trend` (ahora 61: la histéresis lee la vela anterior) y es "ligeramente" salvo con la tendencia a favor.
+  - Series planas (monedas estables, valores suspendidos): restos de coma flotante se leían como "por encima de su media", "mitad alta", "impulso a la baja" → tolerancia relativa al precio (`flatEps`, `sgn`) en tendencia, medias, cruces, MACD, Bollinger y resumen; ATR 0 = "de lado" (no "faltan velas"). Tests con precios fijos de 0,00001234 a 187,33.
+  - Motivo real de lo no disponible (`reason: 'bars' | 'novolume'`): "Sin lectura de volumen: en algunas de las últimas velas no hubo actividad".
+  - Panel sin lectura según el motivo: datos guardados, consultas en pausa/sin clave, recién listado (`liveMarket.readingTooNew`), error, cargando.
+  - Lenguaje: "suele leerse como que el movimiento gana fuerza…"; etiquetas "Lectura al alza / a la baja" en vez de "Hacia la subida/bajada".
+  - Esc cierra el "?" desplegado.
+  - **No aplicado (menor, apuntado)**: volumen relativo con velas de distinta duración en bolsa (última vela corta de la sesión).
+- 191 tests; build OK; re-probado en el navegador (BTC 1m: lectura al cerrar la vela sola, sin errores).

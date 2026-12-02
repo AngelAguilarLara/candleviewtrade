@@ -25,9 +25,13 @@ export function candleEndsAt(kind: MarketKind, intervalSec: number, time: number
   return time + intervalSec; // semana entera de festivos: improbable
 }
 
-/** ¿La vela que empieza en `time` ya terminó a la hora `nowSec`? */
-export function isCandleClosed(kind: MarketKind, intervalSec: number, time: number, nowSec: number): boolean {
-  return candleEndsAt(kind, intervalSec, time) <= nowSec;
+/**
+ * ¿La vela que empieza en `time` ya terminó a la hora `nowSec`? `marginSec` da tiempo a que lleguen
+ * los últimos datos de esa vela (bolsa por sondeo, reloj del móvil algo adelantado): sin margen, una
+ * vela "cerrada" aún podría cambiar en el siguiente sondeo y la lectura cambiaría con ella.
+ */
+export function isCandleClosed(kind: MarketKind, intervalSec: number, time: number, nowSec: number, marginSec = 0): boolean {
+  return candleEndsAt(kind, intervalSec, time) + marginSec <= nowSec;
 }
 
 /** Las velas ya cerradas (quita la última si sigue en curso). Las anteriores a la última siempre lo están. */
@@ -36,8 +40,9 @@ export function closedCandles<T extends { time: number }>(
   kind: MarketKind,
   intervalSec: number,
   nowSec: number,
+  marginSec = 0,
 ): readonly T[] {
   const last = candles[candles.length - 1];
   if (!last) return candles;
-  return isCandleClosed(kind, intervalSec, last.time, nowSec) ? candles : candles.slice(0, -1);
+  return isCandleClosed(kind, intervalSec, last.time, nowSec, marginSec) ? candles : candles.slice(0, -1);
 }

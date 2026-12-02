@@ -14,7 +14,7 @@ import { useSettings } from '../state/settingsStore';
 import { TIMEFRAMES } from '../core/types';
 import { ChartLegend } from './ChartLegend';
 import { ChartController } from './chartController';
-import { closedCandles } from '../core/candleClosed';
+import { candleEndsAt, closedCandles } from '../core/candleClosed';
 import { readSignals, signalsKey } from '../core/signals';
 import { timeframeSeconds } from '../core/types';
 
@@ -159,18 +159,31 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
     let lastTail: readonly Candle[] = [];
     let readKey = '';
     const intervalSec = timeframeSeconds(timeframe);
+    // Margen para dar la vela por cerrada: en bolsa/divisas llega por sondeo (y puede ir con retraso).
+    const closeMargin = kind === 'crypto' ? 3 : 90;
+    // Si no llegan más datos (mercado que cierra, par poco negociado), la lectura se pone al día sola
+    // cuando termina la vela en curso.
+    let closeTimer: ReturnType<typeof setTimeout> | null = null;
     const updateSignals = () => {
+      if (closeTimer) clearTimeout(closeTimer);
+      closeTimer = null;
       if (showingSaved) {
         readKey = '';
-        if (liveMarket.get().signals) liveMarket.set({ signals: null });
+        if (liveMarket.get().signals) liveMarket.set({ signals: null, readingTooNew: false });
         return;
       }
-      const closed = closedCandles(lastTail, kind, intervalSec, Date.now() / 1000);
+      const nowSec = Date.now() / 1000;
+      const closed = closedCandles(lastTail, kind, intervalSec, nowSec, closeMargin);
+      const last = lastTail[lastTail.length - 1];
+      if (last && closed.length < lastTail.length) {
+        const wait = candleEndsAt(kind, intervalSec, last.time) + closeMargin - nowSec;
+        closeTimer = setTimeout(updateSignals, Math.max(1, wait) * 1000 + 50);
+      }
       const k = signalsKey(closed);
       if (k === readKey) return;
       readKey = k;
       const hasVolume = kind !== 'fx' && liveMarket.get().meta?.hasVolume !== false;
-      liveMarket.set({ signals: readSignals(closed, { hasVolume, timeframe }) });
+      liveMarket.set({ signals: readSignals(closed, { hasVolume, timeframe }), readingTooNew: !closed.length && lastTail.length > 0 });
     };
     tailRef.current = (tail) => {
       lastTail = tail;
@@ -243,6 +256,7 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
       feed.stop();
       if (feedRef.current === feed) feedRef.current = null;
       tailRef.current = null;
+      if (closeTimer) clearTimeout(closeTimer);
     };
     // La clave solo importa en bolsa: cambiarla en Ajustes no debe reiniciar un gráfico de cripto.
   }, [exchange, symbol, timeframe, retry, needsKey, kind === 'crypto' ? '' : tdKey]);

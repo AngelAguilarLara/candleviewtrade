@@ -43,7 +43,8 @@ export interface SignalReport {
   summary: { lean: SummaryLean; slight: boolean; title: string; detail: string };
   readings: Reading[];
   /** Lecturas que no se pueden calcular aún (faltan velas o datos). */
-  unavailable: { id: ReadingId; indicator: string }[];
+  /** Lecturas que no se pueden hacer y por qué ('bars': faltan velas; 'novolume': hay velas sin volumen). */
+  unavailable: { id: ReadingId; indicator: string; reason: 'bars' | 'novolume' }[];
   /** Avisos de contexto: ruido en 1m/5m, poca historia… */
   notes: string[];
 }
@@ -75,7 +76,7 @@ export const T = {
 } as const;
 
 /** Velas mínimas para cada lectura. */
-export const MIN_BARS: Record<ReadingId, number> = { trend: 60, average: 60, momentum: 60, rsi: 30, bands: 20, volume: 21 };
+export const MIN_BARS: Record<ReadingId, number> = { trend: 61, average: 60, momentum: 60, rsi: 30, bands: 20, volume: 21 };
 
 const INDICATOR: Record<ReadingId, string> = {
   trend: 'Tendencia · media de 50 velas',
@@ -103,6 +104,14 @@ function ago(k: number, j: number): string {
 
 type Trend = 'up' | 'down' | 'flat';
 
+/**
+ * Tolerancia relativa al precio: con series planas (monedas estables, valores suspendidos) las
+ * cuentas en coma flotante dan restos como 1e-15 que no deben leerse como "sube" o "baja".
+ */
+const flatEps = (price: number) => 1e-9 * Math.abs(price);
+/** Signo con tolerancia: 0 si |v| es despreciable frente al precio. */
+const sgn = (v: number, price: number) => (Math.abs(v) <= flatEps(price) ? 0 : v > 0 ? 1 : -1);
+
 interface Calc {
   c: number[];
   k: number;
@@ -118,7 +127,9 @@ function rawTrend(x: Calc, i: number): Trend | null {
   const s = x.sma[i];
   const s0 = x.sma[i - T.slopeLookback];
   const a = x.atr[i];
-  if (s === undefined || s0 === undefined || a === undefined || a <= 0) return null;
+  if (s === undefined || s0 === undefined || a === undefined) return null;
+  // Sin volatilidad (serie plana): de lado, no "faltan velas".
+  if (a <= flatEps(x.c[i])) return 'flat';
   const slope = (s - s0) / a;
   if (x.c[i] > s && slope >= T.trendSlopeAtr) return 'up';
   if (x.c[i] < s && slope <= -T.trendSlopeAtr) return 'down';
@@ -129,7 +140,7 @@ function rawTrend(x: Calc, i: number): Trend | null {
 function trendOf(x: Calc): Trend | null {
   const now = rawTrend(x, x.k);
   const prev = rawTrend(x, x.k - 1);
-  if (now === null) return null;
+  if (now === null || prev === null) return null;
   return prev === now ? now : 'flat';
 }
 
@@ -167,8 +178,8 @@ function readAverage(x: Calc): Reading {
   const caveat = 'Las medias van con retraso y, cuando el precio va de lado, se cruzan una y otra vez sin que pase nada.';
   // Cruce reciente de la media rápida (20) sobre la lenta (50).
   for (let j = k; j > k - T.crossRecent && j > 0; j--) {
-    const d = ema[j]! - sma[j]!;
-    const d0 = ema[j - 1]! - sma[j - 1]!;
+    const d = sgn(ema[j]! - sma[j]!, c[j]);
+    const d0 = sgn(ema[j - 1]! - sma[j - 1]!, c[j - 1]);
     if (d0 <= 0 && d > 0)
       return {
         ...base,
@@ -186,7 +197,7 @@ function readAverage(x: Calc): Reading {
         caveat,
       };
   }
-  const band = T.emaBandAtr * atr[k]!;
+  const band = Math.max(T.emaBandAtr * atr[k]!, flatEps(c[k]));
   const diff = c[k] - ema[k]!;
   if (diff > band)
     return {
@@ -226,16 +237,18 @@ function readMomentum(x: Calc, timeframe: Timeframe): Reading {
   const caveat = 'Da muchas falsas alarmas: en estudios con criptomonedas, sus cruces acertaron más o menos como lanzar una moneda.';
   const recent = timeframeSeconds(timeframe) >= 86400 ? T.macdRecentDaily : T.macdRecent;
   for (let j = k; j > k - recent && j > 0; j--) {
-    const h = hist[j];
-    const h0 = hist[j - 1];
-    if (h === undefined || h0 === undefined) break;
+    const hr = hist[j];
+    const h0r = hist[j - 1];
+    if (hr === undefined || h0r === undefined) break;
+    const h = sgn(hr, x.c[j]);
+    const h0 = sgn(h0r, x.c[j - 1]);
     if (h0 <= 0 && h > 0) {
       const weak = macd[j]! < 0;
       return {
         ...base,
         lean: 'up',
         headline: `El impulso ha girado a favor de la subida (${ago(k, j)})`,
-        why: 'La media rápida empieza a separarse hacia arriba de la lenta: el movimiento gana fuerza al alza.',
+        why: 'La media rápida empieza a separarse hacia arriba de la lenta: suele leerse como que el movimiento gana fuerza al alza.',
         caveat: weak ? `${caveat} Además ha ocurrido en zona negativa, que suele ser menos fiable.` : caveat,
       };
     }
@@ -245,12 +258,20 @@ function readMomentum(x: Calc, timeframe: Timeframe): Reading {
         ...base,
         lean: 'down',
         headline: `El impulso ha girado a favor de la bajada (${ago(k, j)})`,
-        why: 'La media rápida empieza a separarse hacia abajo de la lenta: el movimiento gana fuerza a la baja.',
+        why: 'La media rápida empieza a separarse hacia abajo de la lenta: suele leerse como que el movimiento gana fuerza a la baja.',
         caveat: weak ? `${caveat} Además ha ocurrido en zona positiva, que suele ser menos fiable.` : caveat,
       };
     }
   }
   const h = hist[k]!;
+  if (sgn(h, x.c[k]) === 0)
+    return {
+      ...base,
+      lean: 'neutral',
+      headline: 'El impulso es prácticamente nulo',
+      why: 'Las dos medias del MACD están casi pegadas: el precio no se inclina hacia ningún lado.',
+      caveat,
+    };
   const h1 = hist[k - 1] ?? h;
   const h2 = hist[k - 2] ?? h1;
   const growing = Math.abs(h) > Math.abs(h1) && Math.abs(h1) > Math.abs(h2);
@@ -350,14 +371,14 @@ function readBands(x: Calc, trend: Trend | null): BandsOut {
   let squeeze = false;
   if (k >= T.squeezeLookback + 20) {
     const w = width(k);
-    squeeze = w !== undefined && w > 0;
+    squeeze = w !== undefined && w > 1e-9;
     for (let i = k - T.squeezeLookback; i < k && squeeze; i++) {
       const wi = width(i);
       if (wi !== undefined && wi < w!) squeeze = false;
     }
   }
   const range = up - lo;
-  const pb = range > 0 ? (c[k] - lo) / range : null;
+  const pb = range > flatEps(mid) ? (c[k] - lo) / range : null;
   if (squeeze)
     return {
       squeeze,
@@ -511,8 +532,8 @@ export function summarize(args: {
   const dir = I !== 0 ? I : E;
   if (dir === 0)
     return { lean: 'none', slight: false, title: 'Sin señal clara', detail: 'Los indicadores no apuntan con claridad en ninguna dirección.' };
-  // Sin tendencia (precio de lado), la inercia del momento da muchas falsas alarmas: solo "ligeramente".
-  const slight = I === 0 || args.trend === 'flat';
+  // Sin tendencia a favor (de lado, desconocida o en contra), la inercia da muchas falsas alarmas: solo "ligeramente".
+  const slight = I === 0 || args.trend !== (dir > 0 ? 'up' : 'down');
   const word = dir > 0 ? 'la subida' : 'la bajada';
   const vol = !slight && args.volumeLean === (dir > 0 ? 'up' : 'down') ? ' La última vela, además, vino con mucha actividad.' : '';
   return {
@@ -546,7 +567,7 @@ export function readSignals(closed: readonly Candle[], ctx: { hasVolume: boolean
   const readings: Reading[] = [];
   const unavailable: SignalReport['unavailable'] = [];
   const has = (id: ReadingId) => n >= MIN_BARS[id];
-  const skip = (id: ReadingId) => unavailable.push({ id, indicator: INDICATOR[id] });
+  const skip = (id: ReadingId, reason: 'bars' | 'novolume' = 'bars') => unavailable.push({ id, indicator: INDICATOR[id], reason });
 
   const trend = has('trend') ? trendOf(x) : null;
   if (trend) readings.push(readTrend(trend));
@@ -582,17 +603,17 @@ export function readSignals(closed: readonly Candle[], ctx: { hasVolume: boolean
     const r = readVolume(candles, k, ctx.timeframe);
     readings.push(r);
     volumeLean = r.lean;
-  } else if (ctx.hasVolume) skip('volume');
+  } else if (ctx.hasVolume) skip('volume', n >= MIN_BARS.volume ? 'novolume' : 'bars');
 
   // Inercia: solo con todos sus componentes.
-  const inertiaOk = x.ema[k] !== undefined && x.sma[k] !== undefined && x.macd.hist[k] !== undefined && x.atr[k] !== undefined;
+  const inertiaOk = n >= MIN_BARS.trend && x.ema[k] !== undefined && x.sma[k] !== undefined && x.macd.hist[k] !== undefined && x.atr[k] !== undefined;
   const summary = inertiaOk
     ? summarize({
         inertia: [
-          Math.abs(c[k] - x.ema[k]!) <= T.emaBandAtr * x.atr[k]! ? 0 : cmp(c[k], x.ema[k]!),
-          cmp(c[k], x.sma[k]!),
-          cmp(x.macd.macd[k]!, 0),
-          cmp(x.macd.hist[k]!, 0),
+          Math.abs(c[k] - x.ema[k]!) <= Math.max(T.emaBandAtr * x.atr[k]!, flatEps(c[k])) ? 0 : cmp(c[k], x.ema[k]!),
+          sgn(c[k] - x.sma[k]!, c[k]),
+          sgn(x.macd.macd[k]!, c[k]),
+          sgn(x.macd.hist[k]!, c[k]),
         ],
         rsiVote,
         bandsVote,

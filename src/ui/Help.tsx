@@ -22,6 +22,13 @@ export function HelpButton({ open, toggle, id, entry }: { open: boolean; toggle:
     <button
       type="button"
       onClick={toggle}
+      // Esc cierra la explicación abierta (sin cerrar la hoja o el diálogo de alrededor).
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && open) {
+          e.stopPropagation();
+          toggle();
+        }
+      }}
       aria-expanded={open}
       aria-controls={id}
       aria-label={question}

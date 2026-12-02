@@ -151,9 +151,14 @@ describe('readSignals', () => {
 
 describe('summarize (tabla de decisión)', () => {
   const base = { rsiVote: 0, bandsVote: 0, trend: null as 'up' | 'down' | 'flat' | null, squeeze: false, volumeLean: null };
-  it('3 de 4 de inercia → dirección clara', () => {
-    expect(summarize({ ...base, inertia: [1, 1, 1, -1] })).toMatchObject({ lean: 'up', slight: false });
-    expect(summarize({ ...base, inertia: [-1, -1, -1, 0] })).toMatchObject({ lean: 'down', slight: false });
+  it('3 de 4 de inercia con la tendencia a favor → dirección clara', () => {
+    expect(summarize({ ...base, trend: 'up', inertia: [1, 1, 1, -1] })).toMatchObject({ lean: 'up', slight: false });
+    expect(summarize({ ...base, trend: 'down', inertia: [-1, -1, -1, 0] })).toMatchObject({ lean: 'down', slight: false });
+  });
+  it('tendencia en contra o desconocida → solo "ligeramente"', () => {
+    expect(summarize({ ...base, trend: 'up', inertia: [-1, -1, -1, 1] })).toMatchObject({ lean: 'down', slight: true });
+    expect(summarize({ ...base, trend: null, inertia: [1, 1, 1, 1] })).toMatchObject({ lean: 'up', slight: true });
+    expect(summarize({ ...base, trend: 'flat', inertia: [1, 1, 1, 1] }).title).toContain('ligeramente');
   });
   it('2 de 4 → sin inercia; el extremo solo da una inclinación ligera', () => {
     expect(summarize({ ...base, inertia: [1, 1, -1, -1] })).toMatchObject({ lean: 'none' });
@@ -180,5 +185,36 @@ describe('signalsKey', () => {
     b[49] = { ...b[49], close: b[49].close + 1 };
     expect(signalsKey(a)).not.toBe(signalsKey(b));
     expect(signalsKey(a)).toBe(signalsKey(a.slice()));
+  });
+});
+
+describe('series planas y límites (revisión de la PR6)', () => {
+  /** Velas sin ningún movimiento (moneda estable, valor suspendido). */
+  const plana = (price: number, n = 300): Candle[] =>
+    Array.from({ length: n }, (_, i) => ({ time: 1_700_000_000 + i * 3600, open: price, high: price, low: price, close: price, volume: 100 }));
+
+  for (const price of [0.00001234, 0.1, 1.0857, 187.33]) {
+    it(`precio fijo ${price}: nada sube ni baja`, () => {
+      const r = readSignals(plana(price), ctx)!;
+      const leans = r.readings.filter((x) => x.id !== 'volume').map((x) => `${x.id}:${x.lean}`);
+      expect(leans.every((l) => l.endsWith(':neutral')), leans.join(' ')).toBe(true);
+      expect(r.readings.find((x) => x.id === 'bands')!.headline).toBe('El precio no se ha movido');
+      expect(r.readings.find((x) => x.id === 'trend')).toBeDefined(); // de lado, no "faltan velas"
+      expect(r.unavailable.filter((u) => u.reason === 'bars')).toEqual([]);
+      expect(r.summary.lean).toBe('none');
+    });
+  }
+
+  it('con 60 velas aún no hay resumen de dirección (la tendencia necesita 61)', () => {
+    const r = readSignals(series(up.slice(0, 60)), ctx)!;
+    expect(r.summary.title).toBe('Aún no hay suficientes velas');
+    expect(r.unavailable.map((u) => u.id)).toContain('trend');
+    const r61 = readSignals(series(up.slice(0, 61)), ctx)!;
+    expect(r61.readings.map((x) => x.id)).toContain('trend');
+  });
+
+  it('volumen a cero en alguna vela reciente → motivo "sin actividad", no "faltan velas"', () => {
+    const r = readSignals(series(up, (i) => (i === 295 ? 0 : 100)), ctx)!;
+    expect(r.unavailable).toContainEqual(expect.objectContaining({ id: 'volume', reason: 'novolume' }));
   });
 });

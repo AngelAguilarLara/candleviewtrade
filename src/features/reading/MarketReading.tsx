@@ -43,13 +43,14 @@ function LeanIcon({ lean, className = 'size-4' }: { lean: Lean | SummaryLean; cl
 }
 
 const leanColor = (l: Lean | SummaryLean) => (l === 'up' ? 'text-up' : l === 'down' ? 'text-down' : 'text-muted');
-const LEAN_WORD: Record<Lean, string> = { up: 'Hacia la subida', down: 'Hacia la bajada', neutral: 'Neutral' };
+const LEAN_WORD: Record<Lean, string> = { up: 'Lectura al alza', down: 'Lectura a la baja', neutral: 'Neutral' };
 
 export function MarketReading({ timeframe }: { timeframe: Timeframe }) {
   const signals = useLiveMarket((s) => s.signals);
   const status = useLiveMarket((s) => s.status);
   const dataAt = useLiveMarket((s) => s.dataAt);
   const error = useLiveMarket((s) => s.error);
+  const tooNew = useLiveMarket((s) => s.readingTooNew);
   const introSeen = useSettings((s) => s.readingIntroSeen);
   const setIntroSeen = useSettings((s) => s.setReadingIntroSeen);
   const help = useHelp();
@@ -57,9 +58,20 @@ export function MarketReading({ timeframe }: { timeframe: Timeframe }) {
   let body: React.ReactNode;
   if (signals) body = <ReadingBody report={signals} />;
   else if (dataAt !== null)
-    body = <p className="text-sm text-muted">Sin datos al día: la lectura aparecerá cuando vuelva la conexión.</p>;
+    body = (
+      <p className="text-sm text-muted">
+        Se están mostrando datos guardados: la lectura aparecerá cuando lleguen datos al día.
+      </p>
+    );
   else if (status === 'connecting' || status === 'reconnecting') body = <div className="skeleton h-24 rounded-xl" aria-label="Cargando lectura" />;
+  else if (status === 'paused')
+    body = (
+      <p className="text-sm text-muted">
+        La lectura necesita datos al día: aparecerá cuando se reanuden las consultas (o al conectar tu clave).
+      </p>
+    );
   else if (error) body = <p className="text-sm text-muted">No hay datos que leer.</p>;
+  else if (!tooNew) body = <p className="text-sm text-muted">Aún no hay datos que leer.</p>;
   else
     // Mercado recién listado: aún no ha cerrado ninguna vela de esta temporalidad.
     body = (
@@ -138,13 +150,27 @@ function ReadingBody({ report }: { report: SignalReport }) {
         ))}
       </ul>
 
-      {report.unavailable.length ? (
-        <p className="text-xs text-muted">
-          {report.unavailable.length === 1 ? 'Una lectura no está disponible' : `${report.unavailable.length} lecturas no están disponibles`}{' '}
-          porque hacen falta más velas: {report.unavailable.map((u) => u.indicator.split(' · ')[0].split(' (')[0].toLowerCase()).join(', ')}.
+      <Unavailable report={report} />
+    </>
+  );
+}
+
+/** Lecturas que no se pueden hacer, con su motivo real. */
+function Unavailable({ report }: { report: SignalReport }) {
+  const name = (u: SignalReport['unavailable'][number]) => u.indicator.split(' · ')[0].split(' (')[0].toLowerCase();
+  const bars = report.unavailable.filter((u) => u.reason === 'bars');
+  const novol = report.unavailable.filter((u) => u.reason === 'novolume');
+  if (!bars.length && !novol.length) return null;
+  return (
+    <div className="flex flex-col gap-1 text-xs text-muted">
+      {bars.length ? (
+        <p>
+          {bars.length === 1 ? 'Una lectura no está disponible' : `${bars.length} lecturas no están disponibles`} porque hacen falta
+          más velas: {bars.map(name).join(', ')}.
         </p>
       ) : null}
-    </>
+      {novol.length ? <p>Sin lectura de volumen: en algunas de las últimas velas no hubo actividad.</p> : null}
+    </div>
   );
 }
 

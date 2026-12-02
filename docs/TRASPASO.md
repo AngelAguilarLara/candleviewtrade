@@ -8,7 +8,7 @@
 
 ## 1. Estado en una frase
 
-PR1–PR5 están **fusionadas en `main`** y la **PR6 está a medias** en `feat/pr6-explicado` (ver 2): cripto en vivo, PWA sin conexión, estadísticas, y **acciones de EE. UU. y divisas con Twelve Data** (clave gratuita del usuario; 147 tests). Lo siguiente es la **PR6 "Explicado para todos"** (pedida por el usuario) y después la **PR5b** (precio al segundo con Finnhub).
+PR1–PR6 están **fusionadas en `main`** (siguiente: PR6b, ver 2): cripto en vivo, PWA sin conexión, estadísticas, y **acciones de EE. UU. y divisas con Twelve Data** (clave gratuita del usuario; 147 tests). Lo siguiente es la **PR6 "Explicado para todos"** (pedida por el usuario) y después la **PR5b** (precio al segundo con Finnhub).
 
 | PR | Contenido | Estado |
 |---|---|---|
@@ -18,7 +18,8 @@ PR1–PR5 están **fusionadas en `main`** y la **PR6 está a medias** en `feat/p
 | PR4 | PWA instalable + caché IndexedDB + arranque sin conexión | ✅ `main` (#4) |
 | PR4b | Panel de estadísticas 24 h (≥1200 px; hoja por debajo) + watchlist sin conexión | ✅ `main` |
 | PR5 | Acciones de EE. UU./ETF y divisas con Twelve Data (clave del usuario, consultas repartidas, horario de mercado) | ✅ `main` |
-| **PR6** | **"Explicado para todos": lectura educativa de indicadores con su porqué + "?" en los datos** | 🚧 **en curso** en la rama `feat/pr6-explicado` (subida, sin PR) |
+| PR6 | "Explicado para todos": lectura educativa de indicadores con su porqué + "?" en los datos | ✅ `main` |
+| **PR6b** | **Ayudas por todas partes (reaprovechar `backup/pr6a-ayudas-capas`) + volver a ver la bienvenida** | ⏭️ siguiente |
 | PR5b | Precio al segundo de bolsa/divisas con Finnhub (segunda clave, opcional) | pendiente |
 | PR5 | Acciones y forex (Twelve Data / Finnhub, con claves del usuario) | pendiente |
 
@@ -26,42 +27,13 @@ PR1–PR5 están **fusionadas en `main`** y la **PR6 está a medias** en `feat/p
 
 ## 2. Lo siguiente que iba a hacer (en orden)
 
-### ⏸️ PR6 a medias (pausa del 2026-12-02): retomar aquí
-Rama **`feat/pr6-explicado`**, subida a GitHub y **sin PR todavía**. Tipos, 179 tests y build en verde.
+### ✅ PR6 fusionada (2026-12-02, noche)
+Lectura educativa de indicadores ("Lectura y datos") + "?" en el panel. Detalle y revisión en `PROGRESO.md`.
 
-Las decisiones del crítico y lo recortado a la PR6b están en `PROGRESO.md` › "2026-12-02 (PR6…)".
-
-**Hecho:**
-- `src/core/glossary.ts`: 22 términos en llano.
-- `src/core/candleClosed.ts`: vela cerrada por reloj, con bolsa 1h/1d/1w y festivos.
-- `fillAtr` en `indicators.ts`.
-- `src/core/signals.ts`: `readSignals`, `summarize` por familias y `signalsKey`. Tests: 22, con un control de palabras prohibidas.
-- `ChartController.onTail`.
-- `ChartView`: lectura solo con velas cerradas y datos al día (con la caché no se lee). Guarda el resultado en `liveMarket.signals`.
-- `src/ui/Help.tsx`: "?" desplegable en línea.
-- `src/features/reading/MarketReading.tsx`:
-  - bienvenida una vez (`settingsStore.readingIntroSeen`);
-  - resumen y tarjetas con "¿Cuándo falla? · ¿Qué es…?";
-  - aviso fijo.
-- `StatsPanel`:
-  - pasa a llamarse **"Lectura y datos"**, con la lectura arriba y 320 px de ancho;
-  - "?" en grupos y filas.
-- Botón de la barra con bombilla y el texto "Lectura" desde `sm`.
-- Atajo S o L.
-
-**Probado:** escritorio de 1400 px con BTC en 1h. Funciona.
-
-**Falta:**
-1. Arreglo de texto: "¿Qué es las bandas de Bollinger?" debería ser "¿Qué son…?". Está en `withArticle` de `MarketReading.tsx`, que debe devolver también el verbo.
-2. Probar en el navegador:
-   - móvil (375×812): hoja "Lectura y datos" y botón de la barra con los chips;
-   - 768–1199 px;
-   - 1m (aviso de ruido) y 1S (pocas velas);
-   - un par recién listado;
-   - sin conexión (debe decir "Sin datos al día…");
-   - bolsa y divisas con Twelve Data simulado (script `stocks.mjs` de la sección 6): FX sin lectura de volumen y la bolsa cerrada.
-3. Revisión de código con un agente (opus), aplicar lo que encuentre, `PROGRESO.md`, PR (`--body-file`) y fusión.
-4. Después, la **PR6b**: glosario navegable en Ajustes, popover anclado, "?" en la cabecera, la píldora y la hoja de indicadores, y "Volver a ver la bienvenida".
+### Siguiente: PR6b "Ayudas por todas partes"
+- **Reaprovechar la rama `backup/pr6a-ayudas-capas`** (hecha en paralelo por error, ver trampas): capa `help` apilable en el historial (`router.ts`, con tests), `HelpLabel`/`HelpSheet`, Ajustes › "Aprende" con el glosario por temas, aviso único "toca lo subrayado", ayudas en la leyenda (tocar = ayuda, "Quitar/Mostrar" dentro), cabecera ("24 h"/"hoy"), píldora de estado (estado/horario), hoja de Indicadores y de tipos de gráfico. Hay que **adaptarla al glosario de `main`** (ids distintos: `bollinger`, `media-movil`, `precio-medio`…; aquel tenía `bb`, `ema`, `sma`, `vwap`…) y decidir con el patrón "?" en línea de la PR6 (en hojas: "?" en línea; fuera de hojas: hoja de ayuda).
+- "Volver a ver la bienvenida" en Ajustes.
+- Volumen relativo normalizado por duración de vela en bolsa (pendiente de la revisión).
 
 ### Después de la PR6
 

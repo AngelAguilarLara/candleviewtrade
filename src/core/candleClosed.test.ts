@@ -59,3 +59,13 @@ describe('vela cerrada por reloj', () => {
     expect(closedCandles([], 'crypto', 60, 180)).toHaveLength(0);
   });
 });
+
+describe('margen para datos que llegan tarde', () => {
+  it('la última vela no se da por cerrada hasta pasado el margen', () => {
+    const c = [{ time: 0 }, { time: 3600 }];
+    // Termina a las 7200 s: sin margen ya está cerrada; con 90 s de margen, aún no.
+    expect(closedCandles(c, 'crypto', 3600, 7200)).toHaveLength(2);
+    expect(closedCandles(c, 'crypto', 3600, 7200, 90)).toHaveLength(1);
+    expect(closedCandles(c, 'crypto', 3600, 7290, 90)).toHaveLength(2);
+  });
+});

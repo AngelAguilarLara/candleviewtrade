@@ -22,6 +22,8 @@ export interface LiveMarket {
   /** Si lo que se ve viene de la caché local: cuándo se guardó (ms). null = datos al día. */
   dataAt: number | null;
   error: string | null;
+  /** Hay velas pero ninguna cerrada todavía (mercado recién listado): explicar en vez de "sin datos". */
+  readingTooNew: boolean;
   /** Qué mercado es (para decir "Bolsa cerrada" o "Mercado de divisas cerrado"). */
   kind: MarketKind;
   /** Con el mercado cerrado: próxima apertura (ms). */
@@ -43,6 +45,7 @@ const initial: LiveMarket = {
   lastUpdate: null,
   dataAt: null,
   error: null,
+  readingTooNew: false,
   kind: 'crypto',
   nextOpen: null,
   resume: null,
