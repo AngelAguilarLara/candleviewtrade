@@ -3,7 +3,8 @@ import { formatPrice } from '../core/format/price';
 import { macdPrecision } from '../core/indicators';
 import { useLiveMarket } from '../state/liveMarket';
 import { INDICATORS, useSettings, type IndicatorId } from '../state/settingsStore';
-import { useToast } from '../ui/toast';
+import { openHelp } from '../app/router';
+import { GLOSSARY_OF_INDICATOR } from '../features/help/HelpSheet';
 
 const COLOR: Partial<Record<IndicatorId, string>> = {
   ema: 'var(--ind-ema)',
@@ -18,15 +19,13 @@ const COLLAPSE_AT = 3;
 
 /**
  * Leyenda sobre el gráfico (arriba a la izquierda): valores de los indicadores bajo la cruz
- * o de la última vela. Tocar una fila quita ese indicador (con "Deshacer").
+ * o de la última vela. Tocar una fila explica qué es ese indicador (y desde ahí se puede quitar).
  */
 export function ChartLegend() {
   const legend = useLiveMarket((s) => s.legend);
   const meta = useLiveMarket((s) => s.meta);
   const chartType = useSettings((s) => s.chartType);
   const indicators = useSettings((s) => s.indicators);
-  const toggle = useSettings((s) => s.toggleIndicator);
-  const show = useToast((s) => s.show);
   const [open, setOpen] = useState(false);
 
   const p = meta?.precision ?? 2;
@@ -54,12 +53,14 @@ export function ChartLegend() {
   return (
     <div className="pointer-events-none absolute top-2 left-2 z-10 flex max-w-[calc(100%-5rem)] flex-col items-start gap-0.5 text-xs">
       {chartType === 'heikin' ? (
-        <span
-          className="rounded bg-surface/80 px-1.5 py-0.5 font-medium text-muted backdrop-blur"
-          title="Heikin-Ashi: velas suavizadas; su apertura/máximo/mínimo/cierre no son los reales"
+        <button
+          type="button"
+          onClick={() => openHelp('heikin-ashi')}
+          aria-label="¿Qué es Heikin-Ashi?"
+          className="pointer-events-auto rounded bg-surface/80 px-1.5 py-0.5 font-medium text-muted underline decoration-dotted underline-offset-2 backdrop-blur"
         >
           HA · velas suavizadas
-        </span>
+        </button>
       ) : null}
 
       {collapsible ? (
@@ -78,15 +79,12 @@ export function ChartLegend() {
           <li key={r.id}>
             <button
               type="button"
-              onClick={() => {
-                toggle(r.id);
-                show(`${r.label} quitado`, { label: 'Deshacer', run: () => toggle(r.id) });
-              }}
-              title={`Quitar ${r.label}`}
+              onClick={() => openHelp(GLOSSARY_OF_INDICATOR[r.id])}
+              aria-label={`${r.label}: ${r.value}. ¿Qué es?`}
               className="pointer-events-auto flex min-h-6 items-center gap-1.5 rounded bg-surface/70 px-1.5 text-left backdrop-blur hover:bg-surface"
             >
               <span className="size-2 shrink-0 rounded-full" style={{ background: COLOR[r.id] }} aria-hidden />
-              <span className="text-muted">{r.label}</span>
+              <span className="text-muted underline decoration-dotted underline-offset-2">{r.label}</span>
               <span className="num truncate">{r.value}</span>
             </button>
           </li>

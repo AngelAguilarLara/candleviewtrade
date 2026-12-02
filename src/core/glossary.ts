@@ -32,7 +32,11 @@ export type GlossaryId =
   | 'operaciones'
   | 'divisas'
   | 'retraso'
-  | 'heikin-ashi';
+  | 'heikin-ashi'
+  | 'velas-huecas'
+  | 'tipos-grafico'
+  | 'estado'
+  | 'horario';
 
 export const GLOSSARY: readonly GlossaryEntry[] = [
   {
@@ -197,6 +201,43 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     short: 'Velas "suavizadas" que mezclan cada vela con la anterior: se ve mejor la dirección, pero sus precios no son los reales.',
     long: 'Útiles para ver de un vistazo si hay tendencia. Sus aperturas, máximos, mínimos y cierres son calculados, no los precios reales a los que se negoció.',
   },
+  {
+    id: 'velas-huecas',
+    term: 'Velas huecas',
+    short: 'Como las velas normales, pero las de subida van vacías por dentro y las de bajada, rellenas.',
+    long: 'La forma (hueca o rellena) dice si subió o bajó sin depender del color: útil si cuesta distinguir los colores. Muestran exactamente los mismos datos que las velas normales.',
+  },
+  {
+    id: 'tipos-grafico',
+    term: 'Tipos de gráfico',
+    short: 'Formas distintas de dibujar los mismos precios: las velas son las más completas y la línea, la más sencilla.',
+    long:
+      'Velas y barras muestran apertura, cierre, máximo y mínimo de cada periodo. Línea y área solo unen los precios de cierre. ' +
+      'Heikin-Ashi y velas huecas son variantes para ver mejor las rachas. Cambiar el tipo no cambia los datos, solo cómo se ven.',
+  },
+  {
+    id: 'estado',
+    term: 'Estado de los datos',
+    short: 'Dice si lo que ves llega al momento, se actualiza cada cierto tiempo, está guardado o es de un mercado cerrado.',
+    long:
+      '"En vivo": llega al momento (criptomonedas). "Actualizado a las…": se consulta cada cierto tiempo (bolsa y divisas). ' +
+      '"Cerrado": el mercado no abre ahora y se muestra el último precio. "Sin conexión" o "datos de…": es lo último que se guardó en el dispositivo.',
+  },
+  {
+    id: 'horario',
+    term: 'Horario del mercado',
+    short: 'Las criptomonedas se negocian a todas horas; la bolsa de EE. UU., solo unas horas los días laborables; las divisas, 24 horas de lunes a viernes.',
+    long:
+      'En hora española, la bolsa de EE. UU. abre normalmente de 15:30 a 22:00 (salvo festivos y algunas semanas al cambiar la hora). ' +
+      'Fuera de horario el precio no cambia: la app lo marca como "Cerrado" y dice cuándo vuelve a abrir, en tu hora local.',
+  },
+];
+
+/** Secciones de Ajustes › Aprende. */
+export const GLOSSARY_SECTIONS: { title: string; ids: GlossaryId[] }[] = [
+  { title: 'El gráfico', ids: ['vela', 'mecha', 'apertura-cierre', 'maximo-minimo', 'temporalidad', 'tipos-grafico', 'heikin-ashi', 'velas-huecas'] },
+  { title: 'Los datos', ids: ['volumen', 'cambio', 'rango', 'cierre-anterior', 'precio-medio', 'operaciones', 'estado', 'retraso', 'horario', 'divisas'] },
+  { title: 'Indicadores', ids: ['tendencia', 'media-movil', 'cruce-medias', 'rsi', 'sobrecompra', 'macd', 'bollinger', 'senales'] },
 ];
 
 const BY_ID = new Map(GLOSSARY.map((e) => [e.id, e]));
@@ -221,6 +262,8 @@ const QUESTION_OVERRIDES: Record<string, string> = {
   'Máximo y mínimo': '¿Qué son el máximo y el mínimo?',
   'Sobrecompra y sobreventa': '¿Qué son la sobrecompra y la sobreventa?',
   'Heikin-Ashi': '¿Qué es Heikin-Ashi?',
+  'Velas huecas': '¿Qué son las velas huecas?',
+  'Tipos de gráfico': '¿Qué tipos de gráfico hay?',
 };
 
 /**
@@ -235,4 +278,8 @@ export function whatIs(term: string): string {
   if (/^datos\b/.test(t)) return `¿Qué son los ${t}?`;
   if (/^(tendencia|media|vela|mecha|temporalidad|sobrecompra|lectura)\b/.test(t)) return `¿Qué es la ${t}?`;
   return `¿Qué es el ${t}?`;
+}
+
+export function isGlossaryId(x: string): x is GlossaryId {
+  return BY_ID.has(x as GlossaryId);
 }

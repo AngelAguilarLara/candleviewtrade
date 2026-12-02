@@ -444,10 +444,24 @@ function readBands(x: Calc, trend: Trend | null): BandsOut {
   };
 }
 
-function readVolume(candles: readonly Candle[], k: number, timeframe: Timeframe): Reading {
-  const v = candles[k].volume;
+/**
+ * Volumen relativo. Con `durationOf` (bolsa: la última vela de la sesión es más corta, p. ej. la de 1 h
+ * de las 15:30 dura 30 min), se compara el volumen POR SEGUNDO para no confundir "vela corta" con
+ * "poca actividad".
+ */
+function readVolume(
+  candles: readonly Candle[],
+  k: number,
+  timeframe: Timeframe,
+  durationOf?: (time: number) => number,
+): Reading {
+  const rate = (i: number) => {
+    const d = durationOf ? durationOf(candles[i].time) : 1;
+    return candles[i].volume / (d > 0 ? d : 1);
+  };
+  const v = rate(k);
   let sum = 0;
-  for (let i = k - T.volLookback; i < k; i++) sum += candles[i].volume;
+  for (let i = k - T.volLookback; i < k; i++) sum += rate(i);
   const avg = sum / T.volLookback;
   const rvol = v / avg;
   const high = NOISY.has(timeframe) ? T.rvolHighNoisy : T.rvolHigh;
@@ -548,7 +562,10 @@ export function summarize(args: {
  * Lee las velas CERRADAS (la última es la que se lee). Devuelve null si no hay ninguna.
  * `hasVolume`: false en divisas; además se exige volumen > 0 en las 21 últimas.
  */
-export function readSignals(closed: readonly Candle[], ctx: { hasVolume: boolean; timeframe: Timeframe }): SignalReport | null {
+export function readSignals(
+  closed: readonly Candle[],
+  ctx: { hasVolume: boolean; timeframe: Timeframe; durationOf?: (time: number) => number },
+): SignalReport | null {
   const candles = closed.length > T.maxBars ? closed.slice(-T.maxBars) : closed;
   const n = candles.length;
   if (!n) return null;
@@ -600,7 +617,7 @@ export function readSignals(closed: readonly Candle[], ctx: { hasVolume: boolean
   const volOk =
     ctx.hasVolume && n >= MIN_BARS.volume && candles.slice(k - T.volLookback, k + 1).every((cd) => cd.volume > 0);
   if (volOk) {
-    const r = readVolume(candles, k, ctx.timeframe);
+    const r = readVolume(candles, k, ctx.timeframe, ctx.durationOf);
     readings.push(r);
     volumeLean = r.lean;
   } else if (ctx.hasVolume) skip('volume', n >= MIN_BARS.volume ? 'novolume' : 'bars');

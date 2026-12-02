@@ -183,7 +183,9 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
       if (k === readKey) return;
       readKey = k;
       const hasVolume = kind !== 'fx' && liveMarket.get().meta?.hasVolume !== false;
-      liveMarket.set({ signals: readSignals(closed, { hasVolume, timeframe }), readingTooNew: !closed.length && lastTail.length > 0 });
+      // Bolsa: velas de distinta duración (la última de la sesión es más corta).
+      const durationOf = kind === 'us' ? (t: number) => candleEndsAt(kind, intervalSec, t) - t : undefined;
+      liveMarket.set({ signals: readSignals(closed, { hasVolume, timeframe, durationOf }), readingTooNew: !closed.length && lastTail.length > 0 });
     };
     tailRef.current = (tail) => {
       lastTail = tail;

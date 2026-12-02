@@ -6,6 +6,7 @@ import { resetWatchCache, useMarkets } from '../../data/markets';
 import { ConnectKeyCard } from '../keys/ConnectKeyCard';
 import { PALETTES, useSettings, type ThemePref } from '../../state/settingsStore';
 import { useToast } from '../../ui/toast';
+import { LearnSection } from '../help/Learn';
 
 const THEMES: { id: ThemePref; label: string }[] = [
   { id: 'system', label: 'Sistema' },
@@ -50,6 +51,10 @@ export function SettingsView({ compact = false }: { compact?: boolean }) {
   return (
     <div className={`flex flex-col gap-6 ${compact ? 'p-5' : 'px-4 pt-[max(env(safe-area-inset-top),0.75rem)] pb-6'}`}>
       {!compact ? <h2 className="text-lg font-semibold tracking-tight">Ajustes</h2> : null}
+
+      <Section title="Aprende">
+        <LearnSection />
+      </Section>
 
       <Section title="Apariencia">
         <Row label="Tema">

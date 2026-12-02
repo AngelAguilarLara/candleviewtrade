@@ -7,6 +7,7 @@ import { formatPercent, formatPrice, formatPriceCompact, formatVolume } from '..
 import { formatCandleTime } from '../../core/format/date';
 import { isDailyOrMore, type Timeframe } from '../../core/types';
 import { StatusPill } from './StatusPill';
+import { HelpLabel } from '../help/HelpSheet';
 import { change24h } from '../../core/stats';
 import { boardKey, useBoardEntry } from '../../state/marketBoard';
 
@@ -129,12 +130,9 @@ export function PriceHeader({
         ) : change !== null && changePct !== null ? (
           <span className={`num pb-1.5 text-sm font-medium ${stale ? 'text-muted' : up ? 'text-up' : 'text-down'}`}>
             <Arrow up={up} /> {formatPrice(Math.abs(change), precision)} ({formatPercent(changePct)})
-            <span
-              className="ml-1.5 font-normal text-muted"
-              title={crypto ? 'Cambio en las últimas 24 horas' : 'Cambio desde el cierre de la sesión anterior'}
-            >
+            <HelpLabel id="cambio" className="ml-1.5 font-normal text-muted">
               {crypto ? '24 h' : closed ? 'última sesión' : 'hoy'}
-            </span>
+            </HelpLabel>
           </span>
         ) : null}
       </div>

@@ -142,4 +142,36 @@ describe('router', () => {
     });
     expect(location.hash).toBe('#/mercados');
   });
+
+  it('la ayuda se apila encima de otra capa: atrás cierra la ayuda y la capa sigue abierta', async () => {
+    const r = await boot('');
+    r.openOverlay('indicators');
+    r.openHelp('rsi');
+    expect(history.state).toMatchObject({ overlay: 'indicators', help: 'rsi' });
+    await back();
+    expect(history.state?.overlay).toBe('indicators');
+    expect(history.state?.help).toBeUndefined();
+    await back();
+    expect(history.state?.overlay).toBeUndefined();
+  });
+
+  it('closeHelp dos veces seguidas solo retrocede una', async () => {
+    const r = await boot('');
+    r.openHelp('vela');
+    const spy = vi.spyOn(history, 'back');
+    r.closeHelp();
+    r.closeHelp();
+    expect(spy).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
+    await new Promise((res) => setTimeout(res, 20));
+  });
+
+  it('navegar con una ayuda abierta la sustituye (no queda debajo)', async () => {
+    const r = await boot('');
+    r.openHelp('volumen');
+    const len = history.length;
+    r.navigate({ view: 'markets' });
+    expect(history.length).toBe(len);
+    expect(history.state?.help).toBeUndefined();
+  });
 });

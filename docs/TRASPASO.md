@@ -19,7 +19,7 @@ PR1–PR6 están **fusionadas en `main`** (siguiente: PR6b, ver 2): cripto en vi
 | PR4b | Panel de estadísticas 24 h (≥1200 px; hoja por debajo) + watchlist sin conexión | ✅ `main` |
 | PR5 | Acciones de EE. UU./ETF y divisas con Twelve Data (clave del usuario, consultas repartidas, horario de mercado) | ✅ `main` |
 | PR6 | "Explicado para todos": lectura educativa de indicadores con su porqué + "?" en los datos | ✅ `main` |
-| **PR6b** | **Ayudas por todas partes (reaprovechar `backup/pr6a-ayudas-capas`) + volver a ver la bienvenida** | ⏭️ siguiente |
+| **PR6b** | **Ayudas por todas partes + Aprende + volver a ver la bienvenida** | 🚧 en `feat/pr6b-ayudas` (revisión y fusión) |
 | PR5b | Precio al segundo de bolsa/divisas con Finnhub (segunda clave, opcional) | pendiente |
 | PR5 | Acciones y forex (Twelve Data / Finnhub, con claves del usuario) | pendiente |
 

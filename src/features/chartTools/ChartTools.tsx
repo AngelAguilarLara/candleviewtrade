@@ -1,4 +1,6 @@
-import { CHART_TYPES, INDICATORS, useSettings, type ChartType } from '../../state/settingsStore';
+import { HelpButton, HelpText, useHelp } from '../../ui/Help';
+import { GLOSSARY_OF_INDICATOR } from '../help/HelpSheet';
+import { CHART_TYPES, INDICATORS, useSettings, type ChartType, type IndicatorId } from '../../state/settingsStore';
 import { Sheet } from '../../ui/Sheet';
 import { Switch } from '../settings/SettingsView';
 
@@ -131,7 +133,44 @@ export function ChartTypeSheet({ onClose }: { onClose: () => void }) {
           );
         })}
       </div>
+      <ChartTypesHelp />
     </Sheet>
+  );
+}
+
+/** Fila de indicador con su "?" en línea (dentro de la hoja no se apilan diálogos). */
+function IndicatorRow({ id, label, on, onToggle }: { id: IndicatorId; label: string; on: boolean; onToggle: () => void }) {
+  const help = useHelp();
+  return (
+    <li className="border-b border-border/60 py-1 last:border-0">
+      <div className="flex min-h-11 items-center justify-between gap-3">
+        <span className="flex items-center gap-2 text-sm">
+          <span
+            className="size-2.5 rounded-full"
+            style={{ background: id === 'volume' ? 'var(--text-muted)' : `var(--ind-${id})` }}
+            aria-hidden
+          />
+          {label}
+          <HelpButton {...help} entry={GLOSSARY_OF_INDICATOR[id]} />
+        </span>
+        <Switch checked={on} onChange={onToggle} label={label} />
+      </div>
+      <HelpText {...help} entry={GLOSSARY_OF_INDICATOR[id]} className="mb-2" />
+    </li>
+  );
+}
+
+/** Ayuda en línea de la hoja de tipos de gráfico. */
+function ChartTypesHelp() {
+  const help = useHelp();
+  return (
+    <div className="px-4 pt-3">
+      <div className="flex items-center gap-1 text-sm text-muted">
+        ¿Qué diferencia hay entre ellos?
+        <HelpButton {...help} entry="tipos-grafico" />
+      </div>
+      <HelpText {...help} entry="tipos-grafico" className="mt-1" />
+    </div>
   );
 }
 
@@ -150,22 +189,14 @@ export function IndicatorsSheet({ onClose }: { onClose: () => void }) {
             <h3 className="mb-1 text-xs font-semibold tracking-wide text-muted uppercase">{g.title}</h3>
             <ul>
               {INDICATORS.filter((i) => g.ids.includes(i.id)).map((i) => (
-                <li key={i.id} className="flex min-h-12 items-center justify-between gap-3 border-b border-border/60 last:border-0">
-                  <span className="flex items-center gap-2 text-sm">
-                    <span
-                      className="size-2.5 rounded-full"
-                      style={{ background: i.id === 'volume' ? 'var(--text-muted)' : `var(--ind-${i.id})` }}
-                      aria-hidden
-                    />
-                    {i.label}
-                  </span>
-                  <Switch checked={indicators[i.id]} onChange={() => toggle(i.id)} label={i.label} />
-                </li>
+                <IndicatorRow key={i.id} id={i.id} label={i.label} on={indicators[i.id]} onToggle={() => toggle(i.id)} />
               ))}
             </ul>
           </section>
         ))}
-        <p className="text-xs text-muted">Periodos fijos por ahora. Los valores aparecen arriba a la izquierda del gráfico.</p>
+        <p className="text-xs text-muted">
+          Toca «?» para saber qué es cada uno. Los valores aparecen arriba a la izquierda del gráfico.
+        </p>
       </div>
     </Sheet>
   );

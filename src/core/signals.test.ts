@@ -218,3 +218,16 @@ describe('series planas y límites (revisión de la PR6)', () => {
     expect(r.unavailable).toContainEqual(expect.objectContaining({ id: 'volume', reason: 'novolume' }));
   });
 });
+
+describe('volumen relativo con velas de distinta duración (bolsa)', () => {
+  it('una vela de media duración con la mitad de volumen es actividad normal, no "poca"', () => {
+    // 1 h normales con volumen 100; la última dura 30 min y tiene 50.
+    const cs = series(up, (i) => (i === up.length - 1 ? 50 : 100));
+    const last = cs[cs.length - 1].time;
+    const durationOf = (t: number) => (t === last ? 1800 : 3600);
+    const sin = readSignals(cs, ctx)!.readings.find((r) => r.id === 'volume')!;
+    const con = readSignals(cs, { ...ctx, durationOf })!.readings.find((r) => r.id === 'volume')!;
+    expect(sin.headline).toBe('Poca actividad en la última vela');
+    expect(con.headline).toBe('Actividad normal en la última vela');
+  });
+});
