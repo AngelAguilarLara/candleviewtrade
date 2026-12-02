@@ -33,8 +33,8 @@ Lectura educativa de indicadores ("Lectura y datos") + "?" en el panel. Detalle 
 ### ✅ PR6b fusionada (2026-12-02, noche)
 Ayudas apilables (`help` en el historial) fuera de las hojas, "?" en línea dentro, Ajustes › Aprende, aviso único, volumen relativo por duración en bolsa intradía. Detalle en `PROGRESO.md`. La rama `backup/pr6a-ayudas-capas` ya está aprovechada (se puede borrar).
 
-### Siguiente: PR5b (Finnhub)
-Ver abajo. Antes, comprobar con una clave real: 1 conexión por clave, forex de OANDA en el WS gratis. **Pedir permiso al usuario** para la cuenta/clave de Finnhub (servicio externo).
+### 🚧 PR5b (Finnhub, precio al segundo) en `feat/pr5b-finnhub`
+Hecha y probada con datos simulados; en revisión antes de fusionar. Divisas por Finnhub → **PR5c** (formato `OANDA:` sin verificar). Pendiente que el usuario cree su clave gratuita para probarla de verdad.
 
 ### Después de la PR6
 
@@ -154,7 +154,7 @@ Después, en Claude Code, basta con decir "sigue con el proyecto". `CLAUDE.md` l
 ## 6. Trampas conocidas
 
 - **Antes de crear una rama, mira `git branch -r` y `gh pr list`**: la PR6 se empezó en paralelo en dos ordenadores porque la rama remota no salía en el `TRASPASO.md` de `main` (lo rehecho quedó en `backup/pr6a-ayudas-capas`).
-- **Panel de navegador de Claude oculto**: el gráfico se queda con ancho 0. El encuadre inicial ya espera a tener ancho.
+- **Panel de navegador de Claude oculto**: `requestAnimationFrame` no se dispara (la app no pinta lo que llega en vivo; las capturas sí fuerzan el pintado) y el gráfico puede quedarse con ancho 0. El encuadre inicial ya espera a tener ancho.
 - **Servidor de Vite colgado** tras cambiar de rama (404 o CSS sin estilos): reiniciarlo.
 - **El panel de navegador de Claude no admite service workers** (falla el registro aunque `/sw.js` dé 200). Para probar la PWA real: `vite preview` (:4173) + **Edge sin ventana con `puppeteer-core`** instalado en una carpeta temporal (no en el repo); `page.setOfflineMode(true)` para "sin red" y `Page.getInstallabilityErrors` (CDP) para la instalabilidad. Para el aviso de versión nueva hay que hacer el build nuevo **con la página abierta** y llamar a `registration.update()`.
 - **Probar bolsa sin clave real**: Edge sin ventana con `page.setRequestInterception(true)` respondiendo a `api.twelvedata.com` (`/api_usage`, `/time_series`, `/quote`) con datos simulados y una clave inventada; `/symbol_search` se deja pasar (no usa clave). Twelve Data tiene una clave pública `demo` (solo AAPL, EUR/USD…) útil con `curl` para ver formatos.

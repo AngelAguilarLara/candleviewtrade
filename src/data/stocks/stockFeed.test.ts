@@ -193,3 +193,65 @@ describe('StockFeed', () => {
     expect(calls).not.toContain('fresh');
   });
 });
+
+describe('StockFeed con precio al segundo (Finnhub simulado)', () => {
+  /** "Finnhub" falso: guarda la función de cada símbolo suscrito. */
+  function fakeLive() {
+    const subs = new Map<string, (t: { s: string; p: number; t: number; v: number }) => void>();
+    const unsub = vi.fn();
+    return {
+      subs,
+      unsub,
+      live: {
+        subscribe: (sym: string, cb: (t: { s: string; p: number; t: number; v: number }) => void) => {
+          subs.set(sym, cb);
+          return () => {
+            subs.delete(sym);
+            unsub(sym);
+          };
+        },
+      },
+    };
+  }
+
+  it('con la bolsa abierta se suscribe; cada operación mueve la vela y pasa a "En vivo"; 60 s de silencio → "Actualizado"', async () => {
+    const f = fakeLive();
+    const fetchSeries = vi.fn(async () => series([c(C1430, 5)]));
+    const { calls, feed } = setup(OPEN, { fetchSeries, live: f.live });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f.subs.has('AAPL')).toBe(true);
+    expect(calls).toContain('status:delayed');
+    calls.length = 0;
+    f.subs.get('AAPL')!({ s: 'AAPL', p: 5.02, t: OPEN + 1000, v: 3 });
+    expect(calls).toContain('candles:1');
+    expect(calls).toContain('status:live');
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect(calls.at(-1)).toBe('status:delayed');
+    feed.stop();
+    expect(f.unsub).toHaveBeenCalledWith('AAPL');
+  });
+
+  it('con "En vivo", Twelve Data se consulta como mucho cada 5 min y pide varias velas', async () => {
+    const f = fakeLive();
+    const fetchSeries = vi.fn(async () => series([c(C1430, 5)]));
+    setup(OPEN, { fetchSeries, live: f.live });
+    await vi.advanceTimersByTimeAsync(0);
+    // Operaciones cada 10 s durante 6 min.
+    for (let i = 1; i <= 36; i++) {
+      f.subs.get('AAPL')!({ s: 'AAPL', p: 5 + i * 0.001, t: Date.now(), v: 1 });
+      await vi.advanceTimersByTimeAsync(10_000);
+    }
+    const polls = fetchSeries.mock.calls.slice(1); // la primera es la carga
+    expect(polls.length).toBeLessThanOrEqual(2);
+    const last = polls.at(-1) as unknown as [string, string, string, string, { outputsize: number }] | undefined;
+    if (last) expect(last[4].outputsize).toBeGreaterThan(2);
+  });
+
+  it('sin clave de Finnhub no se suscribe a nada (como siempre)', async () => {
+    const fetchSeries = vi.fn(async () => series([c(C1430, 5)]));
+    const { calls } = setup(OPEN, { fetchSeries, live: null });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toContain('status:delayed');
+    expect(calls).not.toContain('status:live');
+  });
+});

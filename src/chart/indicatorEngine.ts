@@ -82,19 +82,49 @@ export class IndicatorEngine {
  */
 export function mergeCandles(data: Candle[], incoming: readonly Candle[]): number {
   let first = -1;
+  const mark = (i: number) => {
+    if (first < 0 || i < first) first = i;
+  };
   const sorted = [...incoming].sort((a, b) => a.time - b.time);
   for (const c of sorted) {
     const last = data[data.length - 1];
-    if (last && c.time < last.time) continue;
+    if (last && c.time < last.time) {
+      // Corrección de una vela anterior que ya existe (bolsa: los datos oficiales corrigen la vela
+      // recién cerrada cuando el precio al segundo ya abrió la siguiente). Si no existe, se ignora.
+      const i = indexOfTime(data, c.time);
+      if (i >= 0 && !sameCandle(data[i], c)) {
+        data[i] = c;
+        mark(i);
+      }
+      continue;
+    }
     if (last && c.time === last.time) {
       data[data.length - 1] = c;
-      if (first < 0) first = data.length - 1;
+      mark(data.length - 1);
     } else {
       data.push(c);
-      if (first < 0) first = data.length - 1;
+      mark(data.length - 1);
     }
   }
   return first;
+}
+
+function sameCandle(a: Candle, b: Candle): boolean {
+  return a.open === b.open && a.high === b.high && a.low === b.low && a.close === b.close && a.volume === b.volume;
+}
+
+/** Búsqueda binaria por tiempo (data ordenado). -1 si no está. */
+function indexOfTime(data: readonly Candle[], time: number): number {
+  let lo = 0;
+  let hi = data.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const t = data[mid].time;
+    if (t === time) return mid;
+    if (t < time) lo = mid + 1;
+    else hi = mid - 1;
+  }
+  return -1;
 }
 
 /** Paneles inferiores en orden fijo (RSI y luego MACD): índice de panel de cada uno. */

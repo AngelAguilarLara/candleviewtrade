@@ -4,6 +4,7 @@ import { clearCache as clearIndexedDbCache } from '../../data/cache/db';
 import { promptInstall, useInstallState } from '../../app/pwa';
 import { resetWatchCache, useMarkets } from '../../data/markets';
 import { ConnectKeyCard } from '../keys/ConnectKeyCard';
+import { FinnhubKeyCard } from '../keys/FinnhubKeyCard';
 import { PALETTES, useSettings, type ThemePref } from '../../state/settingsStore';
 import { useToast } from '../../ui/toast';
 import { LearnSection } from '../help/Learn';
@@ -131,6 +132,7 @@ export function SettingsView({ compact = false }: { compact?: boolean }) {
 
       <Section title="Bolsa y divisas">
         <ConnectKeyCard compact />
+        <FinnhubKeyCard />
       </Section>
 
       <Section title="Datos">

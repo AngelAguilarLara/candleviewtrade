@@ -10,6 +10,10 @@ interface KeysState {
   twelveData: string;
   setTwelveData: (k: string) => void;
   clearTwelveData: () => void;
+  /** Opcional: Finnhub da el precio al segundo de bolsa (y quizá divisas) por WebSocket. */
+  finnhub: string;
+  setFinnhub: (k: string) => void;
+  clearFinnhub: () => void;
 }
 
 export const useKeys = create<KeysState>()(
@@ -18,8 +22,17 @@ export const useKeys = create<KeysState>()(
       twelveData: '',
       setTwelveData: (k) => set({ twelveData: k.trim() }),
       clearTwelveData: () => set({ twelveData: '' }),
+      finnhub: '',
+      setFinnhub: (k) => set({ finnhub: k.trim() }),
+      clearFinnhub: () => set({ finnhub: '' }),
     }),
-    { name: 'cvt:keys', version: 1, partialize: (s) => ({ twelveData: s.twelveData }) },
+    {
+      name: 'cvt:keys',
+      version: 2,
+      partialize: (s) => ({ twelveData: s.twelveData, finnhub: s.finnhub }),
+      // v1 solo tenía Twelve Data: se conserva y Finnhub empieza vacía.
+      migrate: (persisted) => ({ finnhub: '', ...((persisted ?? {}) as object) }),
+    },
   ),
 );
 

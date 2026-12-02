@@ -193,7 +193,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     short: 'En bolsa y divisas el precio se consulta cada cierto tiempo (no al segundo), para no gastar las consultas gratis.',
     long:
       'El plan gratuito da un número limitado de consultas al día, así que la app las reparte: el precio se actualiza cada uno o varios minutos. ' +
-      'Las criptomonedas, en cambio, llegan en vivo al momento.',
+      'Las criptomonedas, en cambio, llegan en vivo al momento. Con una segunda clave gratuita (Finnhub, en Ajustes) las acciones de EE. UU. también se mueven al segundo.',
   },
   {
     id: 'heikin-ashi',
@@ -220,7 +220,8 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     term: 'Estado de los datos',
     short: 'Dice si lo que ves llega al momento, se actualiza cada cierto tiempo, está guardado o es de un mercado cerrado.',
     long:
-      '"En vivo": llega al momento (criptomonedas). "Actualizado a las…": se consulta cada cierto tiempo (bolsa y divisas). ' +
+      '"En vivo": llega al momento (criptomonedas, y acciones de EE. UU. si has puesto la clave opcional de Finnhub). ' +
+      '"Actualizado a las…": se consulta cada cierto tiempo (bolsa y divisas). ' +
       '"Cerrado": el mercado no abre ahora y se muestra el último precio. "Sin conexión" o "datos de…": es lo último que se guardó en el dispositivo. ' +
       '"Conectando…" o "Reconectando…": la app está intentando (re)conectar sola. "En pausa" o "Sin consultas hasta…": en bolsa y divisas se han parado las consultas gratuitas ' +
       '(por inactividad o porque se acabaron las del día) y vuelven solas o al tocar.',

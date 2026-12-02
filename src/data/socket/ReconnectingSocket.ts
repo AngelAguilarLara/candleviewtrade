@@ -131,6 +131,18 @@ export class ReconnectingSocket {
     this.retryTimer = this.staleTimer = null;
   }
 
+  /** Envía un mensaje si la conexión está abierta (si no, false: quien llama lo repite al abrir). */
+  send(data: string): boolean {
+    const ws = this.ws;
+    if (!ws || ws.readyState !== this.opts.WebSocketImpl.OPEN) return false;
+    try {
+      ws.send(data);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   close() {
     this.closedByUser = true;
     this.clearTimers();

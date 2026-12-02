@@ -16,6 +16,8 @@ import { useAppStore } from './state/appStore';
 import { marketId, splitMarketId, useWatchlist } from './state/watchlistStore';
 import { useMediaQuery } from './ui/hooks';
 import { ToastHost, useToast } from './ui/toast';
+import { useKeys } from './state/keysStore';
+import { finnhubLive } from './data/stocks/finnhubLive';
 import { HelpSheet } from './features/help/HelpSheet';
 import { isGlossaryId } from './core/glossary';
 import { PwaUpdater } from './app/pwa';
@@ -66,6 +68,10 @@ export default function App() {
   useEffect(() => {
     if (help && !isGlossaryId(help)) closeHelp();
   }, [help]);
+
+  // Clave de Finnhub (precio al segundo, opcional) → conexión compartida de la pestaña.
+  const fhKey = useKeys((s) => s.finnhub);
+  useEffect(() => finnhubLive().setKey(fhKey), [fhKey]);
 
   // Una sola vez: avisar de que lo subrayado se explica al tocarlo (sin tapar hojas abiertas).
   const helpHintSeen = useSettings((s) => s.helpHintSeen);
