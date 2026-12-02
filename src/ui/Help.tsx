@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { glossary, type GlossaryId } from '../core/glossary';
+import { glossary, whatIs, type GlossaryId } from '../core/glossary';
 
 /**
  * "¿Qué es esto?" en línea (toggletip): un "?" que despliega la explicación justo debajo, sin capas
@@ -12,15 +12,20 @@ export function useHelp() {
   return { open, toggle: () => setOpen((o) => !o), id };
 }
 
-export function HelpButton({ open, toggle, id, term }: { open: boolean; toggle: () => void; id: string; term: string }) {
+/**
+ * La pregunta sale del término del glosario al que apunta (no de la etiqueta visible), así el
+ * artículo y el verbo concuerdan: "¿Qué son las bandas de Bollinger?", "¿Qué es el volumen?".
+ */
+export function HelpButton({ open, toggle, id, entry }: { open: boolean; toggle: () => void; id: string; entry: GlossaryId }) {
+  const question = whatIs(glossary(entry).term);
   return (
     <button
       type="button"
       onClick={toggle}
       aria-expanded={open}
       aria-controls={id}
-      aria-label={`¿Qué es ${term}?`}
-      title={`¿Qué es ${term}?`}
+      aria-label={question}
+      title={question}
       // Icono pequeño, zona táctil más grande (márgenes negativos para no mover el texto).
       className={`-my-2 -mr-1 grid size-8 shrink-0 place-items-center rounded-full hover:text-text ${open ? 'text-accent' : 'text-muted'}`}
     >

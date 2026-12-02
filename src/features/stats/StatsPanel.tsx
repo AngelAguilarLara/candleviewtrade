@@ -78,7 +78,7 @@ function Group({ title, help: entry, children }: { title: string; help?: Glossar
     <section aria-label={title}>
       <div className="mb-2 flex items-center gap-1">
         <h4 className="text-[11px] font-semibold tracking-wider text-muted uppercase">{title}</h4>
-        {entry ? <HelpButton {...help} term={title.toLowerCase()} /> : null}
+        {entry ? <HelpButton {...help} entry={entry} /> : null}
       </div>
       {entry ? <HelpText {...help} entry={entry} className="mb-2" /> : null}
       {children}
@@ -93,7 +93,7 @@ function Row({ label, value, hint, help: entry }: { label: string; value: React.
     <div className="flex min-h-7 flex-wrap items-baseline justify-between gap-x-3" title={hint}>
       <dt className="flex items-center gap-1 text-xs text-muted">
         {label}
-        {entry ? <HelpButton {...help} term={label.toLowerCase()} /> : null}
+        {entry ? <HelpButton {...help} entry={entry} /> : null}
       </dt>
       <dd className="num text-right text-[13px] font-medium">{value}</dd>
       {entry ? (

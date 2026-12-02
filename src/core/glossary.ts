@@ -214,3 +214,25 @@ export function searchGlossary(q: string): GlossaryEntry[] {
   const inText = GLOSSARY.filter((e) => !inTerm.includes(e) && norm(`${e.short} ${e.long}`).includes(n));
   return [...inTerm, ...inText];
 }
+
+/** Términos compuestos: la pregunta concuerda en género y número con cada parte. */
+const QUESTION_OVERRIDES: Record<string, string> = {
+  'Apertura y cierre': '¿Qué son la apertura y el cierre?',
+  'Máximo y mínimo': '¿Qué son el máximo y el mínimo?',
+  'Sobrecompra y sobreventa': '¿Qué son la sobrecompra y la sobreventa?',
+  'Heikin-Ashi': '¿Qué es Heikin-Ashi?',
+};
+
+/**
+ * "¿Qué es el RSI?", "¿Qué son las bandas de Bollinger?", "¿Qué es la media móvil?":
+ * artículo y verbo concordados con el término (antes salía "¿Qué es las bandas…?").
+ */
+export function whatIs(term: string): string {
+  const fixed = QUESTION_OVERRIDES[term];
+  if (fixed) return fixed;
+  const t = /^[A-Z]{2,}/.test(term) ? term : term.charAt(0).toLowerCase() + term.slice(1);
+  if (/^(bandas|operaciones)\b/.test(t)) return `¿Qué son las ${t}?`;
+  if (/^datos\b/.test(t)) return `¿Qué son los ${t}?`;
+  if (/^(tendencia|media|vela|mecha|temporalidad|sobrecompra|lectura)\b/.test(t)) return `¿Qué es la ${t}?`;
+  return `¿Qué es el ${t}?`;
+}

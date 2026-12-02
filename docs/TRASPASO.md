@@ -180,6 +180,7 @@ Después, en Claude Code, basta con decir "sigue con el proyecto". `CLAUDE.md` l
 
 ## 6. Trampas conocidas
 
+- **Antes de crear una rama, mira `git branch -r` y `gh pr list`**: la PR6 se empezó en paralelo en dos ordenadores porque la rama remota no salía en el `TRASPASO.md` de `main` (lo rehecho quedó en `backup/pr6a-ayudas-capas`).
 - **Panel de navegador de Claude oculto**: el gráfico se queda con ancho 0. El encuadre inicial ya espera a tener ancho.
 - **Servidor de Vite colgado** tras cambiar de rama (404 o CSS sin estilos): reiniciarlo.
 - **El panel de navegador de Claude no admite service workers** (falla el registro aunque `/sw.js` dé 200). Para probar la PWA real: `vite preview` (:4173) + **Edge sin ventana con `puppeteer-core`** instalado en una carpeta temporal (no en el repo); `page.setOfflineMode(true)` para "sin red" y `Page.getInstallabilityErrors` (CDP) para la instalabilidad. Para el aviso de versión nueva hay que hacer el build nuevo **con la página abierta** y llamar a `registration.update()`.

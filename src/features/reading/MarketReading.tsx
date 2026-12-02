@@ -1,4 +1,4 @@
-import { glossary } from '../../core/glossary';
+import { glossary, whatIs } from '../../core/glossary';
 import { formatCandleTime } from '../../core/format/date';
 import type { Lean, Reading, SignalReport, SummaryLean } from '../../core/signals';
 import { isDailyOrMore, type Timeframe } from '../../core/types';
@@ -59,7 +59,15 @@ export function MarketReading({ timeframe }: { timeframe: Timeframe }) {
   else if (dataAt !== null)
     body = <p className="text-sm text-muted">Sin datos al día: la lectura aparecerá cuando vuelva la conexión.</p>;
   else if (status === 'connecting' || status === 'reconnecting') body = <div className="skeleton h-24 rounded-xl" aria-label="Cargando lectura" />;
-  else body = <p className="text-sm text-muted">{error ? 'No hay datos que leer.' : 'Aún no hay datos que leer.'}</p>;
+  else if (error) body = <p className="text-sm text-muted">No hay datos que leer.</p>;
+  else
+    // Mercado recién listado: aún no ha cerrado ninguna vela de esta temporalidad.
+    body = (
+      <p className="text-sm text-muted">
+        Todavía no ha terminado ninguna vela de {TF_TEXT[timeframe]}: este mercado es muy reciente. Prueba con una
+        temporalidad más corta para ver su lectura.
+      </p>
+    );
 
   return (
     <section aria-labelledby="reading-title" className="flex flex-col gap-3">
@@ -67,7 +75,7 @@ export function MarketReading({ timeframe }: { timeframe: Timeframe }) {
         <h3 id="reading-title" className="text-[11px] font-semibold tracking-wider text-muted uppercase">
           ¿Qué dicen los indicadores?
         </h3>
-        <HelpButton {...help} term="esta lectura" />
+        <HelpButton {...help} entry="senales" />
       </div>
       <HelpText open={help.open} id={help.id} entry="senales" />
 
@@ -165,7 +173,7 @@ function ReadingCard({ r }: { r: Reading }) {
               <span className="transition-transform group-open:rotate-90" aria-hidden>
                 ›
               </span>
-              ¿Cuándo falla? · ¿Qué es {withArticle(g.term)}?
+              ¿Cuándo falla? · {whatIs(g.term)}
             </summary>
             {r.caveat ? (
               <p className="mt-1 leading-relaxed">
@@ -184,10 +192,3 @@ function ReadingCard({ r }: { r: Reading }) {
   );
 }
 
-/** "el RSI", "la media móvil", "las bandas de Bollinger" (para "¿Qué es …?"). */
-function withArticle(term: string): string {
-  const t = /^[A-Z]{2,}/.test(term) ? term : term.charAt(0).toLowerCase() + term.slice(1);
-  if (/^(bandas|operaciones)/.test(t)) return `las ${t}`;
-  if (/^(tendencia|media|vela|mecha|temporalidad|sobrecompra)/.test(t)) return `la ${t}`;
-  return `el ${t}`;
-}

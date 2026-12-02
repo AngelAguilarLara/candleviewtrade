@@ -294,3 +294,20 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
   - botón con bombilla y atajos S/L.
 - Probado en escritorio (1400 px, BTC 1h).
 - **Pausa** a petición del usuario para seguir en otro ordenador. Lo que falta está en `TRASPASO.md` › "PR6 a medias".
+
+### 2026-12-02 (noche, otro ordenador: retomando PR6)
+- "Haz pull y sigue": `main` traía PR4–PR5. Por error no se revisaron las ramas remotas al empezar y se rehizo en paralelo parte de la PR6 (glosario y ayudas con capa apilable en el historial). Al ir a subirla, el push se rechazó porque `feat/pr6-explicado` ya existía en GitHub (commit del usuario de las 15:25, más avanzado: `core/signals.ts`, panel "Lectura y datos", bienvenida). **Se sigue la rama remota**; lo rehecho quedó guardado en la rama `backup/pr6a-ayudas-capas` (subida) por si se quiere reaprovechar: capa `help` apilable en `router.ts` con tests, `HelpLabel`/`HelpSheet`, "Aprende" en Ajustes, aviso único y ayudas en leyenda/cabecera/píldora/hoja de indicadores (encaja con lo previsto para la PR6b).
+- Lección (añadida a TRASPASO › trampas): al retomar, mirar SIEMPRE `git branch -r` y `gh pr list` antes de crear una rama.
+- Hecho sobre la rama remota:
+  - `whatIs(term)` en `core/glossary.ts` (+2 tests): "¿Qué son las bandas de Bollinger?", "¿Qué son la apertura y el cierre?", "¿Qué es Heikin-Ashi?"… Sustituye a `withArticle`.
+  - `HelpButton` recibe `entry` (id del glosario) y formula la pregunta con el término del glosario, no con la etiqueta visible (antes salía "¿Qué es esta lectura?" y, con artículo, "¿Qué es el actividad 24 h?").
+  - Mercado sin ninguna vela cerrada (recién listado): explica "Todavía no ha terminado ninguna vela de 1 día: este mercado es muy reciente…" en vez de "Aún no hay datos que leer".
+- Probado en el navegador:
+  - Móvil 375×812: botón bombilla, hoja "Lectura y datos" con bienvenida, resumen, tarjetas y aviso fijo.
+  - Tablet 900 px: diálogo.
+  - 1m con aviso de ruido; 1S.
+  - Recién listados: ARTYB (7 velas, explica que hacen falta 60) y MON (ninguna cerrada).
+  - Sin red (fetch/WS rotos en la página): "Sin datos al día…" y píldora "Sin conexión · datos de 21:10".
+  - Bolsa y divisas con Twelve Data **simulado** en la propia página (fetch interceptado y clave inventada, borrada después): AAPL con "Actualizado a las…", "hoy" y última vela cerrada correcta; EUR/USD sin lectura ni fila de volumen.
+  - Sin errores de consola.
+- 181 tests; build OK. Pendiente: revisión de código, PR y fusión.
