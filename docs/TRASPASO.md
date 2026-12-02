@@ -8,7 +8,7 @@
 
 ## 1. Estado en una frase
 
-PR1–PR5 están **fusionadas en `main`**: cripto en vivo, PWA sin conexión, estadísticas, y **acciones de EE. UU. y divisas con Twelve Data** (clave gratuita del usuario; 147 tests). Lo siguiente es la **PR6 "Explicado para todos"** (pedida por el usuario) y después la **PR5b** (precio al segundo con Finnhub).
+PR1–PR5 están **fusionadas en `main`** y la **PR6 está a medias** en `feat/pr6-explicado` (ver 2): cripto en vivo, PWA sin conexión, estadísticas, y **acciones de EE. UU. y divisas con Twelve Data** (clave gratuita del usuario; 147 tests). Lo siguiente es la **PR6 "Explicado para todos"** (pedida por el usuario) y después la **PR5b** (precio al segundo con Finnhub).
 
 | PR | Contenido | Estado |
 |---|---|---|
@@ -18,13 +18,52 @@ PR1–PR5 están **fusionadas en `main`**: cripto en vivo, PWA sin conexión, es
 | PR4 | PWA instalable + caché IndexedDB + arranque sin conexión | ✅ `main` (#4) |
 | PR4b | Panel de estadísticas 24 h (≥1200 px; hoja por debajo) + watchlist sin conexión | ✅ `main` |
 | PR5 | Acciones de EE. UU./ETF y divisas con Twelve Data (clave del usuario, consultas repartidas, horario de mercado) | ✅ `main` |
-| **PR6** | **"Explicado para todos": ayudas "¿Qué es esto?" y señales técnicas de posible compra/venta con su porqué (educativas, con aviso)** | ⏭️ **siguiente** (pedido por el usuario) |
+| **PR6** | **"Explicado para todos": lectura educativa de indicadores con su porqué + "?" en los datos** | 🚧 **en curso** en la rama `feat/pr6-explicado` (subida, sin PR) |
 | PR5b | Precio al segundo de bolsa/divisas con Finnhub (segunda clave, opcional) | pendiente |
 | PR5 | Acciones y forex (Twelve Data / Finnhub, con claves del usuario) | pendiente |
 
 ---
 
 ## 2. Lo siguiente que iba a hacer (en orden)
+
+### ⏸️ PR6 a medias (pausa del 2026-12-02): retomar aquí
+Rama **`feat/pr6-explicado`**, subida a GitHub y **sin PR todavía**. Tipos, 179 tests y build en verde.
+
+Las decisiones del crítico y lo recortado a la PR6b están en `PROGRESO.md` › "2026-12-02 (PR6…)".
+
+**Hecho:**
+- `src/core/glossary.ts`: 22 términos en llano.
+- `src/core/candleClosed.ts`: vela cerrada por reloj, con bolsa 1h/1d/1w y festivos.
+- `fillAtr` en `indicators.ts`.
+- `src/core/signals.ts`: `readSignals`, `summarize` por familias y `signalsKey`. Tests: 22, con un control de palabras prohibidas.
+- `ChartController.onTail`.
+- `ChartView`: lectura solo con velas cerradas y datos al día (con la caché no se lee). Guarda el resultado en `liveMarket.signals`.
+- `src/ui/Help.tsx`: "?" desplegable en línea.
+- `src/features/reading/MarketReading.tsx`:
+  - bienvenida una vez (`settingsStore.readingIntroSeen`);
+  - resumen y tarjetas con "¿Cuándo falla? · ¿Qué es…?";
+  - aviso fijo.
+- `StatsPanel`:
+  - pasa a llamarse **"Lectura y datos"**, con la lectura arriba y 320 px de ancho;
+  - "?" en grupos y filas.
+- Botón de la barra con bombilla y el texto "Lectura" desde `sm`.
+- Atajo S o L.
+
+**Probado:** escritorio de 1400 px con BTC en 1h. Funciona.
+
+**Falta:**
+1. Arreglo de texto: "¿Qué es las bandas de Bollinger?" debería ser "¿Qué son…?". Está en `withArticle` de `MarketReading.tsx`, que debe devolver también el verbo.
+2. Probar en el navegador:
+   - móvil (375×812): hoja "Lectura y datos" y botón de la barra con los chips;
+   - 768–1199 px;
+   - 1m (aviso de ruido) y 1S (pocas velas);
+   - un par recién listado;
+   - sin conexión (debe decir "Sin datos al día…");
+   - bolsa y divisas con Twelve Data simulado (script `stocks.mjs` de la sección 6): FX sin lectura de volumen y la bolsa cerrada.
+3. Revisión de código con un agente (opus), aplicar lo que encuentre, `PROGRESO.md`, PR (`--body-file`) y fusión.
+4. Después, la **PR6b**: glosario navegable en Ajustes, popover anclado, "?" en la cabecera, la píldora y la hoja de indicadores, y "Volver a ver la bienvenida".
+
+### Después de la PR6
 
 1. **PR6 "Explicado para todos"** con el ciclo de la sección 3 (requisito "Público" de `CLAUDE.md`): botón "¿Qué es esto?" en cada dato e indicador y un panel de señales técnicas (RSI, medias, MACD, Bollinger, volumen) que explique en llano qué indica cada una y por qué, con su fiabilidad limitada y el aviso de que no es asesoramiento financiero. Nunca "compra ya"/"vende ya".
 2. **PR5b**: Finnhub (WS de operaciones → vela en vivo, segunda clave opcional con beneficio claro "precios al segundo"). Comprobar antes con una clave real: 1 conexión por clave, forex de OANDA en el WS gratis.

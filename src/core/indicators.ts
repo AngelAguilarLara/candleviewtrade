@@ -163,3 +163,26 @@ export function fillHeikinAshi(src: readonly Candle[], out: Candle[], from = 0):
     };
   }
 }
+
+/**
+ * ATR de Wilder(p): rango verdadero medio, en unidades de precio. Sirve para medir "cuánto se mueve
+ * normalmente" y expresar umbrales que valgan igual en 1 m que en 1 semana.
+ */
+export function fillAtr(src: readonly Candle[], out: Series, p = 14, from = 0): void {
+  const n = src.length;
+  out.length = n;
+  const tr = (i: number) => {
+    const c = src[i];
+    if (i === 0) return c.high - c.low;
+    const pc = src[i - 1].close;
+    return Math.max(c.high - c.low, Math.abs(c.high - pc), Math.abs(c.low - pc));
+  };
+  for (let i = Math.max(0, from); i < n; i++) {
+    if (i < p) out[i] = undefined;
+    else if (i === p) {
+      let sum = 0;
+      for (let k = 1; k <= p; k++) sum += tr(k);
+      out[i] = sum / p;
+    } else out[i] = (out[i - 1]! * (p - 1) + tr(i)) / p;
+  }
+}

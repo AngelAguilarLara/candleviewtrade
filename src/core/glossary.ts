@@ -1,0 +1,216 @@
+/**
+ * Glosario en lenguaje llano para la gente que no sabe de bolsa (requisito "Público" de CLAUDE.md).
+ * `short`: lo que cabe en el "?" (1-2 frases). `long`: la explicación completa del glosario.
+ * Describe, nunca aconseja: nada de "compra" ni "vende".
+ */
+export interface GlossaryEntry {
+  id: GlossaryId;
+  term: string;
+  short: string;
+  long: string;
+}
+
+export type GlossaryId =
+  | 'vela'
+  | 'mecha'
+  | 'apertura-cierre'
+  | 'maximo-minimo'
+  | 'volumen'
+  | 'temporalidad'
+  | 'tendencia'
+  | 'media-movil'
+  | 'cruce-medias'
+  | 'rsi'
+  | 'sobrecompra'
+  | 'macd'
+  | 'bollinger'
+  | 'senales'
+  | 'cambio'
+  | 'rango'
+  | 'cierre-anterior'
+  | 'precio-medio'
+  | 'operaciones'
+  | 'divisas'
+  | 'retraso'
+  | 'heikin-ashi';
+
+export const GLOSSARY: readonly GlossaryEntry[] = [
+  {
+    id: 'vela',
+    term: 'Vela',
+    short: 'Cada barra del gráfico resume lo que hizo el precio en un rato: dónde empezó, dónde acabó y hasta dónde llegó.',
+    long:
+      'Cada vela resume un periodo (por ejemplo, una hora). El cuerpo grueso va del precio al que empezó (apertura) al precio al que terminó (cierre). ' +
+      'Si terminó más alto que empezó, se pinta con el color de subida; si terminó más bajo, con el de bajada. Las líneas finas (mechas) marcan el máximo y el mínimo.',
+  },
+  {
+    id: 'mecha',
+    term: 'Mecha',
+    short: 'La línea fina por encima o por debajo de la vela: hasta dónde llegó el precio antes de darse la vuelta.',
+    long:
+      'Una mecha larga por arriba quiere decir que el precio llegó a subir bastante pero luego bajó antes de cerrar la vela. ' +
+      'Una mecha larga por abajo, lo contrario: llegó a bajar mucho y luego se recuperó.',
+  },
+  {
+    id: 'apertura-cierre',
+    term: 'Apertura y cierre',
+    short: 'El primer y el último precio de cada vela.',
+    long: 'La apertura es el precio con el que empieza el periodo de la vela y el cierre, el último. Mientras la vela está en curso, su "cierre" es el precio de ahora mismo y va cambiando.',
+  },
+  {
+    id: 'maximo-minimo',
+    term: 'Máximo y mínimo',
+    short: 'El precio más alto y el más bajo que se alcanzaron en ese periodo.',
+    long: 'En una vela, el máximo y el mínimo son los extremos de sus mechas. En las estadísticas, son el precio más alto y el más bajo del día o de las últimas 24 horas.',
+  },
+  {
+    id: 'volumen',
+    term: 'Volumen',
+    short: 'Cuánto se ha comprado y vendido en ese periodo. Más volumen = más actividad, no más acierto.',
+    long:
+      'Las barritas de abajo del gráfico son el volumen de cada vela: cuántas unidades cambiaron de manos. ' +
+      'Un movimiento con mucho volumen suele considerarse más "serio" que uno con poco, pero no garantiza que continúe. En divisas no hay un volumen centralizado, por eso no se muestra.',
+  },
+  {
+    id: 'temporalidad',
+    term: 'Temporalidad',
+    short: 'Lo que dura cada vela: 15m = 15 minutos, 1h = una hora, 1D = un día, 1S = una semana.',
+    long:
+      'Cambiar la temporalidad es como hacer zoom en el tiempo. En velas de 1 minuto se ve mucho "ruido" (movimientos pequeños sin importancia); en velas diarias o semanales se ve mejor la dirección general. ' +
+      'Una misma moneda puede subir en velas de 1 hora y bajar en velas diarias a la vez.',
+  },
+  {
+    id: 'tendencia',
+    term: 'Tendencia',
+    short: 'La dirección general del precio: subiendo (alcista), bajando (bajista) o de lado (lateral).',
+    long:
+      'Alcista quiere decir que el precio va subiendo con el tiempo y bajista que va bajando. Lateral, que se mueve arriba y abajo sin ir a ningún sitio. ' +
+      'Que haya tendencia no significa que vaya a seguir: las tendencias se acaban, y a menudo sin avisar.',
+  },
+  {
+    id: 'media-movil',
+    term: 'Media móvil',
+    short: 'Una línea con el precio medio de las últimas velas. Suaviza los saltos y siempre va con retraso.',
+    long:
+      'La media de 20 (EMA 20) usa las últimas 20 velas y reacciona rápido; la de 50 (SMA 50) usa 50 y es más lenta. ' +
+      'Si el precio va por encima de su media, ha estado subiendo últimamente; si va por debajo, bajando. Como mira hacia atrás, siempre llega tarde a los cambios.',
+  },
+  {
+    id: 'cruce-medias',
+    term: 'Cruce de medias',
+    short: 'Cuando la media rápida (20) pasa por encima o por debajo de la lenta (50).',
+    long:
+      'Si la media rápida cruza hacia arriba a la lenta, el precio reciente sube más deprisa que el de antes: algunos lo leen como el inicio de una subida. Al revés, como el inicio de una bajada. ' +
+      'Cuando el precio se mueve de lado, las medias se cruzan una y otra vez sin que pase nada: son falsas alarmas muy habituales.',
+  },
+  {
+    id: 'rsi',
+    term: 'RSI',
+    short: 'Un número de 0 a 100 que mide si el precio ha subido o bajado con mucha fuerza últimamente.',
+    long:
+      'El RSI (índice de fuerza relativa) compara las subidas y las bajadas de las últimas 14 velas. Por encima de 70 se dice que hay "sobrecompra" (ha subido muy rápido); por debajo de 30, "sobreventa" (ha bajado muy rápido). ' +
+      'A veces después viene una pausa o un rebote, pero en tendencias fuertes el RSI puede quedarse en esas zonas mucho tiempo mientras el precio sigue en la misma dirección.',
+  },
+  {
+    id: 'sobrecompra',
+    term: 'Sobrecompra y sobreventa',
+    short: 'Cuando el precio ha subido (o bajado) tan rápido que algunos esperan una pausa. Puede durar mucho.',
+    long: 'No quiere decir "caro" ni "barato": solo que el movimiento reciente ha sido muy rápido. En tendencias fuertes, la sobrecompra o la sobreventa pueden durar semanas.',
+  },
+  {
+    id: 'macd',
+    term: 'MACD',
+    short: 'Compara una media rápida y una lenta para ver si el impulso del precio gana o pierde fuerza.',
+    long:
+      'El MACD son dos líneas y unas barras. Cuando la línea principal cruza hacia arriba a la de señal, el impulso se está volviendo a favor de la subida; hacia abajo, a favor de la bajada. ' +
+      'Las barras muestran la distancia entre ambas: si crecen, el impulso se refuerza. Es lento y da muchas falsas alarmas cuando el precio va de lado.',
+  },
+  {
+    id: 'bollinger',
+    term: 'Bandas de Bollinger',
+    short: 'Dos líneas alrededor del precio que marcan su rango "normal". Se ensanchan cuando el precio se mueve mucho.',
+    long:
+      'Las bandas se dibujan a cierta distancia de la media de 20 velas, según cuánto se haya movido el precio. Salir de ellas es poco habitual, pero no quiere decir que el precio vaya a darse la vuelta: en tendencias fuertes puede ir "pegado" a una banda mucho tiempo. ' +
+      'Cuando las bandas se estrechan mucho, el mercado está inusualmente tranquilo, y eso suele preceder a un movimiento fuerte, sin decir hacia dónde.',
+  },
+  {
+    id: 'senales',
+    term: 'Lectura de indicadores',
+    short: 'Un resumen de lo que dicen los indicadores, explicado. Es educativo: no predice el futuro y se equivoca a menudo.',
+    long:
+      'La app mira los indicadores más conocidos sobre las velas ya cerradas y explica en palabras qué suele interpretarse de cada uno, con sus límites. ' +
+      'Los estudios muestran que estas lecturas aciertan poco más que el azar en muchos mercados. Sirven para entender el gráfico, no para decidir qué hacer con tu dinero.',
+  },
+  {
+    id: 'cambio',
+    term: 'Cambio',
+    short: 'Cuánto ha subido o bajado el precio: en cripto, en las últimas 24 horas; en bolsa, desde el cierre del día anterior.',
+    long:
+      'El número va en la moneda del precio y entre paréntesis en porcentaje. En cripto el mercado no cierra nunca, así que se compara con hace exactamente 24 horas. ' +
+      'En bolsa y divisas se compara con el precio al que terminó la sesión anterior.',
+  },
+  {
+    id: 'rango',
+    term: 'Rango',
+    short: 'Entre qué precios se ha movido en el periodo: la barra muestra dónde está ahora entre el mínimo y el máximo.',
+    long: 'Si el punto está cerca del 100 %, el precio está cerca del máximo del periodo; si está cerca del 0 %, cerca del mínimo. Es una foto, no una previsión.',
+  },
+  {
+    id: 'cierre-anterior',
+    term: 'Cierre anterior',
+    short: 'El precio al que terminó la sesión anterior. El cambio de "hoy" se mide desde aquí.',
+    long: 'La bolsa de EE. UU. abre de 15:30 a 22:00 (hora de España, casi todo el año). El cierre anterior es el último precio de la sesión de ayer (o del viernes, si hoy es lunes).',
+  },
+  {
+    id: 'precio-medio',
+    term: 'Precio medio',
+    short: 'El precio medio al que se ha negociado en 24 horas, dando más peso a donde hubo más compraventa.',
+    long:
+      'También se llama VWAP. Si el precio actual está por encima del medio, ahora se paga más que la media del día; si está por debajo, menos. ' +
+      'No dice si algo es caro o barato, solo dónde está el precio respecto a lo que se ha pagado de media.',
+  },
+  {
+    id: 'operaciones',
+    term: 'Operaciones',
+    short: 'Cuántas compraventas se han hecho en las últimas 24 horas.',
+    long: 'Cada vez que alguien compra y otro vende cuenta como una operación. Muchas operaciones indican un mercado con mucha actividad.',
+  },
+  {
+    id: 'divisas',
+    term: 'Par de divisas',
+    short: 'EUR/USD es cuántos dólares cuesta un euro. Si sube, el euro vale más frente al dólar.',
+    long:
+      'En divisas siempre se compara una moneda con otra. En EUR/USD, un precio de 1,08 quiere decir que 1 euro cuesta 1,08 dólares. ' +
+      'El mercado de divisas abre de domingo por la noche a viernes por la noche (hora de España), sin parar entre semana.',
+  },
+  {
+    id: 'retraso',
+    term: 'Datos con retraso',
+    short: 'En bolsa y divisas el precio se consulta cada cierto tiempo (no al segundo), para no gastar las consultas gratis.',
+    long:
+      'El plan gratuito da un número limitado de consultas al día, así que la app las reparte: el precio se actualiza cada uno o varios minutos. ' +
+      'Las criptomonedas, en cambio, llegan en vivo al momento.',
+  },
+  {
+    id: 'heikin-ashi',
+    term: 'Heikin-Ashi',
+    short: 'Velas "suavizadas" que mezclan cada vela con la anterior: se ve mejor la dirección, pero sus precios no son los reales.',
+    long: 'Útiles para ver de un vistazo si hay tendencia. Sus aperturas, máximos, mínimos y cierres son calculados, no los precios reales a los que se negoció.',
+  },
+];
+
+const BY_ID = new Map(GLOSSARY.map((e) => [e.id, e]));
+
+export function glossary(id: GlossaryId): GlossaryEntry {
+  return BY_ID.get(id)!;
+}
+
+/** Búsqueda sin tildes ni mayúsculas en término y textos. */
+export function searchGlossary(q: string): GlossaryEntry[] {
+  const norm = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+  const n = norm(q.trim());
+  if (!n) return [...GLOSSARY];
+  const inTerm = GLOSSARY.filter((e) => norm(e.term).includes(n));
+  const inText = GLOSSARY.filter((e) => !inTerm.includes(e) && norm(`${e.short} ${e.long}`).includes(n));
+  return [...inTerm, ...inText];
+}

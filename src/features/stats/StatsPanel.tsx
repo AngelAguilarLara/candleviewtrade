@@ -6,6 +6,9 @@ import { timeframeSeconds, type Ticker24h, type Timeframe } from '../../core/typ
 import { useLiveMarket } from '../../state/liveMarket';
 import { boardKey, useBoardEntry } from '../../state/marketBoard';
 import { usCandleCloseAt } from '../../core/marketHours';
+import type { GlossaryId } from '../../core/glossary';
+import { HelpButton, HelpText, useHelp } from '../../ui/Help';
+import { MarketReading } from '../reading/MarketReading';
 
 /**
  * Estadísticas de las últimas 24 h del mercado abierto (panel derecho en escritorio ancho u hoja).
@@ -51,7 +54,10 @@ export function StatsContent({ exchange, symbol, timeframe }: { exchange: string
   const crypto = exchange === 'BINANCE';
   const { ticker, savedAt, stale, fromSaved } = useStatsTicker(boardKey(exchange, symbol));
   return (
-    <div className={`flex flex-col gap-5 px-4 pt-1 pb-4 transition-opacity ${stale ? 'opacity-70' : ''}`}>
+    <div className="flex flex-col gap-6 px-4 pt-1 pb-4">
+      <MarketReading timeframe={timeframe} />
+      <div className={`flex flex-col gap-5 transition-opacity ${stale ? 'opacity-70' : ''}`}>
+      <h3 className="-mb-2 text-sm font-semibold tracking-tight">{crypto ? 'Datos de las últimas 24 h' : 'Datos de hoy'}</h3>
       {stale ? (
         <p className="flex items-center gap-1.5 text-xs text-muted" role="status">
           <span className="size-1.5 rounded-full bg-muted" aria-hidden />
@@ -61,24 +67,40 @@ export function StatsContent({ exchange, symbol, timeframe }: { exchange: string
       <RangeGroup ticker={ticker} fromSaved={fromSaved} crypto={crypto} />
       {crypto ? <ActivityGroup ticker={ticker} fromSaved={fromSaved} /> : <DayGroup ticker={ticker} stock={exchange === 'US'} />}
       <CandleGroup timeframe={timeframe} stale={stale} exchange={exchange} />
+      </div>
     </div>
   );
 }
 
-function Group({ title, children }: { title: string; children: React.ReactNode }) {
+function Group({ title, help: entry, children }: { title: string; help?: GlossaryId; children: React.ReactNode }) {
+  const help = useHelp();
   return (
     <section aria-label={title}>
-      <h3 className="mb-2 text-[11px] font-semibold tracking-wider text-muted uppercase">{title}</h3>
+      <div className="mb-2 flex items-center gap-1">
+        <h4 className="text-[11px] font-semibold tracking-wider text-muted uppercase">{title}</h4>
+        {entry ? <HelpButton {...help} term={title.toLowerCase()} /> : null}
+      </div>
+      {entry ? <HelpText {...help} entry={entry} className="mb-2" /> : null}
       {children}
     </section>
   );
 }
 
-function Row({ label, value, hint }: { label: string; value: React.ReactNode; hint?: string }) {
+/** Fila de dato. `help`: "?" que despliega la explicación del glosario debajo (también en táctil). */
+function Row({ label, value, hint, help: entry }: { label: string; value: React.ReactNode; hint?: string; help?: GlossaryId }) {
+  const help = useHelp();
   return (
-    <div className="flex min-h-7 items-baseline justify-between gap-3" title={hint}>
-      <dt className="text-xs text-muted">{label}</dt>
+    <div className="flex min-h-7 flex-wrap items-baseline justify-between gap-x-3" title={hint}>
+      <dt className="flex items-center gap-1 text-xs text-muted">
+        {label}
+        {entry ? <HelpButton {...help} term={label.toLowerCase()} /> : null}
+      </dt>
       <dd className="num text-right text-[13px] font-medium">{value}</dd>
+      {entry ? (
+        <dd className="basis-full">
+          <HelpText {...help} entry={entry} className="my-1" />
+        </dd>
+      ) : null}
     </div>
   );
 }
@@ -93,7 +115,7 @@ function RangeGroup({ ticker, fromSaved, crypto }: { ticker: Ticker24h | null; f
   const waiting = useLiveMarket((s) => s.status === 'connecting' || s.status === 'reconnecting');
   if (!ticker || price === null) {
     return (
-      <Group title={title}>
+      <Group title={title} help="rango">
         {/* Esqueleto solo mientras se espera algo; si no va a llegar (mercado cerrado, sin datos), "—". */}
         {waiting ? <div className="skeleton h-12 rounded-lg" /> : <p className="text-sm text-muted">—</p>}
       </Group>
@@ -102,7 +124,7 @@ function RangeGroup({ ticker, fromSaved, crypto }: { ticker: Ticker24h | null; f
   const pos = rangePosition(price, ticker.low, ticker.high);
   const pct = Math.round(pos * 100);
   return (
-    <Group title={title}>
+    <Group title={title} help="rango">
       <div
         className="relative mt-1 h-1.5 rounded-full bg-surface-2"
         role="img"
@@ -115,7 +137,7 @@ function RangeGroup({ ticker, fromSaved, crypto }: { ticker: Ticker24h | null; f
         />
       </div>
       <dl className="mt-2.5">
-        <Row label="Mínimo" value={formatPriceCompact(ticker.low, precision)} />
+        <Row label="Mínimo" value={formatPriceCompact(ticker.low, precision)} help="maximo-minimo" />
         <Row label="Máximo" value={formatPriceCompact(ticker.high, precision)} />
         <Row label="Posición" value={`${pct} %`} hint={`0 % = en el mínimo ${span}, 100 % = en el máximo`} />
       </dl>
@@ -131,11 +153,12 @@ function DayGroup({ ticker, stock }: { ticker: Ticker24h | null; stock: boolean 
       <dl>
         <Row
           label="Cierre anterior"
+          help="cierre-anterior"
           hint="Precio al que terminó la sesión anterior: el cambio de «hoy» se mide desde aquí"
           value={ticker ? formatPriceCompact(ticker.open, precision) : dash}
         />
         {stock && ticker?.volume !== undefined ? (
-          <Row label="Volumen (títulos)" hint="Cuántas acciones han cambiado de manos hoy" value={formatVolume(ticker.volume)} />
+          <Row label="Volumen (títulos)" help="volumen" hint="Cuántas acciones han cambiado de manos hoy" value={formatVolume(ticker.volume)} />
         ) : null}
       </dl>
     </Group>
@@ -151,11 +174,12 @@ function ActivityGroup({ ticker, fromSaved }: { ticker: Ticker24h | null; fromSa
   return (
     <Group title="Actividad 24 h">
       <dl>
-        <Row label={`Volumen${base ? ` (${base})` : ''}`} value={ticker?.volume !== undefined ? formatVolume(ticker.volume) : dash} />
+        <Row label={`Volumen${base ? ` (${base})` : ''}`} help="volumen" value={ticker?.volume !== undefined ? formatVolume(ticker.volume) : dash} />
         <Row label={`Volumen${quote ? ` (${quote})` : ''}`} value={ticker?.quoteVolume !== undefined ? formatVolume(ticker.quoteVolume) : dash} />
-        <Row label="Operaciones" value={ticker?.count !== undefined ? formatVolume(ticker.count) : dash} />
+        <Row label="Operaciones" help="operaciones" value={ticker?.count !== undefined ? formatVolume(ticker.count) : dash} />
         <Row
           label="Precio medio"
+          help="precio-medio"
           hint="Precio medio ponderado por volumen de las últimas 24 h"
           value={
             ticker?.vwap !== undefined ? (
@@ -183,7 +207,7 @@ function CandleGroup({ timeframe, stale, exchange }: { timeframe: Timeframe; sta
   const hasVolume = useLiveMarket((s) => s.meta?.hasVolume !== false);
   const closed = useLiveMarket((s) => s.status === 'closed');
   return (
-    <Group title="Vela actual">
+    <Group title="Vela actual" help="vela">
       <dl>
         <Row
           label="Cierra en"
@@ -227,21 +251,19 @@ export function StatsPanel({
   onCollapse: () => void;
 }) {
   return (
-    <aside id="stats-panel" aria-label="Estadísticas" className="flex w-[300px] shrink-0 flex-col border-l border-border">
+    <aside id="stats-panel" aria-label="Lectura y datos" className="flex w-[320px] shrink-0 flex-col border-l border-border">
       <div className="flex items-center gap-2 px-4 pt-3 pb-2">
         <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-semibold tracking-tight">Estadísticas</h2>
-          <p className="text-[11px] text-muted">
-            {exchange === 'BINANCE' ? 'Últimas 24 h (ventana móvil)' : 'Hoy (desde el cierre anterior)'}
-          </p>
+          <h2 className="text-sm font-semibold tracking-tight">Lectura y datos</h2>
+          <p className="text-[11px] text-muted">Qué dicen los indicadores, explicado</p>
         </div>
         <button
           type="button"
           onClick={onCollapse}
           aria-expanded="true"
           aria-controls="stats-panel"
-          title="Ocultar estadísticas (S)"
-          aria-label="Ocultar estadísticas"
+          title="Ocultar lectura y datos (S)"
+          aria-label="Ocultar lectura y datos"
           className="grid size-8 place-items-center rounded-lg text-muted hover:bg-surface hover:text-text"
         >
           <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>

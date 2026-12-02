@@ -246,3 +246,51 @@
   10. Textos: abrir gasta 2 consultas (no 1); tras el límite del día se reanuda sola a las 00:00 UTC; con la bolsa cerrada el cambio dice "última sesión", no "hoy".
 - 147 tests, build OK; prueba en Edge repetida sin errores (bolsa y cripto).
 - **PR6 "Explicado para todos"**: botón "¿Qué es esto?" en estadísticas e indicadores, y un panel de **señales técnicas** (RSI, medias, MACD, Bollinger, volumen) que dice en llano qué indica cada uno y por qué, como lectura educativa con su fiabilidad limitada y el aviso de que no es asesoramiento financiero; sin "compra ya"/"vende ya".
+
+### 2026-12-02 (PR6 "Explicado para todos", rama `feat/pr6-explicado`)
+
+Pedida por el usuario: la app la usarán él y sus amigos, sin formación en bolsa. Todo explicado, y "si es oportunidad de compra o de venta y por qué".
+
+**Investigación** (2 subagentes sonnet):
+- `docs/investigacion/senales-tecnicas.md`: reglas, evidencia y fiabilidad.
+- `docs/investigacion/ux-principiantes.md`: toggletips, honestidad y marco MAR/MiFID.
+
+Conclusión: la evidencia es débil (los cruces de MACD en cripto aciertan como el azar). Se presenta como **lectura educativa**, con aviso fijo, y nunca "compra"/"vende".
+
+**Crítico (Plan, opus). Decisiones adoptadas:**
+1. Vela cerrada por reloj, con una regla pura (`core/candleClosed.ts`):
+   - 1w no se cierra al cerrar la bolsa.
+   - La última vela de 1h de bolsa dura 30 min.
+2. **Sin lectura mientras se ven datos de la caché** (`dataAt !== null`): la caché guarda la vela en curso a medias y saldría un cierre falso.
+3. Recalcular en cada volcado del gráfico, con memo por la última vela cerrada. En bolsa, el sondeo corrige la vela anterior.
+4. `ChartController.onClosedBars` en lugar de `snapshot()`, que tiene efectos. No se recalcula al cargar histórico antiguo.
+5. Hasta 1000 velas de calentamiento, para que el RSI coincida con la leyenda. Cada lectura dice qué vela leyó.
+6. Umbrales de tendencia en unidades de **ATR 14** (nuevo `fillAtr`), no en % fijo.
+7. Volumen: solo si `meta.hasVolume !== false` y las 21 velas tienen volumen > 0.
+8. Lecturas sin datos suficientes, agrupadas en una sola línea.
+9. **Sin pestañas ni botón nuevo**:
+   - La lectura es la primera sección del panel/hoja de estadísticas, que pasa a llamarse **"Lectura y datos"**.
+   - Atajo S, más L como alias.
+10. Explicaciones dentro de paneles como desplegables inline (nunca otra hoja: el router solo tiene una capa).
+11. Titulares sin jerga ("El precio lleva tiempo subiendo poco a poco"). El nombre técnico va en gris.
+12. Bienvenida inline una vez (`settingsStore.readingIntroSeen`) y aviso fijo al pie.
+
+**Recortado a PR6b:**
+- Glosario navegable en Ajustes.
+- Popover anclado.
+- "?" en la cabecera, la píldora y la hoja de indicadores.
+- "Volver a ver la bienvenida".
+
+En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sustituye a los `title`, invisibles en táctil.
+
+- `src/core/glossary.ts`: 22 términos en llano (`short` y `long`) y una búsqueda sin tildes.
+- Implementado (sin PR todavía):
+  - `core/candleClosed.ts`, `fillAtr`, `core/signals.ts` (con tests);
+  - `ChartController.onTail`;
+  - lectura en `ChartView`, que guarda el resultado en `liveMarket.signals`;
+  - `ui/Help.tsx`;
+  - `features/reading/MarketReading.tsx`;
+  - panel "Lectura y datos" con "?" en grupos y filas;
+  - botón con bombilla y atajos S/L.
+- Probado en escritorio (1400 px, BTC 1h).
+- **Pausa** a petición del usuario para seguir en otro ordenador. Lo que falta está en `TRASPASO.md` › "PR6 a medias".

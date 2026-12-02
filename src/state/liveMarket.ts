@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import type { Candle, ConnectionStatus, SymbolMeta, Ticker24h } from '../core/types';
 import type { LegendValues } from '../chart/indicatorEngine';
 import type { MarketKind } from '../core/market';
+import type { SignalReport } from '../core/signals';
 
 /**
  * Estado del mercado en vivo, fuera de React/Zustand: se actualiza con cada tick
@@ -27,6 +28,8 @@ export interface LiveMarket {
   nextOpen: number | null;
   /** En pausa por ahorro de consultas: reanudar al tocar la píldora. */
   resume: (() => void) | null;
+  /** Lectura de indicadores sobre las velas cerradas. null = aún no hay (cargando, datos guardados…). */
+  signals: SignalReport | null;
 }
 
 const initial: LiveMarket = {
@@ -43,6 +46,7 @@ const initial: LiveMarket = {
   kind: 'crypto',
   nextOpen: null,
   resume: null,
+  signals: null,
 };
 
 let state: LiveMarket = initial;

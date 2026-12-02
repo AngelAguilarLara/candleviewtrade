@@ -14,6 +14,9 @@ import { useSettings } from '../state/settingsStore';
 import { TIMEFRAMES } from '../core/types';
 import { ChartLegend } from './ChartLegend';
 import { ChartController } from './chartController';
+import { closedCandles } from '../core/candleClosed';
+import { readSignals, signalsKey } from '../core/signals';
+import { timeframeSeconds } from '../core/types';
 
 /** Lo que el gráfico necesita de un feed (Binance o bolsa). */
 interface ChartFeed {
@@ -40,6 +43,8 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
   const containerRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<ChartController | null>(null);
   const feedRef = useRef<ChartFeed | null>(null);
+  /** Lo pone el feed actual: recibe el final de la serie para la lectura de indicadores. */
+  const tailRef = useRef<((tail: readonly Candle[]) => void) | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -52,6 +57,7 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
       onHover: (c) => liveMarket.set({ hover: c }),
       onLegend: (legend) => liveMarket.set({ legend }),
       onScrolledAway: setAway,
+      onTail: (tail) => tailRef.current?.(tail),
       onNeedOlder: (before, gen) => {
         const feed = feedRef.current;
         if (!feed) return ctrl.olderFailed(gen);
@@ -120,6 +126,7 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
       kind,
       nextOpen: null,
       resume: null,
+      signals: null,
     });
     if (needsKey) {
       setLoading(false);
@@ -146,6 +153,30 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
     document.addEventListener('visibilitychange', onHide);
     window.addEventListener('pagehide', save);
 
+    // Lectura de indicadores: solo velas CERRADAS y solo con datos al día (la caché guarda la vela
+    // en curso a medias: leerla daría un cierre falso). Se recalcula solo si cambia la última cerrada.
+    let showingSaved = false;
+    let lastTail: readonly Candle[] = [];
+    let readKey = '';
+    const intervalSec = timeframeSeconds(timeframe);
+    const updateSignals = () => {
+      if (showingSaved) {
+        readKey = '';
+        if (liveMarket.get().signals) liveMarket.set({ signals: null });
+        return;
+      }
+      const closed = closedCandles(lastTail, kind, intervalSec, Date.now() / 1000);
+      const k = signalsKey(closed);
+      if (k === readKey) return;
+      readKey = k;
+      const hasVolume = kind !== 'fx' && liveMarket.get().meta?.hasVolume !== false;
+      liveMarket.set({ signals: readSignals(closed, { hasVolume, timeframe }) });
+    };
+    tailRef.current = (tail) => {
+      lastTail = tail;
+      updateSignals();
+    };
+
     const handlers: StockFeedHandlers = {
         onSource: (h) => liveMarket.set({ source: h.label }),
         onMeta: (meta) => {
@@ -153,6 +184,7 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
           liveMarket.set({ meta });
         },
         onHistory: (candles, info) => {
+          showingSaved = !!info.stale;
           ctrl.setHistory(candles);
           setLoading(false);
           setError(null);
@@ -176,6 +208,12 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
         onFresh: () => {
           const firstFresh = !fresh;
           fresh = true;
+          if (showingSaved) {
+            // Ya al día: aplicar antes lo pendiente (la puesta al día sustituye la vela guardada a medias).
+            showingSaved = false;
+            lastTail = ctrl.snapshot(1001);
+            updateSignals();
+          }
           setError(null);
           liveMarket.set({ dataAt: null, error: null });
           if (firstFresh) save();
@@ -204,6 +242,7 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
       window.removeEventListener('pagehide', save);
       feed.stop();
       if (feedRef.current === feed) feedRef.current = null;
+      tailRef.current = null;
     };
     // La clave solo importa en bolsa: cambiarla en Ajustes no debe reiniciar un gráfico de cripto.
   }, [exchange, symbol, timeframe, retry, needsKey, kind === 'crypto' ? '' : tdKey]);

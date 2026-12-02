@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MacdCalc, RsiCalc, fillBollinger, fillEma, fillHeikinAshi, fillSma, type Series } from './indicators';
+import { MacdCalc, RsiCalc, fillAtr, fillBollinger, fillEma, fillHeikinAshi, fillSma, type Series } from './indicators';
 import type { Candle } from './types';
 
 const close = (n: number, f: (i: number) => number) => Array.from({ length: n }, (_, i) => f(i));
@@ -113,5 +113,26 @@ describe('Heikin-Ashi', () => {
     expect(out[0]).toMatchObject({ open: 11, close: 11, high: 14, low: 8 });
     // close = (12+16+11+15)/4 = 13,5; open = (11+11)/2 = 11
     expect(out[1]).toMatchObject({ open: 11, close: 13.5, high: 16, low: 11, volume: 2 });
+  });
+});
+
+describe('ATR (Wilder)', () => {
+  const k = (h: number, l: number, c: number): Candle => ({ time: 0, open: c, high: h, low: l, close: c, volume: 0 });
+  it('semilla = media del rango verdadero y suavizado de Wilder después', () => {
+    // TR desde la vela 1: max(h-l, |h-cAnt|, |l-cAnt|)
+    const src = [k(10, 8, 9), k(11, 9, 10), k(12, 10, 11), k(15, 11, 14)];
+    const out: Series = [];
+    fillAtr(src, out, 2);
+    // TR1 = 2, TR2 = 2 → ATR[2] = 2; TR3 = max(4, 4, 0) = 4 → ATR[3] = (2·1 + 4)/2 = 3
+    expect(out).toEqual([undefined, undefined, 2, 3]);
+  });
+  it('recálculo desde un índice = recálculo completo', () => {
+    const src = Array.from({ length: 60 }, (_, i) => k(100 + Math.sin(i) * 5 + 2, 100 + Math.sin(i) * 5 - 2, 100 + Math.sin(i) * 5));
+    const full: Series = [];
+    fillAtr(src, full, 14);
+    const inc: Series = [];
+    fillAtr(src.slice(0, 40), inc, 14);
+    fillAtr(src, inc, 14, 39);
+    expect(round(inc)).toEqual(round(full));
   });
 });
