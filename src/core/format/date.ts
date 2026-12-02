@@ -65,14 +65,16 @@ export function formatClock(ms: number): string {
 }
 
 /**
- * Hora de unos datos guardados: "18:42" si son de hoy; si no, "28 nov 18:42".
+ * Hora de unos datos guardados: "18:42" si son de hoy, "ayer 18:42", o "28 nov 18:42".
  * (Unos datos de hace días con solo la hora parecerían de hoy.)
  */
 export function formatDataTime(ms: number, now = Date.now()): string {
   const d = new Date(ms);
+  const same = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
   const today = new Date(now);
-  const sameDay = d.getFullYear() === today.getFullYear() && d.getMonth() === today.getMonth() && d.getDate() === today.getDate();
-  if (sameDay) return formatClock(ms);
+  if (same(d, today)) return formatClock(ms);
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  if (same(d, yesterday)) return `ayer ${formatClock(ms)}`;
   const day = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short' }).format(d).replace('.', '');
   return `${day} ${formatClock(ms)}`;
 }

@@ -7,6 +7,8 @@ import { formatPercent, formatPrice, formatPriceCompact, formatVolume } from '..
 import { formatCandleTime } from '../../core/format/date';
 import { isDailyOrMore, type Timeframe } from '../../core/types';
 import { StatusPill } from './StatusPill';
+import { change24h } from '../../core/stats';
+import { useBoardEntry } from '../../state/marketBoard';
 
 function Arrow({ up }: { up: boolean }) {
   return <span aria-hidden>{up ? '▲' : '▼'}</span>;
@@ -26,7 +28,10 @@ export function PriceHeader({
   onOpenSettings?: () => void;
 }) {
   const meta = useLiveMarket((s) => s.meta);
-  const ticker = useLiveMarket((s) => s.ticker);
+  const liveTicker = useLiveMarket((s) => s.ticker);
+  // Sin conexión el gráfico no trae ticker: de respaldo, el guardado de la watchlist (si es favorito).
+  const saved = useBoardEntry(symbol);
+  const ticker = liveTicker ?? saved.ticker;
   const last = useLiveMarket((s) => s.last);
   const hover = useLiveMarket((s) => s.hover);
   const source = useLiveMarket((s) => s.source);
@@ -34,11 +39,18 @@ export function PriceHeader({
   const precision = meta?.precision ?? 2;
   const price = last?.close ?? ticker?.last ?? null;
 
-  // Destello cuando cambia el precio (como mucho ~2 por segundo).
-  const flash = usePriceFlash(price);
+  // ¿Se enseñan datos guardados? (velas de la caché, o ticker guardado de la watchlist de respaldo)
+  const dataAt = useLiveMarket((s) => s.dataAt);
+  const savedFallback = !liveTicker && saved.ticker !== null && saved.savedAt !== null;
+  const stale = dataAt !== null || savedFallback;
+  // Destello cuando cambia el precio (como mucho ~2 por segundo); nunca sobre datos guardados.
+  const flash = usePriceFlash(price, { armed: !stale });
 
-  const change = ticker && price !== null ? price - ticker.open : null;
-  const changePct = ticker && change !== null && ticker.open ? change / ticker.open : null;
+  // Con el ticker guardado, el % sale de ÉL solo: mezclar su apertura con el precio de otras velas
+  // (guardadas en otro momento, o ya vivas) daría un % inventado.
+  const ch = savedFallback ? change24h(saved.ticker!.last, saved.ticker!.open) : change24h(price, ticker?.open);
+  const change = ch?.abs ?? null;
+  const changePct = ch?.pct ?? null;
   const up = (change ?? 0) >= 0;
 
   const pair = meta ? `${meta.base}/${meta.quote}` : symbol;
@@ -109,7 +121,7 @@ export function PriceHeader({
         {hover ? (
           renderOhlc()
         ) : change !== null && changePct !== null ? (
-          <span className={`num pb-1.5 text-sm font-medium ${up ? 'text-up' : 'text-down'}`}>
+          <span className={`num pb-1.5 text-sm font-medium ${stale ? 'text-muted' : up ? 'text-up' : 'text-down'}`}>
             <Arrow up={up} /> {formatPrice(Math.abs(change), precision)} ({formatPercent(changePct)})
             <span className="ml-1.5 font-normal text-muted">24 h</span>
           </span>

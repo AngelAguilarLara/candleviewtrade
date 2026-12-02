@@ -17,6 +17,8 @@ import { marketId, splitMarketId, useWatchlist } from './state/watchlistStore';
 import { useMediaQuery } from './ui/hooks';
 import { ToastHost } from './ui/toast';
 import { PwaUpdater } from './app/pwa';
+import { StatsContent, StatsPanel } from './features/stats/StatsPanel';
+import { useSettings } from './state/settingsStore';
 
 /** Precarga del catálogo cuando la app ya está pintada y en vivo. */
 const CATALOG_PRELOAD_MS = 5000;
@@ -37,6 +39,11 @@ export default function App() {
   }, [chartRoute?.symbol, chartRoute?.tf]);
 
   const wide = useMediaQuery('(min-width: 768px)');
+  // ≥1200 px hay sitio para el panel de estadísticas fijo; por debajo, se abre como hoja.
+  const xwide = useMediaQuery('(min-width: 1200px)');
+  const statsPanel = useSettings((s) => s.statsPanel);
+  const setStatsPanel = useSettings((s) => s.setStatsPanel);
+  const showStatsPanel = xwide && statsPanel;
   const tab: Tab = route?.view === 'markets' ? 'markets' : route?.view === 'settings' ? 'settings' : 'chart';
   const showMarkets = wide || tab === 'markets';
   const showSettingsScreen = !wide && tab === 'settings';
@@ -63,6 +70,26 @@ export default function App() {
   const volumes = useMarkets((s) => s.volumes);
   const source = useMarkets((s) => s.source);
 
+  // Estadísticas: en ancho se pliega/despliega el panel; si no, hoja.
+  const toggleStats = useCallback(() => {
+    if (window.matchMedia('(min-width: 1200px)').matches) {
+      const s = useSettings.getState();
+      s.setStatsPanel(!s.statsPanel);
+    } else openOverlay('stats');
+  }, []);
+  // Al plegar con el botón del propio panel, ese botón desaparece: el foco pasa al de la barra.
+  const collapseStatsPanel = useCallback(() => {
+    setStatsPanel(false);
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('button[aria-label="Estadísticas 24 h"]')?.focus());
+  }, [setStatsPanel]);
+  // Si la ventana se ensancha con la hoja abierta, el panel aparecería además: cerrar la hoja.
+  useEffect(() => {
+    if (xwide && overlay === 'stats') {
+      closeOverlay();
+      setStatsPanel(true);
+    }
+  }, [xwide, overlay, setStatsPanel]);
+
   const openSearch = useCallback(() => {
     openOverlay('search');
     void ensureCatalog();
@@ -86,11 +113,17 @@ export default function App() {
       } else if (plain && e.key === ',') {
         e.preventDefault();
         openOverlay('settings');
+      } else if (plain && e.key.toLowerCase() === 's') {
+        // Mantener pulsada no abre/cierra en bucle; en estrecho, solo con el gráfico a la vista.
+        if (e.repeat) return;
+        if (!window.matchMedia('(min-width: 768px)').matches && !location.hash.startsWith('#/grafico')) return;
+        e.preventDefault();
+        toggleStats();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [openSearch]);
+  }, [openSearch, toggleStats]);
 
   const goChart = useCallback(
     (id: string, opts: { replace?: boolean; fromMarkets?: boolean } = {}) => {
@@ -165,10 +198,12 @@ export default function App() {
           <div className="min-w-0 flex-1">
             <TimeframeChips value={timeframe} onChange={setTimeframe} />
           </div>
-          <ChartToolButtons onOpen={(w) => openOverlay(w)} />
+          <ChartToolButtons onOpen={(w) => openOverlay(w)} onStats={toggleStats} statsShown={showStatsPanel} />
         </div>
         <ChartView symbol={symbol} timeframe={timeframe} active={!chartHidden} />
       </main>
+
+      {showStatsPanel ? <StatsPanel symbol={symbol} timeframe={timeframe} onCollapse={collapseStatsPanel} /> : null}
 
       {!wide ? <BottomTabs value={tab} onChange={onTab} /> : null}
     </div>
@@ -191,6 +226,11 @@ export default function App() {
 
       {overlay === 'chartType' ? <ChartTypeSheet onClose={closeOverlay} /> : null}
       {overlay === 'indicators' ? <IndicatorsSheet onClose={closeOverlay} /> : null}
+      {overlay === 'stats' && !xwide ? (
+        <Sheet title="Estadísticas · últimas 24 h" onClose={closeOverlay}>
+          <StatsContent symbol={symbol} timeframe={timeframe} />
+        </Sheet>
+      ) : null}
       {settingsDialog ? (
         <Sheet title="Ajustes" onClose={closeSettingsDialog} wide>
           <SettingsView compact />

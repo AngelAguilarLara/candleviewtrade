@@ -8,7 +8,7 @@
 
 ## 1. Estado en una frase
 
-PR1–PR4 están **fusionadas en `main`** (PWA instalable, caché IndexedDB y arranque sin conexión probados en Edge, revisión de código aplicada, 107 tests). Lo siguiente es la **PR4b**.
+PR1–PR4 y PR4b están **fusionadas en `main`** (PWA sin conexión, panel de estadísticas 24 h y watchlist con precios guardados; 118 tests). Lo siguiente es la **PR5** (acciones y forex).
 
 | PR | Contenido | Estado |
 |---|---|---|
@@ -16,22 +16,29 @@ PR1–PR4 están **fusionadas en `main`** (PWA instalable, caché IndexedDB y ar
 | PR2 | Mercados: búsqueda, favoritos con sparklines, pestañas móviles, 3 paneles en escritorio, histórico infinito, enlaces profundos | ✅ `main` (#2) |
 | PR3 | Gráfico: 6 tipos, indicadores (Vol, EMA20, SMA50, BB, RSI, MACD), leyenda, Ajustes, tema claro/oscuro, paletas para daltonismo | ✅ `main` (#3) |
 | PR4 | PWA instalable + caché IndexedDB + arranque sin conexión | ✅ `main` (#4) |
-| **PR4b** | **Panel de estadísticas 24 h en escritorio + watchlist sin conexión** | ⏭️ **siguiente** |
+| PR4b | Panel de estadísticas 24 h (≥1200 px; hoja por debajo) + watchlist sin conexión | ✅ `main` |
+| **PR5** | **Acciones y forex (Twelve Data / Finnhub, con claves del usuario)** | ⏭️ **siguiente** |
 | PR5 | Acciones y forex (Twelve Data / Finnhub, con claves del usuario) | pendiente |
 
 ---
 
 ## 2. Lo siguiente que iba a hacer (en orden)
 
-1. **PR4b** (rama `feat/pr4b-...` desde `main`), con el ciclo de la sección 3:
-   - Panel derecho de estadísticas 24 h en escritorio (recortado de PR2, PR3 y PR4).
-   - Watchlist sin conexión: guardar los últimos precios/sparklines y mostrarlos atenuados con "datos de HH:MM" (ahora sin red sale el esqueleto).
-   - Pendiente menor de PR3: las miniaturas de paleta en Ajustes usan siempre los colores del tema oscuro.
-2. Después, **PR5** (acciones y forex; ver `PLAN.md`). Necesitará claves de API del usuario → pedir permiso.
+1. **PR5** (acciones y forex; ver `PLAN.md`), con el ciclo de la sección 3. Necesitará claves de API del usuario → **pedir permiso** antes de crear cuentas o usar claves.
+2. Pendientes menores:
+   - De PR3: las miniaturas de paleta en Ajustes usan siempre los colores del tema oscuro.
+   - Recortado de PR4b: cambio 7 d (`/api/v3/ticker?windowSize=7d`), tira compacta de estadísticas en móvil, guardar volumen base/operaciones de la watchlist (sin conexión el panel muestra "—").
+   - `formatVolume` en es-ES da "1218,8 M" para miles de millones (sin "mil M").
 
 ### Decisiones pendientes del usuario
 - **Hosting HTTPS**: sin HTTPS no se puede instalar ni probar la PWA en el móvil, porque `http://IP-LAN` es un contexto inseguro. Opciones: Cloudflare Pages o Vercel (gratis, pero hay que crear una cuenta) o GitHub Pages (de pago con el repo privado). **Hay que preguntar antes de crear nada.**
 - **Gestos táctiles** (pellizcar, pulsación larga): pendientes de probar en un móvil real.
+
+### Qué aportó la PR4b
+- `src/features/stats/StatsPanel.tsx`: rango 24 h con barra, actividad (volúmenes, operaciones, precio medio ponderado) y vela actual (cuenta atrás por reloj). A ≥1200 px es un panel fijo plegable (`S` o botón de la barra; `settingsStore.statsPanel`); por debajo, hoja (capa `stats`).
+- El feed del gráfico usa `<sym>@ticker` (precio medio, volumen base, operaciones) y no deja que una foto REST vieja pise al WS.
+- `src/data/watchCache.ts` + `markets.ts`: últimos precios y sparklines de los favoritos en IndexedDB (registro `watch`), pintados al arrancar con su hora y atenuados hasta el primer dato vivo. La watchlist reintenta conectar sola si arrancó sin red.
+- `src/core/stats.ts`: fórmulas comunes (cambio 24 h, posición en el rango, cuenta atrás).
 
 ### Qué aportó la PR4
 - `vite.config.ts`: `vite-plugin-pwa` 2.0 en modo `prompt`, manifest en español y precarga de la "carcasa" de la app. Se desactiva en los tests.

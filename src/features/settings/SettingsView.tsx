@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { forgetBinanceHost } from '../../data/binance/hosts';
 import { clearCache as clearIndexedDbCache } from '../../data/cache/db';
 import { promptInstall, useInstallState } from '../../app/pwa';
-import { useMarkets } from '../../data/markets';
+import { resetWatchCache, useMarkets } from '../../data/markets';
 import { PALETTES, useSettings, type ThemePref } from '../../state/settingsStore';
 import { useToast } from '../../ui/toast';
 
@@ -34,6 +34,7 @@ export function SettingsView({ compact = false }: { compact?: boolean }) {
       /* almacenamiento bloqueado */
     }
     forgetBinanceHost();
+    resetWatchCache(); // antes de vaciar IndexedDB: que el próximo volcado no reescriba lo borrado
     void clearIndexedDbCache();
     setConfirmClear(false);
     show('Caché borrada. Tus favoritos y ajustes se mantienen.');

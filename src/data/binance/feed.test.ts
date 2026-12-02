@@ -150,6 +150,27 @@ describe('BinanceFeed', () => {
     feed.stop();
   });
 
+  it('ticker: llega por @ticker y una foto REST más vieja no pisa la del WS', async () => {
+    let resolveRest: (t: import('../../core/types').Ticker24h) => void = () => {};
+    const onTicker = vi.fn();
+    const { feed, h } = setup({
+      readCache: async () => null,
+      fetchKlines: async () => [c(60)],
+      fetchTicker: () => new Promise((r) => (resolveRest = r)),
+    });
+    h.onTicker = onTicker;
+    for (let i = 0; i < 5; i++) await flush();
+    const ws = FakeWS.instances[0];
+    expect(ws.url).toContain('btcusdt@ticker');
+    const data = { e: '24hrTicker', c: '2', o: '1', h: '3', l: '1', q: '9', v: '4', w: '1.8', n: 7, C: 2000 };
+    ws.onmessage?.({ data: JSON.stringify({ stream: 'btcusdt@ticker', data }) });
+    resolveRest({ last: 1.5, open: 1, high: 3, low: 1, quoteVolume: 8, closeTime: 1000 });
+    await flush();
+    expect(onTicker).toHaveBeenCalledTimes(1);
+    expect(onTicker.mock.calls[0][0]).toMatchObject({ last: 2, vwap: 1.8, count: 7 });
+    feed.stop();
+  });
+
   it('petición colgada: tras el tope de tiempo pasa a "sin conexión", no olvida el host y reintenta', async () => {
     vi.useFakeTimers();
     const forgetHost = vi.fn();

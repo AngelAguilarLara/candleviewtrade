@@ -1,8 +1,10 @@
 import { useSyncExternalStore } from 'react';
-import type { ConnectionStatus, SymbolMeta } from '../core/types';
+import type { ConnectionStatus, SymbolMeta, Ticker24h } from '../core/types';
+import { retryDelay } from './binance/feed';
+import { buildWatchCache, loadWatchCache, saveWatchCache, type WatchCacheEntry } from './watchCache';
 import { marketBoard } from '../state/marketBoard';
 import { loadCatalog } from './binance/catalog';
-import { resolveBinanceHost, type BinanceHost } from './binance/hosts';
+import { knownBinanceHostId, resolveBinanceHost, type BinanceHost } from './binance/hosts';
 import { fetchMarketVolumes, fetchSparkline, fetchTickers } from './binance/rest';
 import { WatchFeed } from './binance/watchFeed';
 
@@ -153,30 +155,127 @@ async function refreshTickers(h: BinanceHost, symbols: string[]) {
   }
 }
 
-function applyTicker(symbol: string, t: NonNullable<ReturnType<typeof marketBoard.get>['ticker']>) {
+/** Sparkline guardada más vieja que esto: al llegar el primer precio vivo se descarta (dibujaría un salto falso). */
+const STALE_SPARK_MS = 2 * 3600_000;
+
+/** ÚNICO punto por el que entra un ticker vivo (WS o REST) de la watchlist. */
+function applyTicker(symbol: string, t: Ticker24h) {
   const cur = marketBoard.get(symbol);
   let spark = cur.spark;
+  // Solo si la sparkline es la guardada (si ya llegó una nueva por REST, `sparkAt` lo sabe).
+  if (cur.savedAt !== null && !sparkAt.has(symbol) && Date.now() - cur.savedAt > STALE_SPARK_MS) spark = null;
   if (spark && spark.length && spark[spark.length - 1] !== t.last) {
     spark = spark.slice();
     spark[spark.length - 1] = t.last;
   }
-  marketBoard.patch(symbol, { ticker: t, spark });
+  marketBoard.patch(symbol, { ticker: t, spark, savedAt: null });
+  liveAt.set(symbol, Date.now());
+  cacheDirty = true;
 }
 
-/** Fija los símbolos vigilados (favoritos + símbolo activo). */
-export async function setWatched(symbols: readonly string[]) {
+// ---------- Caché local de la watchlist (arranque sin conexión) ----------
+
+const liveAt = new Map<string, number>();
+let cached = new Map<string, WatchCacheEntry>();
+let cacheDirty = false;
+let cacheHostId = '';
+const CACHE_FLUSH_MS = 30_000;
+
+/** Al arrancar: pinta los últimos precios guardados (solo donde aún no hay dato vivo). */
+export async function restoreWatchCache() {
+  cached = await loadWatchCache(knownBinanceHostId());
+  for (const [s, e] of cached) {
+    const cur = marketBoard.get(s);
+    if (cur.ticker !== null) continue; // ya llegó el vivo: no pisarlo con lo viejo
+    marketBoard.patch(s, { ticker: e.ticker, spark: cur.spark ?? e.spark, savedAt: e.at });
+  }
+  if (typeof window === 'undefined') return;
+  setInterval(() => void flushWatchCache(), CACHE_FLUSH_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') void flushWatchCache();
+  });
+  window.addEventListener('pagehide', () => void flushWatchCache());
+}
+
+/** "Borrar caché local": olvidar también lo guardado en memoria (si no, el próximo volcado lo reescribiría). */
+export function resetWatchCache() {
+  cached = new Map();
+  cacheDirty = false;
+  flushGen++;
+}
+let flushGen = 0;
+
+/** Vuelca a IndexedDB solo si llegaron precios vivos desde el último volcado. */
+async function flushWatchCache() {
+  if (!cacheDirty) return;
+  cacheDirty = false;
+  const value = buildWatchCache(
+    watched,
+    (s) => {
+      const at = liveAt.get(s);
+      const e = marketBoard.get(s);
+      return at !== undefined && e.ticker && e.savedAt === null ? { ticker: e.ticker, spark: e.spark, at } : null;
+    },
+    cached,
+    cacheHostId,
+  );
+  cached = new Map(Object.entries(value.entries));
+  const gen = flushGen;
+  if (!(await saveWatchCache(value)) && gen === flushGen) cacheDirty = true;
+}
+
+// ---------- Conexión de la watchlist (con reintento si no hay red) ----------
+
+let watchRetryTimer: ReturnType<typeof setTimeout> | null = null;
+let watchRetryAttempt = 0;
+let onlineBound = false;
+/** Símbolos añadidos que aún no tienen ticker/sparkline pedidos (se piden al conseguir host). */
+const pendingAdded = new Set<string>();
+
+function scheduleWatchRetry() {
+  if (watchRetryTimer) return;
+  watchRetryTimer = setTimeout(() => {
+    watchRetryTimer = null;
+    void ensureWatchFeed();
+  }, retryDelay(watchRetryAttempt++));
+  if (!onlineBound && typeof window !== 'undefined') {
+    onlineBound = true;
+    window.addEventListener('online', () => {
+      if (!watchRetryTimer) return;
+      clearTimeout(watchRetryTimer);
+      watchRetryTimer = null;
+      void ensureWatchFeed();
+    });
+  }
+}
+
+/** Fija los símbolos vigilados (los favoritos). */
+export function setWatched(symbols: readonly string[]) {
   const next = new Set(symbols);
-  const added = [...next].filter((s) => !watched.has(s));
+  for (const s of next) if (!watched.has(s)) pendingAdded.add(s);
   watched.clear();
   for (const s of next) watched.add(s);
+  void ensureWatchFeed();
+}
 
+/** Conecta (o actualiza) el WS de la watchlist. Un único bucle de reintento aunque se llame muchas veces. */
+async function ensureWatchFeed() {
   let h: BinanceHost;
   try {
     h = await host();
   } catch {
     set({ watchStatus: 'offline' });
+    scheduleWatchRetry();
     return;
   }
+  watchRetryAttempt = 0;
+  if (watchRetryTimer) {
+    clearTimeout(watchRetryTimer);
+    watchRetryTimer = null;
+  }
+  cacheHostId = h.id;
+  const added = [...pendingAdded].filter((s) => watched.has(s));
+  pendingAdded.clear();
 
   for (const s of added) {
     const meta = getSymbolMeta(s);

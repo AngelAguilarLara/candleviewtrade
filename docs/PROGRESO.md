@@ -4,7 +4,7 @@
 
 ## Estado actual
 
-- **Fase**: PR1–PR4 fusionadas en `main` (PR4 "PWA y resiliencia": https://github.com/AngelAguilarLara/candleviewtrade/pull/4). Siguiente: **PR4b**.
+- **Fase**: PR1–PR4 y PR4b fusionadas en `main` (PR4b: panel de estadísticas 24 h + watchlist sin conexión). Siguiente: **PR5** (acciones y forex).
 - **Flujo de ramas**: rama `feat/...` por PR → `gh pr create --body-file` (en PowerShell 5.1 `--body` rompe las comillas) → `gh pr merge N --squash --delete-branch` → `git checkout main; git pull`.
 - **Plan**: `docs/PLAN.md` (5 PRs). PR1 ✅ · PR2 ✅ Mercados · PR3 Potencia del gráfico · PR4 PWA y resiliencia · PR5 Acciones y forex.
 - **Bloqueos**: ninguno. **Pregunta pendiente al usuario**: hosting HTTPS para probar en el móvil fuera de casa (GitHub Pages con repo privado requiere plan de pago; Cloudflare Pages / Vercel requieren cuenta). Mientras, `npm run dev` + IP local del PC desde el móvil en la misma wifi.
@@ -12,7 +12,7 @@
 ## Siguientes pasos
 
 1. ~~Terminar PR4~~ ✅ (2026-12-02).
-2. PR4b – Panel derecho de estadísticas 24 h en escritorio (recortado de PR2, PR3 y PR4) + watchlist sin conexión (precios guardados atenuados).
+2. ~~PR4b~~ ✅ (2026-12-02). Recortado de ella: cambio 7 d, tira compacta en móvil, volumen base/operaciones en la watchlist sin conexión.
 3. PR5 – Acciones y forex (ver `docs/PLAN.md`).
 4. **Pregunta al usuario**: hosting HTTPS. Sin HTTPS no se puede probar la PWA (instalación, service worker, persistencia) en el móvil: `http://IP-LAN` es contexto inseguro.
 5. Probar gestos en un móvil real.
@@ -167,3 +167,39 @@
   6. (Baja) `this.host` se asignaba antes de cargar → posible mezcla de velas de dos hosts. Ahora se asigna solo tras cargar bien; `fullLoad`/`catchUpFrom` reciben `host` y `signal`.
 - Añadido `<meta name="mobile-web-app-capable">` (Edge avisaba de que el de Apple está obsoleto).
 - 107 tests, build OK, prueba PWA en Edge repetida sin errores de consola (salvo los de red esperados sin conexión).
+- PR4 fusionada (squash `5f6679b`) con el visto bueno del usuario (el permiso automático de Claude Code bloqueó el primer `gh pr merge`).
+
+### 2026-12-02 (PR4b)
+- El usuario aprobó empezar la PR4b. Rama `feat/pr4b-estadisticas-offline` desde `main`.
+- Fallo detectado al leer el código: `markets.setWatched` sale sin reintentar si `host()` falla al arrancar sin red → la watchlist se queda en esqueleto aunque vuelva la red (solo se arregla cambiando los favoritos). Se arregla en esta PR.
+- Lanzada la investigación en paralelo (2 × `general-purpose`/sonnet): datos (ticker 24 h FULL vs MINI, `@ticker` vs `@miniTicker`, ventanas 7 d, guardado de la watchlist en IndexedDB) y UX (panel derecho, datos desactualizados en la lista). Resumen en `docs/investigacion/estadisticas-offline.md`.
+- Crítico `Plan` (opus). Decisiones:
+  - **Watchlist**: `setWatched` solo fija los símbolos; una única `ensureWatchFeed()` con un solo temporizador de reintento (backoff `retryDelay`) y un solo listener `online`.
+  - **Caché de la watchlist**: un registro `watch` en el store `meta` (`{ v, hostId, entries: {sym: {ticker, spark, at}} }`, < 50 favoritos = pocos KB). Lo guardado solo se aplica si la fila aún no tiene dato vivo (la lectura de IDB puede llegar tarde). `at` = hora del último tick vivo de ese símbolo (no la del volcado; lo que sigue guardado conserva su `at`). Volcado cada 30 s solo si hubo ticks vivos, y en `visibilitychange:hidden`/`pagehide`. Se muestra hasta 7 días.
+  - `savedAt` en `BoardEntry` se pone a null en un único sitio (`applyTicker`). Al llegar el primer vivo se descarta la sparkline guardada si tiene > 2 h (si no, el último punto sustituido por el precio vivo dibujaría un salto falso).
+  - Hora relativa: "14:32" (hoy), "ayer 23:58", "28 nov 14:32" (`core/format/date`, con tests).
+  - `usePriceFlash(price, { armed })`: sin destello en el salto de guardado a vivo.
+  - `change24h()` común para fila, cabecera y panel.
+  - **Gráfico**: el feed pasa a `<sym>@ticker` siempre (evento `24hrTicker`, `parseTicker` con test); el ticker REST no pisa uno más reciente del WS (comparar `closeTime`).
+  - **Cuenta atrás** con el reloj (siguiente múltiplo del intervalo; 1S alineado al lunes 00:00 UTC), en un componente hoja con `setTimeout` alineado al segundo. Subcomponentes con selectores primitivos (no suscribir el panel entero a `last`).
+  - **Panel**: sin grupo "Precio" ni OHLCV bajo la cruz (ya están en la cabecera). Grupos: Rango 24 h · Actividad (vol. base, vol. cotización, operaciones, precio medio ponderado y % frente al actual) · Vela (cuenta atrás + volumen). Sin conexión: atenuado si `status !== 'live'` o `dataAt`, respaldo con el ticker guardado de la watchlist (solo favoritos), si no "—".
+  - **Layout**: `useMediaQuery('(min-width:1200px)')`; a ≥1200 px panel de 300 px plegable (`settingsStore.statsPanel`, atajo `S`); por debajo, hoja "Estadísticas" como capa `stats` (se cierra si la ventana pasa de 1200 px). Comprobar que el gráfico no pierde el zoom al cambiar de ancho.
+  - **Recortado**: cambio 7 d, tira compacta en móvil, `v` en la watchlist, transición animada al quitar la atenuación.
+- **Implementado**:
+  - `core/stats.ts` (+5 tests): `change24h`, `rangePosition`, `vwapDiff`, `candleCloseAt` (reloj; 1S al lunes 00:00 UTC), `formatCountdown`. `formatDataTime` con "ayer" (+2 casos, incluido el cambio de año).
+  - `mapping.ts`: `parseTicker` (`24hrTicker`) y `parseRestTicker` (FULL/MINI) (+2 tests). `Ticker24h` con `volume`, `vwap`, `count`, `closeTime` opcionales. Feed del gráfico con `@ticker` y `emitTicker` que descarta fotos REST más viejas (+1 test).
+  - `data/watchCache.ts` (+2 tests: validación/caducidad 7 d, no rejuvenecer, purga). `markets.ts`: `applyTicker` único, `restoreWatchCache()` (llamada en `main.tsx`), volcado cada 30 s / al ocultar / `pagehide`, `ensureWatchFeed` con reintento único.
+  - UI: `WatchRow` guardado (reloj + hora, precio gris, % gris con ▲/▼, sparkline en gris, `aria-label`), `usePriceFlash(price, { armed })`, cabecera con respaldo del ticker guardado (atenuado), `features/stats/StatsPanel.tsx` (Rango 24 h con barra, Actividad, Vela actual con cuenta atrás), botón de estadísticas en la barra del gráfico, atajo `S`, hoja "Estadísticas · últimas 24 h".
+- **Probado**:
+  - Edge sin ventana (puppeteer-core) contra `vite preview`: panel a 1400 px; hoja a 1000 px (con `S`) y en móvil 375×812 (botón); sin errores de consola.
+  - Watchlist sin conexión: tras 33 s con red se guardan los 7 favoritos en IDB; recarga sin red → filas con reloj y "10:05", cabecera con el cambio 24 h guardado atenuado, panel "Sin datos en vivo · datos de 10:05" (volumen base, operaciones y precio medio "—": la watchlist usa miniTicker). Al volver la red, las filas pasan a vivo solas.
+  - Plegar/desplegar con `S` (dev): el gráfico pasa de 800 a 1100 px y conserva el rango visible.
+  - 118 tests, build OK.
+- **Revisión de código** (agente `general-purpose`, opus): sin fallos en el reintento único, la no-pisada del vivo, el no rejuvenecer, `emitTicker`, la cuenta atrás ni los selectores. 6 hallazgos, todos aplicados:
+  1. (Alta) Cabecera/panel mezclaban el precio de las velas con la apertura del ticker guardado (de otro momento) → % y posición inventados, y en color/destello sin marca de guardado. Ahora, con el ticker guardado de respaldo, el % y la posición salen solo de él y todo va atenuado y sin destello.
+  2. (Media) `applyTicker` borraba una sparkline recién bajada si el ticker vivo llegaba después (y no se volvía a pedir en 10 min). Ahora solo descarta la guardada (`!sparkAt.has`); `restoreWatchCache` no pisa una sparkline nueva.
+  3. (Media) "Borrar caché local" dejaba en memoria lo guardado y el siguiente volcado lo reescribía → `resetWatchCache()` antes de vaciar IndexedDB.
+  4. (Baja) El `hostId` guardado no se comprobaba → `usableEntries(…, hostId)` descarta lo de otro exchange (`knownBinanceHostId()`; host desconocido = se acepta) (+test).
+  5. (Baja) Al plegar el panel con su botón se perdía el foco → pasa al botón de estadísticas de la barra.
+  6. (Baja) `S` abría la hoja sobre Mercados/Ajustes en estrecho y alternaba en bucle con la tecla mantenida → ignorado con `e.repeat` y fuera del gráfico.
+- Re-probado en Edge (watchlist sin conexión, panel, hojas): sin errores. 118 tests, build OK.

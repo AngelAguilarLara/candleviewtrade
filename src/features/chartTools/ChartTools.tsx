@@ -41,8 +41,17 @@ const TYPE_HINT: Partial<Record<ChartType, string>> = {
   hollow: 'Subida hueca, bajada rellena',
 };
 
-/** Botones de la barra del gráfico: tipo de gráfico e indicadores. */
-export function ChartToolButtons({ onOpen }: { onOpen: (which: 'chartType' | 'indicators') => void }) {
+/** Botones de la barra del gráfico: tipo de gráfico, indicadores y estadísticas. */
+export function ChartToolButtons({
+  onOpen,
+  onStats,
+  statsShown = false,
+}: {
+  onOpen: (which: 'chartType' | 'indicators') => void;
+  onStats: () => void;
+  /** Panel de estadísticas visible (escritorio ancho): el botón queda marcado. */
+  statsShown?: boolean;
+}) {
   const chartType = useSettings((s) => s.chartType);
   const indicators = useSettings((s) => s.indicators);
   const active = INDICATORS.filter((i) => i.id !== 'volume' && indicators[i.id]).length;
@@ -71,6 +80,21 @@ export function ChartToolButtons({ onOpen }: { onOpen: (which: 'chartType' | 'in
         {active ? (
           <span className="num grid size-4 place-items-center rounded-full bg-accent text-[10px] text-white">{active}</span>
         ) : null}
+      </button>
+      <button
+        type="button"
+        onClick={onStats}
+        title="Estadísticas 24 h (S)"
+        aria-label="Estadísticas 24 h"
+        aria-pressed={statsShown}
+        className={`grid size-9 place-items-center rounded-lg hover:bg-surface-2 hover:text-text ${
+          statsShown ? 'bg-surface-2 text-text' : 'bg-surface text-muted'
+        }`}
+      >
+        <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
+          <path d="M4 20h16" />
+          <path d="M7 16v-5M12 16V6M17 16v-8" strokeWidth="2.2" />
+        </svg>
       </button>
     </div>
   );

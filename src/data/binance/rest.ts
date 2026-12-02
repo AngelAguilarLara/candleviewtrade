@@ -1,6 +1,6 @@
 import type { Candle, SymbolMeta, Timeframe, Ticker24h } from '../../core/types';
 import type { BinanceHost } from './hosts';
-import { parseRestKline, parseSymbolMeta, type RestKline } from './mapping';
+import { parseRestKline, parseRestTicker, parseSymbolMeta, type RestKline, type RestTicker } from './mapping';
 
 async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   const res = await fetch(url, { signal });
@@ -31,12 +31,10 @@ export async function fetchSymbolMeta(host: BinanceHost, symbol: string, signal?
   return parseSymbolMeta(s);
 }
 
+/** Ticker 24 h completo (precio medio ponderado, volumen base, nº de operaciones). Peso 2. */
 export async function fetchTicker24h(host: BinanceHost, symbol: string, signal?: AbortSignal): Promise<Ticker24h> {
-  const t = await getJson<{ lastPrice: string; openPrice: string; highPrice: string; lowPrice: string; quoteVolume: string }>(
-    `${host.rest}/api/v3/ticker/24hr?symbol=${encodeURIComponent(symbol)}`,
-    signal,
-  );
-  return { last: +t.lastPrice, open: +t.openPrice, high: +t.highPrice, low: +t.lowPrice, quoteVolume: +t.quoteVolume };
+  const t = await getJson<RestTicker>(`${host.rest}/api/v3/ticker/24hr?symbol=${encodeURIComponent(symbol)}`, signal);
+  return parseRestTicker(t);
 }
 
 /** Fila de `ticker/24hr?type=MINI`. */
