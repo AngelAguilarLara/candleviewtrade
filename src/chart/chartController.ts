@@ -711,12 +711,15 @@ export class ChartController {
     if (this.destroyed || !this.pending.size) return;
     const items = [...this.pending.values()];
     this.pending.clear();
+    const prevLen = this.data.length;
     const from = mergeCandles(this.data, items);
     if (from < 0) return;
+    // Se ha corregido una vela anterior a la última: lwc solo actualiza la última con update().
+    const rewrote = from < prevLen - 1;
     // Tiempos de las velas nuevas (la actualizada conserva el suyo).
     for (let i = this.times.length; i < this.data.length; i++) this.times.push(this.toChart(this.data[i].time));
     this.engine.compute(this.data, from, this.enabled, this.chartType === 'heikin');
-    if (this.data.length - from > BULK_UPDATE) {
+    if (rewrote || this.data.length - from > BULK_UPDATE) {
       // Puesta al día larga (p. ej. tras horas sin red): un setData por serie en vez de miles de update().
       const ts = this.chart.timeScale();
       const range = this.away ? ts.getVisibleLogicalRange() : null;

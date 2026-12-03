@@ -46,3 +46,33 @@ export function closedCandles<T extends { time: number }>(
   if (!last) return candles;
   return isCandleClosed(kind, intervalSec, last.time, nowSec, marginSec) ? candles : candles.slice(0, -1);
 }
+
+/** Lunes 00:00 UTC de la semana de `t` (el 1-1-1970 fue jueves). */
+function weekStartUtc(t: number): number {
+  const DAY = 86400;
+  const days = Math.floor(t / DAY);
+  const sinceMonday = (days + 3) % 7; // 0 = lunes
+  return (days - sinceMonday) * DAY;
+}
+
+/**
+ * Inicio (s UTC) de la vela en la que cae el instante `t`, alineada como el histórico (Twelve Data):
+ * - Bolsa intradía: anclada a la apertura (9:30 NY + k·intervalo). Fuera de sesión → null (no hay vela).
+ * - Diaria: la fecha a las 00:00 UTC (bolsa: la fecha de Nueva York). Semanal: lunes 00:00 UTC.
+ * - Cripto/divisas intradía: múltiplos exactos del intervalo.
+ */
+export function candleStartAt(kind: MarketKind, intervalSec: number, t: number): number | null {
+  if (intervalSec >= 604800) return weekStartUtc(t);
+  if (intervalSec >= 86400) {
+    if (kind !== 'us') return Math.floor(t / 86400) * 86400;
+    const p = nyParts(t * 1000);
+    if (!usSession(p.y, p.m, p.d)) return null;
+    return Date.UTC(p.y, p.m - 1, p.d) / 1000;
+  }
+  if (kind !== 'us') return Math.floor(t / intervalSec) * intervalSec;
+  const p = nyParts(t * 1000);
+  const s = usSession(p.y, p.m, p.d);
+  if (!s || t * 1000 < s.open || t * 1000 >= s.close) return null;
+  const open = s.open / 1000;
+  return open + Math.floor((t - open) / intervalSec) * intervalSec;
+}

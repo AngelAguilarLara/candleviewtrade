@@ -347,3 +347,42 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
   - Esc en el buscador de Aprende borra la búsqueda sin cerrar Ajustes.
   - `openHelp` solo copia la capa de debajo (no `fromMarkets`/`cvtBase`); ayuda con id inexistente (tras actualizar) → se cierra.
 - 195 tests; build OK; re-probado en el navegador sin errores.
+
+### 2026-12-02 (PR5b "Precio al segundo con Finnhub")
+- PR6b fusionada (#8, squash `43df148`). El usuario aprobó la PR5b. Ramas remotas comprobadas (solo `main` y el respaldo ya aprovechado). Rama `feat/pr5b-finnhub`.
+- Investigación (2 × `general-purpose`/sonnet): `docs/investigacion/finnhub.md` (técnico) y `finnhub-ux.md` (segunda clave opcional, frescura, errores en llano, atribución).
+  - Verificado: el WS gratis transmite acciones de EE. UU., divisas y cripto; 1 conexión por clave; clave mala → 401 en el handshake; CORS solo con `?token=`; `/quote` gratis; velas por REST premium (el histórico sigue en Twelve Data); términos: uso personal y cada usuario con su clave.
+  - **Sin verificar** (hace falta una clave real): 50 símbolos, `OANDA:EUR_USD`, segunda conexión, ETF y pre/post-market, códigos de condición `c`.
+- Hecho: `candleStartAt(kind, intervalo, t)` en `core/candleClosed.ts` (+3 tests): vela de bolsa anclada a 9:30 NY y `null` fuera de sesión; diaria 00:00 UTC; semanal desde el lunes.
+- Crítico `Plan` (opus). Decisiones:
+  - **Recortado: divisas** (`OANDA:` sin verificar) → PR5c. v1 solo acciones de EE. UU.
+  - **Dos cursores** en StockFeed: `current` (lo último de Twelve Data: gobierna sondeo, huecos y `load`) y el estado en vivo (solo pintar). Fusión en un módulo puro `data/stocks/liveMerge.ts` (`applyTrade`, `applyTd`) probado con tablas.
+  - Twelve Data manda en las velas **cerradas**; en la vela en curso: máx./mín. de ambos y el cierre del WS si hubo operaciones. El WS **no toca el volumen** (evita contarlo dos veces).
+  - Filtros de operaciones: fuera de sesión (`marketStatus` abierto en su `t`, también en 1D/1S), `t` > ahora + 5 s, vela anterior a la actual, vela posterior a la del reloj, y precios a > 1 % de la mediana de las 20 últimas aceptadas (las 5 primeras, dentro del rango del día ±2 %). Pendiente: tabla de condiciones `c`.
+  - 'live' solo con la primera operación aceptada y mercado abierto; 60 s sin operaciones → 'delayed'. Con 'live', sondeo cada máx.(cuota, 5 min) pidiendo `ceil(intervalo/tf)+2` velas (≤ 30).
+  - Conexión: una por pestaña visible con Web Locks `steal` (al ocultarse se cierra y se suelta); sin Web Locks, conectar igual. Vigilante 60 s. Cerrar sin suscripciones (30 s) y fuera de horario. Desuscribir con 2 s de retraso; resuscribir todo en cada apertura.
+  - Clave mala/en uso sin código HTTP: 3 cierres seguidos sin abrir → `/quote`: 401/403 = no válida (parar); 200 = en uso en otro sitio (reintentar en 5 min).
+  - La clave nunca en errores ni avisos (`redact`); Chrome sí escribe la URL del WS en su consola local (inevitable, documentado).
+  - El controlador del gráfico acepta correcciones de velas anteriores (Twelve Data corrige la vela recién cerrada cuando el WS ya abrió otra).
+- **Implementado**:
+  - `data/stocks/finnhub.ts` (+4 tests): símbolos (`AAPL`; divisas `OANDA:EUR_USD` preparado pero sin usar), lectura de mensajes del WS (descarta datos raros), `redact` (la clave nunca en textos), `testFinnhubKey` con `/quote`.
+  - `data/stocks/liveMerge.ts` (+8 tests): `applyTrade` y `applyTd` con todas las reglas del crítico.
+  - `data/stocks/finnhubLive.ts` (+8 tests): una conexión por pestaña visible (Web Locks `steal`), suscripciones con contador, baja con 2 s de retraso, cierre a los 30 s sin suscripciones y al ocultarse, diagnóstico de clave mala o en uso en otro sitio, `useFinnhubStatus`.
+  - `ReconnectingSocket.send()` (sin cambiar lo de Binance).
+  - `StockFeed`: dependencia `live`. Con la bolsa abierta se suscribe; cada operación aceptada pinta la vela en curso; "En vivo" y fuente "Twelve Data · Finnhub" mientras llegan; 60 s de silencio → "Actualizado a las…"; sondeo de Twelve Data cada máx.(cuota, 5 min) pidiendo varias velas; ticker como mucho 1/s; baja al salir. +3 tests.
+  - `mergeCandles`/controlador: corrigen una vela anterior existente (repintado con `setAllData`). +1 test.
+  - `keysStore` v2 (`finnhub`, con migración). `FinnhubKeyCard` en Ajustes › Bolsa y divisas: 4 pasos, probar y guardar, clave enmascarada, estado en llano (funcionando, en otra pestaña, en otro dispositivo, rechazada) y quitar con "Deshacer". Glosario `estado` y `retraso` mencionan la clave opcional.
+- Probado en el navegador con Twelve Data y Finnhub **simulados** en la propia página (fetch y WebSocket interceptados, claves inventadas que se borran después): AAPL pasa a "En vivo" con "Twelve Data · Finnhub", se suscribe una vez (clave solo en la URL del WS), el precio se mueve, Twelve Data no se consulta en 8 s, Ajustes dice "Funcionando en esta pestaña", y al quitar la clave vuelve a Twelve Data sin reconectar. Sin errores.
+- Trampa vista: con el panel del navegador oculto, `requestAnimationFrame` no se dispara (aunque `document.visibilityState` diga "visible") → la app no pinta los cambios en vivo; las capturas sí fuerzan el pintado. Comprobar con `__cvt.push` espiado o con capturas.
+- **Pendiente (necesita una clave real del usuario)**: probar 10 min con la bolsa abierta. Sin verificar: límite de 50 símbolos, segunda conexión con la misma clave, ETF y pre/post-market, códigos `c`.
+- 222 tests; build OK.
+- **Revisión de código** (agente `general-purpose`, opus): 11 hallazgos (+3 menores), todos aplicados:
+  - Grave: huecos de velas → una operación solo puede abrir la vela INMEDIATAMENTE siguiente (las que faltan las trae Twelve Data).
+  - Grave: socket "zombi" tras el diagnóstico → `ReconnectingSocket` no reconecta si se cerró a propósito (también desde un aviso de `onState`), y el diagnóstico se lanza fuera del aviso.
+  - Candado: generación por petición (cambiar la clave ya no se roba el candado a sí misma); otro error del candado → conectar sin él; quien perdió el candado estando visible no lo vuelve a robar en cada suscripción (solo al ponerse a la vista).
+  - Diagnóstico no reentrante (`diagnosing`) y desconexión al terminar; `retryTimer` limpio en `setKey`/`dispose`.
+  - StockFeed: sin cuota y con precio al segundo, comprobación al cierre; al callarse con la bolsa cerrada → `enterIdleState` (cerrado, vela final, fuera el WS); al callarse con la bolsa abierta → vuelve YA al ritmo normal; con 'live' el umbral de hueco sigue el ritmo de 5 min (en 1m ya no recarga entera cada sondeo); `/quote` no pisa el último precio en vivo; la cabecera no retrocede a una vela corregida; la vela en vivo anterior conserva sus operaciones si Twelve Data la corrige dentro del margen; pausa por inactividad → fuera el precio al segundo; error de red de Twelve Data con precio al segundo funcionando → no dice "sin conexión"; `stop()` sin avisos tardíos.
+  - +4 tests (226).
+- Re-probado al día siguiente (3 dic, 18:13 UTC, bolsa abierta) con Finnhub y Twelve Data simulados: "En vivo", una suscripción, 2 consultas a Twelve Data, la vela se mueve, sin errores.
+- Bug encontrado en la prueba: el título de la pestaña no se actualizaba con precios que cambian más de una vez por segundo (la espera se reiniciaba con cada cambio). Ahora se actualiza como mucho cada segundo sin atascarse.
+- 226 tests; build OK.

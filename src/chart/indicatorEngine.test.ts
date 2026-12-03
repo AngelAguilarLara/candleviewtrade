@@ -22,10 +22,18 @@ describe('mergeCandles', () => {
     expect(d[1].close).toBe(7);
   });
 
-  it('ignora velas anteriores a la última', () => {
-    const d = [candle(0), candle(1)];
+  it('una vela anterior idéntica o inexistente no cambia nada', () => {
+    const d = [candle(0), candle(2)];
     expect(mergeCandles(d, [candle(0)])).toBe(-1);
+    expect(mergeCandles(d, [candle(1)])).toBe(-1); // no existe: no se inserta en medio
     expect(d).toHaveLength(2);
+  });
+
+  it('corrige una vela anterior existente (datos oficiales tras el precio al segundo)', () => {
+    const d = [candle(0), candle(1), candle(2)];
+    expect(mergeCandles(d, [{ ...candle(1), close: 99, volume: 5 }, { ...candle(2), close: 7 }])).toBe(1);
+    expect(d[1]).toMatchObject({ close: 99, volume: 5 });
+    expect(d[2].close).toBe(7);
   });
 
   it('varias velas nuevas de golpe (pestaña oculta) → desde la primera nueva', () => {

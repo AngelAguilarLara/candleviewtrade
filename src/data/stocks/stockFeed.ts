@@ -6,6 +6,8 @@ import { retryDelay, type FeedHandlers } from '../binance/feed';
 import { validCandles } from '../binance/catchUp';
 import { tdQuota } from './quota';
 import { fetchTdQuote, fetchTdSeries, TdError, tdErrorText, type TdSeries } from './twelveData';
+import { finnhubSymbol, type FinnhubTrade } from './finnhub';
+import { applyTd, applyTrade, emptyLive, type LiveState } from './liveMerge';
 
 /**
  * Bolsa de EE. UU. y divisas con Twelve Data (plan gratuito: 8 consultas/min, 800/día).
@@ -39,6 +41,11 @@ export interface StockFeedDeps {
   now: () => number;
   quota: Pick<typeof tdQuota, 'pollIntervalMs'>;
   isVisible: () => boolean;
+  /**
+   * Precio al segundo (Finnhub, clave opcional). Solo acciones de EE. UU. por ahora (divisas: PR5c).
+   * null = solo Twelve Data, como siempre.
+   */
+  live: { subscribe: (symbol: string, cb: (t: FinnhubTrade) => void) => () => void } | null;
 }
 
 const defaultDeps: StockFeedDeps = {
@@ -48,7 +55,14 @@ const defaultDeps: StockFeedDeps = {
   now: Date.now,
   quota: tdQuota,
   isVisible: () => typeof document === 'undefined' || document.visibilityState === 'visible',
+  live: null,
 };
+
+/** Sin operaciones en este tiempo con la bolsa abierta: se vuelve a "Actualizado a las…". */
+export const LIVE_QUIET_MS = 60_000;
+/** Con precio al segundo, Twelve Data solo confirma velas: como mucho cada 5 min (ahorra consultas). */
+export const LIVE_POLL_MS = 5 * 60_000;
+const TICKER_EVERY_MS = 1000;
 
 export interface StockFeedHandlers extends FeedHandlers {
   /** Mercado cerrado (con la próxima apertura), en pausa (con cómo reanudar) o consultando. */
@@ -76,6 +90,13 @@ export class StockFeed {
   private readonly d: StockFeedDeps;
   private readonly prefix: string;
   private readonly tfSec: number;
+  /** Precio al segundo: lo que se PINTA (el cursor de Twelve Data sigue siendo `current`). */
+  private liveSt: LiveState = emptyLive();
+  private unsubLive: (() => void) | null = null;
+  private liveOn = false;
+  private quietTimer: ReturnType<typeof setTimeout> | null = null;
+  private lastTickerAt = 0;
+  private pollEveryMs = 60_000;
 
   constructor(
     private readonly kind: Exclude<MarketKind, 'crypto'>,
@@ -156,10 +177,12 @@ export class StockFeed {
       if (from && s.candles.length && s.candles[0].time <= from.time) {
         // Continúa la serie que ya se ve, sin hueco.
         this.current = s.candles[s.candles.length - 1];
-        this.h.onCandles?.(s.candles.filter((c) => c.time >= from.time));
+        this.emitTd(s.candles.filter((c) => c.time >= from.time));
       } else if (s.candles.length || !from) {
         this.current = s.candles.at(-1) ?? null;
         this.h.onHistory?.(s.candles, { stale: false });
+        // Nueva base para el precio al segundo.
+        this.liveSt = { ...emptyLive(), recent: this.liveSt.recent, candle: this.current };
       }
       this.hasData = this.hasData || s.candles.length > 0;
       if (!this.hasData) {
@@ -170,7 +193,8 @@ export class StockFeed {
       // Resumen de hoy (cierre anterior, máx./mín.).
       try {
         const t = await this.d.fetchQuote(this.key, this.symbol, signal);
-        if (t && !this.stopped) this.emitTicker(t);
+        // Con precio al segundo, el de /quote va con retraso: se conserva el último en vivo.
+        if (t && !this.stopped) this.emitTicker(this.liveOn && this.ticker ? { ...t, last: this.ticker.last } : t);
       } catch {
         /* sin resumen: la cabecera muestra solo el precio */
       }
@@ -204,6 +228,7 @@ export class StockFeed {
         void this.load();
         return;
       }
+      this.stopLive();
       this.h.onMarket?.({ nextOpen: st.next, resume: null });
       this.h.onStatus?.('closed');
       // Volver a mirar cuando abra (si la app sigue abierta).
@@ -211,24 +236,33 @@ export class StockFeed {
       return;
     }
     this.h.onMarket?.({ nextOpen: null, resume: null });
-    this.h.onStatus?.('delayed');
+    this.h.onStatus?.(this.liveOn ? 'live' : 'delayed');
+    this.startLive();
     this.scheduleNextPoll(st.next);
   }
 
   private scheduleNextPoll(closesAt: number | null) {
-    const every = this.d.quota.pollIntervalMs();
-    if (every === null) {
-      // Quedan pocas consultas: se guardan para abrir gráficos.
+    const quotaEvery = this.d.quota.pollIntervalMs();
+    if (quotaEvery === null) {
+      // Quedan pocas consultas: se guardan para abrir gráficos. Con precio al segundo, este sigue,
+      // pero al cierre hay que volver a mirar (vela final, dejar de seguir el precio).
+      if (this.liveOn) {
+        if (closesAt !== null) this.schedule(Math.max(1000, closesAt - this.d.now() + AFTER_CLOSE_MS), () => this.enterIdleState());
+        return;
+      }
       this.halted = true;
       this.pause();
       return;
     }
+    const every = this.liveOn ? Math.max(quotaEvery, LIVE_POLL_MS) : quotaEvery;
+    this.pollEveryMs = every;
     // Si cierra antes, consultar justo después del cierre (vela final).
     const untilClose = closesAt !== null ? closesAt - this.d.now() + AFTER_CLOSE_MS : Infinity;
     this.schedule(Math.min(every, Math.max(1000, untilClose)), () => void this.poll());
   }
 
   private pause() {
+    this.stopLive();
     this.h.onMarket?.({ nextOpen: null, resume: this.resume });
     this.h.onStatus?.('paused');
   }
@@ -268,16 +302,20 @@ export class StockFeed {
       return;
     }
     // Más de dos velas sin consultar (pestaña oculta, pausa, sin red): 2 velas dejarían un hueco.
-    if (this.current && now / 1000 - this.current.time > 2 * this.tfSec) return this.load();
+    // (Con precio al segundo se consulta cada 5 min: el hueco se mide frente a ese ritmo.)
+    const gapSec = this.liveOn ? Math.max(2 * this.tfSec, this.pollEveryMs / 1000 + this.tfSec) : 2 * this.tfSec;
+    if (this.current && now / 1000 - this.current.time > gapSec) return this.load();
     this.inFlight = true;
     try {
-      const s = await this.d.fetchSeries(this.key, this.symbol, this.kind, this.tf, { outputsize: 2, signal: this.abort.signal });
+      // Con precio al segundo se consulta menos a menudo: se piden todas las velas desde la última consulta.
+      const outputsize = this.liveOn ? Math.min(30, Math.ceil(this.pollEveryMs / 1000 / this.tfSec) + 2) : 2;
+      const s = await this.d.fetchSeries(this.key, this.symbol, this.kind, this.tf, { outputsize, signal: this.abort.signal });
       if (this.stopped) return;
       const fresh = s.candles.filter((c) => !this.current || c.time >= this.current.time);
       if (fresh.length) {
         this.current = fresh[fresh.length - 1];
-        this.h.onCandles?.(fresh);
-        if (this.ticker) {
+        this.emitTd(fresh);
+        if (this.ticker && !this.liveOn) {
           const last = this.current.close;
           this.emitTicker({ ...this.ticker, last, high: Math.max(this.ticker.high, last), low: Math.min(this.ticker.low, last) });
         }
@@ -323,7 +361,8 @@ export class StockFeed {
       }
     }
     // Sin red: reintentar con espera creciente (con la pestaña oculta, se espera a volver).
-    this.h.onStatus?.('offline');
+    // Si el precio al segundo sigue llegando, no hay "sin conexión" que contar.
+    if (!this.liveOn) this.h.onStatus?.('offline');
     if (!this.hasData) this.h.onError?.(tdErrorText(e instanceof TdError ? e : new TdError('network', '')));
     this.schedule(retryDelay(this.retryAttempt++), () => {
       if (this.d.isVisible()) again();
@@ -347,6 +386,87 @@ export class StockFeed {
     void (this.loaded ? this.poll() : this.load());
   };
 
+  // ---------------- precio al segundo (Finnhub)
+
+  /** Velas de Twelve Data → pantalla, combinadas con el precio al segundo si lo hay. */
+  private emitTd(candles: Candle[]) {
+    if (!candles.length) return;
+    if (!this.d.live || this.kind !== 'us') {
+      this.h.onCandles?.(candles);
+      return;
+    }
+    const r = applyTd(this.liveSt, candles, { intervalSec: this.tfSec, nowSec: this.d.now() / 1000 });
+    this.liveSt = r.state;
+    // Si las operaciones ya van por una vela posterior, que sea la última de lo emitido
+    // (si no, la cabecera retrocedería a la vela corregida con el precio retrasado).
+    const lastLive = r.state.candle;
+    const emit = lastLive && r.emit.length && lastLive.time > r.emit[r.emit.length - 1].time ? [...r.emit, lastLive] : r.emit;
+    this.h.onCandles?.(emit);
+  }
+
+  private startLive() {
+    if (this.unsubLive || this.stopped || !this.d.live || this.kind !== 'us' || !this.liveSt.candle) return;
+    this.unsubLive = this.d.live.subscribe(finnhubSymbol('us', this.symbol), this.onTrade);
+  }
+
+  /** Deja de seguir el precio al segundo. Solo apaga: el estado lo pone quien llama (cerrado, pausa, salir). */
+  private stopLive() {
+    this.unsubLive?.();
+    this.unsubLive = null;
+    if (this.quietTimer) clearTimeout(this.quietTimer);
+    this.quietTimer = null;
+    if (this.liveOn) {
+      this.liveOn = false;
+      if (!this.stopped) this.h.onSource?.({ id: TD_HOST_ID as never, label: 'Twelve Data', rest: '', ws: '' });
+    }
+  }
+
+  private onTrade = (t: FinnhubTrade) => {
+    if (this.stopped) return;
+    const now = this.d.now();
+    const r = applyTrade(this.liveSt, t, {
+      intervalSec: this.tfSec,
+      nowSec: now / 1000,
+      isOpenAt: (x) => marketStatus('us', x * 1000).open,
+      dayRange: this.ticker ? { low: this.ticker.low, high: this.ticker.high } : null,
+    });
+    this.liveSt = r.state;
+    if (!r.emit) return;
+    this.h.onCandles?.([r.emit]);
+    if (this.ticker && now - this.lastTickerAt >= TICKER_EVERY_MS) {
+      this.lastTickerAt = now;
+      const last = r.emit.close;
+      this.emitTicker({ ...this.ticker, last, high: Math.max(this.ticker.high, last), low: Math.min(this.ticker.low, last) });
+    }
+    if (this.liveOn) this.h.onStatus?.('live');
+    else this.setLive(true);
+    if (this.quietTimer) clearTimeout(this.quietTimer);
+    this.quietTimer = setTimeout(() => {
+      this.quietTimer = null;
+      this.setLive(false);
+    }, LIVE_QUIET_MS);
+  };
+
+  /** "En vivo" solo mientras llegan operaciones aceptadas (nunca por tener la conexión abierta). */
+  private setLive(on: boolean) {
+    if (on === this.liveOn) return;
+    this.liveOn = on;
+    this.h.onSource?.({ id: TD_HOST_ID as never, label: on ? 'Twelve Data · Finnhub' : 'Twelve Data', rest: '', ws: '' });
+    if (this.stopped) return;
+    const st = marketStatus(this.kind, this.d.now());
+    if (!st.open) {
+      // Se calló porque la bolsa ha cerrado: estado "cerrado", vela final y dejar de seguir el precio.
+      if (!on && !this.inFlight) this.enterIdleState();
+      return;
+    }
+    if (on) this.h.onStatus?.('live');
+    else if (!this.halted) {
+      this.h.onStatus?.('delayed');
+      // Se calló el precio al segundo: volver YA al ritmo normal de Twelve Data (no esperar al de 5 min).
+      if (!this.inFlight) this.scheduleNextPoll(st.next);
+    }
+  }
+
   /** El histórico hacia atrás de bolsa queda para otra PR: lista vacía = no hay más. */
   async loadOlder(): Promise<Candle[]> {
     return [];
@@ -358,6 +478,7 @@ export class StockFeed {
 
   stop() {
     this.stopped = true;
+    this.stopLive();
     this.abort.abort();
     if (this.timer) clearTimeout(this.timer);
     this.stopWaitingInteraction();

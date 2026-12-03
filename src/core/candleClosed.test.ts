@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { candleEndsAt, closedCandles, isCandleClosed } from './candleClosed';
+import { candleEndsAt, candleStartAt, closedCandles, isCandleClosed } from './candleClosed';
 
 const s = (iso: string) => Date.parse(iso) / 1000;
 const H = 3600;
@@ -67,5 +67,25 @@ describe('margen para datos que llegan tarde', () => {
     expect(closedCandles(c, 'crypto', 3600, 7200)).toHaveLength(2);
     expect(closedCandles(c, 'crypto', 3600, 7200, 90)).toHaveLength(1);
     expect(closedCandles(c, 'crypto', 3600, 7290, 90)).toHaveLength(2);
+  });
+});
+
+describe('candleStartAt (en qué vela cae una operación)', () => {
+  it('bolsa 1h: anclada a las 9:30 NY; fuera de sesión no hay vela', () => {
+    expect(candleStartAt('us', H, s('2026-12-02T15:10:00Z'))).toBe(s('2026-12-02T14:30:00Z')); // 10:10 NY
+    expect(candleStartAt('us', H, s('2026-12-02T20:45:00Z'))).toBe(s('2026-12-02T20:30:00Z')); // última, corta
+    expect(candleStartAt('us', H, s('2026-12-02T21:05:00Z'))).toBeNull(); // 16:05 NY: cerrada
+    expect(candleStartAt('us', H, s('2026-12-05T15:00:00Z'))).toBeNull(); // sábado
+  });
+
+  it('diaria y semanal como Twelve Data (00:00 UTC; semana desde el lunes)', () => {
+    expect(candleStartAt('us', D, s('2026-12-02T20:00:00Z'))).toBe(s('2026-12-02T00:00:00Z'));
+    expect(candleStartAt('fx', D, s('2026-12-02T23:30:00Z'))).toBe(s('2026-12-02T00:00:00Z'));
+    expect(candleStartAt('us', W, s('2026-12-03T15:00:00Z'))).toBe(s('2026-11-30T00:00:00Z')); // jueves → lunes 30
+    expect(candleStartAt('fx', W, s('2026-11-30T00:00:00Z'))).toBe(s('2026-11-30T00:00:00Z'));
+  });
+
+  it('divisas intradía: múltiplos del intervalo', () => {
+    expect(candleStartAt('fx', 15 * 60, s('2026-12-02T10:07:30Z'))).toBe(s('2026-12-02T10:00:00Z'));
   });
 });

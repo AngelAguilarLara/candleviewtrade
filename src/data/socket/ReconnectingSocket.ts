@@ -49,6 +49,8 @@ export class ReconnectingSocket {
   }
 
   private connect() {
+    // Puede que se haya cerrado a propósito mientras esperaba (p. ej. desde un aviso de onState).
+    if (this.closedByUser) return;
     this.clearTimers();
     this.setState(this.hadConnection ? 'reconnecting' : 'connecting');
     const ws = new this.opts.WebSocketImpl(this.opts.url);
@@ -88,6 +90,7 @@ export class ReconnectingSocket {
     if (this.closedByUser) return;
     this.clearTimers();
     this.setState('reconnecting');
+    if (this.closedByUser) return; // quien escucha onState lo ha cerrado
     const delay = backoffDelay(this.attempt++, this.opts.maxDelayMs);
     this.retryTimer = setTimeout(() => this.connect(), delay);
   }
@@ -129,6 +132,18 @@ export class ReconnectingSocket {
     if (this.retryTimer) clearTimeout(this.retryTimer);
     if (this.staleTimer) clearTimeout(this.staleTimer);
     this.retryTimer = this.staleTimer = null;
+  }
+
+  /** Envía un mensaje si la conexión está abierta (si no, false: quien llama lo repite al abrir). */
+  send(data: string): boolean {
+    const ws = this.ws;
+    if (!ws || ws.readyState !== this.opts.WebSocketImpl.OPEN) return false;
+    try {
+      ws.send(data);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   close() {

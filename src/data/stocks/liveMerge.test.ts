@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest';
+import { marketStatus } from '../../core/marketHours';
+import type { Candle } from '../../core/types';
+import { applyTd, applyTrade, emptyLive, type LiveState, type TradeCtx } from './liveMerge';
+
+const s = (iso: string) => Date.parse(iso) / 1000;
+const H = 3600;
+const c = (time: number, close = 100, extra: Partial<Candle> = {}): Candle => ({ time, open: 100, high: 101, low: 99, close, volume: 1000, ...extra });
+
+// Miércoles 2 dic 2026 (invierno: NY = UTC−5). Vela de 1h de las 10:30 NY = 15:30 UTC.
+const C1030 = s('2026-12-02T15:30:00Z');
+const ctx = (nowIso: string, extra: Partial<TradeCtx> = {}): TradeCtx => ({
+  intervalSec: H,
+  nowSec: s(nowIso),
+  isOpenAt: (t) => marketStatus('us', t * 1000).open,
+  ...extra,
+});
+const base = (candle: Candle | null = c(C1030)): LiveState => ({ ...emptyLive(), candle });
+const trade = (iso: string, p: number) => ({ p, t: s(iso) * 1000 });
+
+describe('applyTrade', () => {
+  it('mueve máximo, mínimo y cierre de la vela en curso, pero no el volumen', () => {
+    const r = applyTrade(base(), trade('2026-12-02T15:45:00Z', 101.5), ctx('2026-12-02T15:45:01Z'));
+    expect(r.emit).toEqual({ ...c(C1030), high: 101.5, close: 101.5 });
+    expect(r.state.traded).toBe(true);
+  });
+
+  it('abre la vela siguiente al pasar la hora (anclada a la sesión)', () => {
+    const r = applyTrade(base(), trade('2026-12-02T16:30:05Z', 100.2), ctx('2026-12-02T16:30:06Z'));
+    expect(r.emit).toEqual({ time: s('2026-12-02T16:30:00Z'), open: 100.2, high: 100.2, low: 100.2, close: 100.2, volume: 0 });
+  });
+
+  it('descarta: pre-market, futuro, vela cerrada (print tardío), sin base', () => {
+    expect(applyTrade(base(), trade('2026-12-02T13:00:00Z', 100), ctx('2026-12-02T15:45:00Z')).emit).toBeNull(); // 8:00 NY
+    expect(applyTrade(base(), trade('2026-12-02T15:46:00Z', 100), ctx('2026-12-02T15:45:00Z')).emit).toBeNull(); // +60 s
+    const prev = base(c(s('2026-12-02T14:30:00Z')));
+    expect(applyTrade(prev, trade('2026-12-02T15:29:59Z', 100), ctx('2026-12-02T15:31:00Z')).emit).toBeNull(); // cerrada hace 61 s
+    expect(applyTrade(base(null), trade('2026-12-02T15:45:00Z', 100), ctx('2026-12-02T15:45:01Z')).emit).toBeNull();
+  });
+
+  it('diaria: las operaciones de post-market no entran en la vela del día', () => {
+    const day = base(c(s('2026-12-02T00:00:00Z')));
+    const k = { ...ctx('2026-12-02T22:30:00Z'), intervalSec: 86400 };
+    expect(applyTrade(day, trade('2026-12-02T22:29:00Z', 120), k).emit).toBeNull(); // 17:29 NY
+    const k2 = { ...ctx('2026-12-02T18:00:00Z'), intervalSec: 86400 };
+    expect(applyTrade(day, trade('2026-12-02T18:00:00Z', 100.5), k2).emit?.close).toBe(100.5);
+  });
+
+  it('descarta precios raros (> 1 % de la mediana) y, al principio, fuera del rango del día', () => {
+    let st = base();
+    const k = ctx('2026-12-02T15:50:00Z', { dayRange: { low: 99, high: 101 } });
+    expect(applyTrade(st, trade('2026-12-02T15:40:00Z', 110), k).emit).toBeNull(); // fuera de 99–101 ±2 %
+    for (const p of [100, 100.1, 99.9, 100.2, 100]) st = applyTrade(st, trade('2026-12-02T15:40:00Z', p), k).state;
+    expect(applyTrade(st, trade('2026-12-02T15:41:00Z', 101.5), k).emit).toBeNull(); // +1,5 %
+    expect(applyTrade(st, trade('2026-12-02T15:41:00Z', 100.6), k).emit?.close).toBe(100.6);
+  });
+});
+
+describe('applyTd', () => {
+  it('en la vela en curso combina: máx./mín. de ambos y el cierre de las operaciones', () => {
+    const live: LiveState = { ...base(c(C1030, 100.8, { high: 102 })), traded: true };
+    const td = c(C1030, 100.3, { high: 101.2, low: 98.5, volume: 5000 });
+    const r = applyTd(live, [td], { intervalSec: H, nowSec: s('2026-12-02T15:50:00Z') });
+    expect(r.emit).toEqual([{ ...td, high: 102, low: 98.5, close: 100.8 }]);
+    expect(r.emit[0].volume).toBe(5000); // el volumen siempre el oficial
+  });
+
+  it('en una vela cerrada manda Twelve Data, y corrige la anterior sin mover la en curso', () => {
+    const next = s('2026-12-02T16:30:00Z');
+    const live: LiveState = { ...base(c(next, 100.4)), traded: true };
+    const tdPrev = c(C1030, 100.1, { volume: 9000 });
+    const r = applyTd(live, [tdPrev], { intervalSec: H, nowSec: s('2026-12-02T16:35:00Z') });
+    expect(r.emit).toEqual([tdPrev]);
+    expect(r.state.candle?.time).toBe(next);
+    expect(r.state.traded).toBe(true);
+  });
+
+  it('si Twelve Data trae una vela posterior, pasa a ser la base y se olvidan las operaciones', () => {
+    const r = applyTd(base(), [c(C1030), c(s('2026-12-02T16:30:00Z'), 101)], { intervalSec: H, nowSec: s('2026-12-02T16:40:00Z') });
+    expect(r.state.candle?.time).toBe(s('2026-12-02T16:30:00Z'));
+    expect(r.state.traded).toBe(false);
+  });
+});
+
+describe('revisión: huecos y vela anterior', () => {
+  it('no abre una vela lejana (faltan velas en medio: las trae Twelve Data)', () => {
+    // Base: vela de las 9:30 NY; operación a las 12:10 NY (3 velas después) → se descarta.
+    const r = applyTrade(base(c(s('2026-12-02T14:30:00Z'))), trade('2026-12-02T17:10:00Z', 100), ctx('2026-12-02T17:10:01Z'));
+    expect(r.emit).toBeNull();
+  });
+
+  it('Twelve Data corrige la vela anterior dentro del margen: conserva sus operaciones', () => {
+    // Operaciones en la de 10:30 NY; a las 11:30:05 se abre la de 11:30 (la anterior aún en margen de 15 s).
+    let st = base();
+    st = applyTrade(st, trade('2026-12-02T16:29:50Z', 103), ctx('2026-12-02T16:29:51Z')).state;
+    st = applyTrade(st, trade('2026-12-02T16:30:05Z', 102.9), ctx('2026-12-02T16:30:06Z')).state;
+    expect(st.prev?.time).toBe(C1030);
+    const td = c(C1030, 100.5, { high: 101 });
+    const r = applyTd(st, [td], { intervalSec: H, nowSec: s('2026-12-02T16:30:10Z') });
+    expect(r.emit[0]).toMatchObject({ close: 103, high: 103 });
+    expect(r.state.candle?.time).toBe(s('2026-12-02T16:30:00Z'));
+  });
+});

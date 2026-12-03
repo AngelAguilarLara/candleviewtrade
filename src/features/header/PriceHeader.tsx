@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useLiveMarket } from '../../state/liveMarket';
 import { marketId } from '../../state/watchlistStore';
 import { usePriceFlash } from '../../ui/hooks';
@@ -62,15 +62,20 @@ export function PriceHeader({
   // Acciones: solo el código (AAPL); cripto y divisas: el par.
   const pair = exchange === 'US' ? symbol : meta && meta.symbol === symbol ? `${meta.base}/${meta.quote}` : symbol;
 
-  // Título de la pestaña con el precio (como mucho una vez por segundo).
+  // Título de la pestaña con el precio: como mucho una vez por segundo, pero SIN atascarse cuando el
+  // precio cambia más a menudo (antes cada cambio reiniciaba la espera y el título no se actualizaba nunca).
+  const titleAt = useRef(0);
   useEffect(() => {
-    const id = setTimeout(() => {
+    const write = () => {
+      titleAt.current = Date.now();
       if (price === null) document.title = 'CandleViewTrade';
       else {
         const pctTxt = changePct !== null ? ` ${changePct >= 0 ? '▲' : '▼'} ${formatPercent(changePct)}` : '';
         document.title = `${meta?.base ?? symbol} ${formatPriceCompact(price, precision)}${pctTxt} · CandleViewTrade`;
       }
-    }, 1000);
+    };
+    const wait = 1000 - (Date.now() - titleAt.current);
+    const id = setTimeout(write, Math.max(0, wait));
     return () => clearTimeout(id);
   }, [price, changePct, meta, symbol, precision]);
 

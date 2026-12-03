@@ -5,6 +5,7 @@ import { BinanceFeed } from '../data/binance/feed';
 import { applyExternalTicker, getSymbolMeta } from '../data/markets';
 import { StockFeed, type StockFeedHandlers } from '../data/stocks/stockFeed';
 import { useKeys } from '../state/keysStore';
+import { finnhubLive } from '../data/stocks/finnhubLive';
 import { marketId } from '../state/watchlistStore';
 import { ConnectKeyCard } from '../features/keys/ConnectKeyCard';
 import { MAX_CANDLES, seriesKey, writeSeries } from '../data/cache/db';
@@ -38,6 +39,7 @@ interface Props {
 export function ChartView({ exchange, symbol, timeframe, active = true }: Props) {
   const kind = kindOfExchange(exchange) ?? 'crypto';
   const tdKey = useKeys((s) => s.twelveData);
+  const fhKey = useKeys((s) => s.finnhub);
   // Bolsa y divisas necesitan la clave gratuita del usuario: sin ella, la tarjeta para conectarla.
   const needsKey = kind !== 'crypto' && !tdKey;
   const containerRef = useRef<HTMLDivElement>(null);
@@ -257,7 +259,10 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
     const feed: ChartFeed =
       kind === 'crypto'
         ? new BinanceFeed(symbol, timeframe, handlers, knownMeta)
-        : new StockFeed(kind, symbol, timeframe, tdKey, handlers);
+        : new StockFeed(kind, symbol, timeframe, tdKey, handlers, {
+            // Precio al segundo (opcional): solo acciones de EE. UU. con la clave de Finnhub.
+            live: kind === 'us' && fhKey ? finnhubLive() : null,
+          });
     feedRef.current = feed;
     return () => {
       save();
@@ -269,7 +274,7 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
       if (closeTimer) clearTimeout(closeTimer);
     };
     // La clave solo importa en bolsa: cambiarla en Ajustes no debe reiniciar un gráfico de cripto.
-  }, [exchange, symbol, timeframe, retry, needsKey, kind === 'crypto' ? '' : tdKey]);
+  }, [exchange, symbol, timeframe, retry, needsKey, kind === 'crypto' ? '' : tdKey, kind === 'us' ? fhKey : '']);
 
   return (
     <div className="relative min-h-0 flex-1">
