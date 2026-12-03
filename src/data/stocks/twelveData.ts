@@ -99,9 +99,21 @@ export interface TdSeries {
   type: string | null;
 }
 
+/**
+ * Decimales a mostrar. NO se deducen del texto en bolsa: Twelve Data manda restos de coma flotante
+ * ("350.89999", "256.089996") y salían precios como "345,31000000".
+ *  - Acciones/fondos: 2 decimales (4 si cotiza por debajo de 1 $).
+ *  - Divisas: los que traiga el precio, entre 2 y 5 (3 como mucho si el precio es alto, p. ej. USD/JPY).
+ */
+export function tdPrecision(kind: MarketKind, price: number, fxDecimals: number): number {
+  if (kind !== 'fx') return price > 0 && price < 1 ? 4 : 2;
+  const max = price >= 20 ? 3 : 5;
+  return Math.max(2, Math.min(fxDecimals || max, max));
+}
+
 export function parseTdSeries(json: TdSeriesJson, kind: MarketKind): TdSeries {
   const values = Array.isArray(json.values) ? json.values : [];
-  let precision = kind === 'us' ? 2 : 0;
+  let fxDecimals = 0;
   let hasVolume = false;
   const out: Candle[] = [];
   for (let i = values.length - 1; i >= 0; i--) {
@@ -109,7 +121,7 @@ export function parseTdSeries(json: TdSeriesJson, kind: MarketKind): TdSeries {
     const time = tdTime(v.datetime);
     if (!Number.isFinite(time)) continue;
     if (out.length && time <= out[out.length - 1].time) continue; // orden estricto
-    for (const s of [v.open, v.high, v.low, v.close]) precision = Math.max(precision, decimals(s));
+    if (kind === 'fx') for (const s of [v.open, v.high, v.low, v.close]) fxDecimals = Math.max(fxDecimals, decimals(s));
     const volume = v.volume !== undefined ? +v.volume : 0;
     if (v.volume !== undefined) hasVolume = true;
     out.push({ time, open: +v.open, high: +v.high, low: +v.low, close: +v.close, volume: Number.isFinite(volume) ? volume : 0 });
@@ -117,7 +129,7 @@ export function parseTdSeries(json: TdSeriesJson, kind: MarketKind): TdSeries {
   const m = json.meta ?? {};
   return {
     candles: out,
-    precision: Math.min(precision, 8),
+    precision: tdPrecision(kind, out[out.length - 1]?.close ?? 0, fxDecimals),
     hasVolume,
     currency: m.currency ?? null,
     exchange: m.exchange ?? null,

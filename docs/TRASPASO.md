@@ -34,7 +34,7 @@ Lectura educativa de indicadores ("Lectura y datos") + "?" en el panel. Detalle 
 Ayudas apilables (`help` en el historial) fuera de las hojas, "?" en línea dentro, Ajustes › Aprende, aviso único, volumen relativo por duración en bolsa intradía. Detalle en `PROGRESO.md`. La rama `backup/pr6a-ayudas-capas` ya está aprovechada (se puede borrar).
 
 ### ✅ PR5b fusionada (2026-12-03): precio al segundo de acciones de EE. UU. con Finnhub (clave opcional)
-Detalle en `PROGRESO.md`. **Pendiente del usuario**: crear su clave gratuita de Finnhub (Ajustes › Bolsa y divisas › Precio al segundo) para probarla de verdad 10 min con la bolsa abierta (15:30–22:00 en España). Sin verificar hasta entonces: límite de 50 símbolos, qué pasa con la misma clave en otro dispositivo, ETF y pre/post-market, códigos de condición `c`.
+Detalle en `PROGRESO.md`. **Verificado con las claves reales del usuario (3 dic)**: AAPL "En vivo" con Twelve Data · Finnhub. Siguen sin verificar: límite de 50 símbolos, misma clave en otro dispositivo, ETF y pre/post-market, códigos de condición `c`.
 
 ### Siguiente
 - **PR5c**: divisas al segundo por Finnhub (`OANDA:EUR_USD`), solo tras comprobarlo con la clave real del usuario.
@@ -158,6 +158,7 @@ Después, en Claude Code, basta con decir "sigue con el proyecto". `CLAUDE.md` l
 ## 6. Trampas conocidas
 
 - **Antes de crear una rama, mira `git branch -r` y `gh pr list`**: la PR6 se empezó en paralelo en dos ordenadores porque la rama remota no salía en el `TRASPASO.md` de `main` (lo rehecho quedó en `backup/pr6a-ayudas-capas`).
+- **Tras simular datos en el navegador, borra también la caché IndexedDB (`cvt-cache`)**, no solo localStorage: si no, la app mezcla velas falsas con las reales (pasó con AAPL el 3 dic).
 - **Panel de navegador de Claude oculto**: `requestAnimationFrame` no se dispara (la app no pinta lo que llega en vivo; las capturas sí fuerzan el pintado) y el gráfico puede quedarse con ancho 0. El encuadre inicial ya espera a tener ancho.
 - **Servidor de Vite colgado** tras cambiar de rama (404 o CSS sin estilos): reiniciarlo.
 - **El panel de navegador de Claude no admite service workers** (falla el registro aunque `/sw.js` dé 200). Para probar la PWA real: `vite preview` (:4173) + **Edge sin ventana con `puppeteer-core`** instalado en una carpeta temporal (no en el repo); `page.setOfflineMode(true)` para "sin red" y `Page.getInstallabilityErrors` (CDP) para la instalabilidad. Para el aviso de versión nueva hay que hacer el build nuevo **con la página abierta** y llamar a `registration.update()`.

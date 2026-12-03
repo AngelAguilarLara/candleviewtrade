@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { classifyTdError, parseTdSeries, splitSearchResults, tdTime } from './twelveData';
+import { classifyTdError, parseTdSeries, splitSearchResults, tdPrecision, tdTime } from './twelveData';
 
 describe('parseTdSeries', () => {
-  it('invierte el orden, pasa a segundos UTC, deduce decimales y detecta el volumen', () => {
+  it('invierte el orden, pasa a segundos UTC, decimales de bolsa (2) y detecta el volumen', () => {
     const s = parseTdSeries(
       {
         meta: { symbol: 'AAPL', currency: 'USD', exchange: 'NASDAQ', type: 'Common Stock' },
@@ -18,7 +18,8 @@ describe('parseTdSeries', () => {
     expect(s.candles[0].time).toBe(Date.UTC(2026, 11, 1, 19, 30) / 1000);
     expect(s.candles[1]).toMatchObject({ open: 350.89999, close: 351.20999, volume: 4564474 });
     expect(s.hasVolume).toBe(true);
-    expect(s.precision).toBe(6);
+    // Restos de coma flotante ("350.89999") no son decimales de verdad: las acciones se muestran con 2.
+    expect(s.precision).toBe(2);
     expect(s.exchange).toBe('NASDAQ');
   });
 
@@ -70,5 +71,16 @@ describe('splitSearchResults', () => {
       'fx:EUR/USD:Divisa',
     ]);
     expect(r.otherMarkets).toBe(1);
+  });
+});
+
+describe('tdPrecision', () => {
+  it('acciones: 2 (4 por debajo de 1 $); divisas: entre 2 y 5, como mucho 3 con precio alto', () => {
+    expect(tdPrecision('us', 345.31, 0)).toBe(2);
+    expect(tdPrecision('us', 0.4321, 0)).toBe(4);
+    expect(tdPrecision('fx', 1.08626, 5)).toBe(5);
+    expect(tdPrecision('fx', 1.08, 8)).toBe(5);
+    expect(tdPrecision('fx', 155.123, 6)).toBe(3);
+    expect(tdPrecision('fx', 1.1, 1)).toBe(2);
   });
 });
