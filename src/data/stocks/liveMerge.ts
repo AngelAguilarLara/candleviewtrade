@@ -24,9 +24,14 @@ export interface LiveState {
   lastTradeMs: number;
   /** Hubo operaciones aceptadas en `candle`. */
   traded: boolean;
+  /**
+   * Vela en vivo anterior (con operaciones), por si Twelve Data la corrige estando aún dentro del margen
+   * de cierre: así no se pierden su máx./mín./cierre en vivo.
+   */
+  prev: Candle | null;
 }
 
-export const emptyLive = (): LiveState => ({ candle: null, recent: [], lastTradeMs: 0, traded: false });
+export const emptyLive = (): LiveState => ({ candle: null, recent: [], lastTradeMs: 0, traded: false, prev: null });
 
 /** Margen para dar una vela por cerrada (las operaciones de su último segundo pueden llegar un poco tarde). */
 export const CLOSE_MARGIN_SEC = 15;
@@ -70,13 +75,26 @@ export function applyTrade(st: LiveState, trade: { p: number; t: number }, ctx: 
   } else if (ctx.dayRange && ctx.dayRange.low > 0 && (p < ctx.dayRange.low * 0.98 || p > ctx.dayRange.high * 1.02)) {
     return none;
   }
-  const recent = [...st.recent, p].slice(-RECENT);
   const c = st.candle;
-  const candle: Candle =
-    start === c.time
-      ? { ...c, high: Math.max(c.high, p), low: Math.min(c.low, p), close: p }
-      : { time: start, open: p, high: p, low: p, close: p, volume: 0 };
-  return { state: { candle, recent, lastTradeMs: Math.max(st.lastTradeMs, trade.t), traded: true }, emit: candle };
+  // Solo se puede abrir la vela INMEDIATAMENTE siguiente: si faltan velas en medio (pestaña oculta,
+  // corte de red, valor poco líquido), las trae Twelve Data; abrir una lejana dejaría un hueco que el
+  // gráfico no puede rellenar.
+  if (start !== c.time && start - c.time > ctx.intervalSec) return none;
+  const recent = [...st.recent, p].slice(-RECENT);
+  const opening = start !== c.time;
+  const candle: Candle = opening
+    ? { time: start, open: p, high: p, low: p, close: p, volume: 0 }
+    : { ...c, high: Math.max(c.high, p), low: Math.min(c.low, p), close: p };
+  return {
+    state: {
+      candle,
+      recent,
+      lastTradeMs: Math.max(st.lastTradeMs, trade.t),
+      traded: true,
+      prev: opening ? (st.traded ? c : null) : st.prev,
+    },
+    emit: candle,
+  };
 }
 
 /**
@@ -94,11 +112,13 @@ export function applyTd(
     const live = state.candle;
     const closed = isCandleClosed('us', ctx.intervalSec, c.time, ctx.nowSec, CLOSE_MARGIN_SEC);
     let out = c;
-    if (live && c.time === live.time && !closed && state.traded) {
-      out = { ...c, high: Math.max(c.high, live.high), low: Math.min(c.low, live.low), close: live.close };
-    }
+    const mix = (x: Candle) => ({ ...c, high: Math.max(c.high, x.high), low: Math.min(c.low, x.low), close: x.close });
+    if (live && c.time === live.time && !closed && state.traded) out = mix(live);
+    // Vela anterior aún dentro del margen de cierre: sus operaciones siguen valiendo.
+    else if (state.prev && c.time === state.prev.time && !closed) out = mix(state.prev);
+    if (state.prev && c.time === state.prev.time && closed) state = { ...state, prev: null };
     emit.push(out);
-    if (!live || c.time > live.time) state = { ...state, candle: out, traded: false };
+    if (!live || c.time > live.time) state = { ...state, candle: out, traded: false, prev: null };
     else if (c.time === live.time) state = { ...state, candle: out, traded: closed ? false : state.traded };
     // c.time < live.time: corrección de una vela anterior (el WS ya abrió otra): la en curso no cambia.
   }

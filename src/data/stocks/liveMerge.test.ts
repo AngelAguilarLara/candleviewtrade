@@ -81,3 +81,23 @@ describe('applyTd', () => {
     expect(r.state.traded).toBe(false);
   });
 });
+
+describe('revisión: huecos y vela anterior', () => {
+  it('no abre una vela lejana (faltan velas en medio: las trae Twelve Data)', () => {
+    // Base: vela de las 9:30 NY; operación a las 12:10 NY (3 velas después) → se descarta.
+    const r = applyTrade(base(c(s('2026-12-02T14:30:00Z'))), trade('2026-12-02T17:10:00Z', 100), ctx('2026-12-02T17:10:01Z'));
+    expect(r.emit).toBeNull();
+  });
+
+  it('Twelve Data corrige la vela anterior dentro del margen: conserva sus operaciones', () => {
+    // Operaciones en la de 10:30 NY; a las 11:30:05 se abre la de 11:30 (la anterior aún en margen de 15 s).
+    let st = base();
+    st = applyTrade(st, trade('2026-12-02T16:29:50Z', 103), ctx('2026-12-02T16:29:51Z')).state;
+    st = applyTrade(st, trade('2026-12-02T16:30:05Z', 102.9), ctx('2026-12-02T16:30:06Z')).state;
+    expect(st.prev?.time).toBe(C1030);
+    const td = c(C1030, 100.5, { high: 101 });
+    const r = applyTd(st, [td], { intervalSec: H, nowSec: s('2026-12-02T16:30:10Z') });
+    expect(r.emit[0]).toMatchObject({ close: 103, high: 103 });
+    expect(r.state.candle?.time).toBe(s('2026-12-02T16:30:00Z'));
+  });
+});

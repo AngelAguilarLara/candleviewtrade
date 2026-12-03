@@ -376,3 +376,13 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
 - Trampa vista: con el panel del navegador oculto, `requestAnimationFrame` no se dispara (aunque `document.visibilityState` diga "visible") → la app no pinta los cambios en vivo; las capturas sí fuerzan el pintado. Comprobar con `__cvt.push` espiado o con capturas.
 - **Pendiente (necesita una clave real del usuario)**: probar 10 min con la bolsa abierta. Sin verificar: límite de 50 símbolos, segunda conexión con la misma clave, ETF y pre/post-market, códigos `c`.
 - 222 tests; build OK.
+- **Revisión de código** (agente `general-purpose`, opus): 11 hallazgos (+3 menores), todos aplicados:
+  - Grave: huecos de velas → una operación solo puede abrir la vela INMEDIATAMENTE siguiente (las que faltan las trae Twelve Data).
+  - Grave: socket "zombi" tras el diagnóstico → `ReconnectingSocket` no reconecta si se cerró a propósito (también desde un aviso de `onState`), y el diagnóstico se lanza fuera del aviso.
+  - Candado: generación por petición (cambiar la clave ya no se roba el candado a sí misma); otro error del candado → conectar sin él; quien perdió el candado estando visible no lo vuelve a robar en cada suscripción (solo al ponerse a la vista).
+  - Diagnóstico no reentrante (`diagnosing`) y desconexión al terminar; `retryTimer` limpio en `setKey`/`dispose`.
+  - StockFeed: sin cuota y con precio al segundo, comprobación al cierre; al callarse con la bolsa cerrada → `enterIdleState` (cerrado, vela final, fuera el WS); al callarse con la bolsa abierta → vuelve YA al ritmo normal; con 'live' el umbral de hueco sigue el ritmo de 5 min (en 1m ya no recarga entera cada sondeo); `/quote` no pisa el último precio en vivo; la cabecera no retrocede a una vela corregida; la vela en vivo anterior conserva sus operaciones si Twelve Data la corrige dentro del margen; pausa por inactividad → fuera el precio al segundo; error de red de Twelve Data con precio al segundo funcionando → no dice "sin conexión"; `stop()` sin avisos tardíos.
+  - +4 tests (226).
+- Re-probado al día siguiente (3 dic, 18:13 UTC, bolsa abierta) con Finnhub y Twelve Data simulados: "En vivo", una suscripción, 2 consultas a Twelve Data, la vela se mueve, sin errores.
+- Bug encontrado en la prueba: el título de la pestaña no se actualizaba con precios que cambian más de una vez por segundo (la espera se reiniciaba con cada cambio). Ahora se actualiza como mucho cada segundo sin atascarse.
+- 226 tests; build OK.

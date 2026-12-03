@@ -67,6 +67,10 @@ export class FinnhubLive {
   private readonly listeners = new Set<() => void>();
   private releaseLock: (() => void) | null = null;
   private acquiring = false;
+  /** Generación de la petición del candado: las respuestas de peticiones viejas se ignoran. */
+  private lockGen = 0;
+  /** Comprobando la clave con /quote: no reconectar mientras tanto. */
+  private diagnosing = false;
   private failsWithoutOpen = 0;
   private openedSinceFail = false;
   private blockedUntil = 0;
@@ -105,6 +109,8 @@ export class FinnhubLive {
     this.key = key;
     this.blockedUntil = 0;
     this.failsWithoutOpen = 0;
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryTimer = null;
     this.disconnect();
     this.setStatus('off');
     this.evaluate();
@@ -143,6 +149,8 @@ export class FinnhubLive {
 
   dispose() {
     this.offVisibility();
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryTimer = null;
     this.disconnect();
     for (const t of this.unsubTimers.values()) clearTimeout(t);
     this.unsubTimers.clear();
@@ -155,11 +163,20 @@ export class FinnhubLive {
     this.socket?.send(JSON.stringify({ type, symbol }));
   }
 
-  private evaluate() {
-    const want = !!this.key && this.subs.size > 0 && this.d.isVisible() && this.status !== 'invalid' && Date.now() >= this.blockedUntil;
+  /** `fromVisibility`: la pestaña acaba de ponerse a la vista (solo entonces se roba el candado a otra). */
+  private evaluate(fromVisibility = false) {
+    const want =
+      !!this.key &&
+      this.subs.size > 0 &&
+      this.d.isVisible() &&
+      !this.diagnosing &&
+      this.status !== 'invalid' &&
+      Date.now() >= this.blockedUntil;
     if (want) {
       if (this.idleTimer) clearTimeout(this.idleTimer);
       this.idleTimer = null;
+      // Otra ventana visible se llevó la conexión: no quitársela en cada cambio de símbolo (ping-pong).
+      if (this.status === 'other-tab' && !fromVisibility) return;
       if (!this.socket && !this.acquiring) this.acquire();
       return;
     }
@@ -186,8 +203,10 @@ export class FinnhubLive {
     }
     this.acquiring = true;
     this.setStatus('connecting');
+    const gen = ++this.lockGen;
     locks
       .request(LOCK, { steal: true }, () => {
+        if (gen !== this.lockGen) return Promise.resolve(); // petición vieja: soltar ya
         this.acquiring = false;
         return new Promise<void>((resolve) => {
           this.releaseLock = resolve;
@@ -197,12 +216,17 @@ export class FinnhubLive {
         });
       })
       .catch((e: unknown) => {
+        // Una petición vieja de ESTA pestaña (robada por la nueva) no debe tocar nada.
+        if (gen !== this.lockGen) return;
         this.acquiring = false;
-        // Otra pestaña (la visible) se ha llevado el candado: cerrar sin reintentar.
         if (e instanceof Error && e.name === 'AbortError') {
+          // Otra pestaña (la visible) se ha llevado el candado: cerrar sin reintentar.
           this.releaseLock = null;
           this.dropSocket();
           this.setStatus('other-tab');
+        } else {
+          // El candado ha fallado por otro motivo: conectar sin él.
+          this.connect();
         }
       });
   }
@@ -230,17 +254,28 @@ export class FinnhubLive {
       if (!this.openedSinceFail) this.failsWithoutOpen++;
       this.openedSinceFail = false;
       this.setStatus('connecting');
-      if (this.failsWithoutOpen >= FAILS_BEFORE_CHECK) void this.diagnose();
+      // Fuera del aviso de estado (diagnose cierra el socket que está avisando).
+      if (this.failsWithoutOpen >= FAILS_BEFORE_CHECK && !this.diagnosing) setTimeout(() => void this.diagnose(), 0);
     }
   }
 
   /** Muchos cierres sin abrir: ¿clave mala o en uso en otro sitio? */
   private async diagnose() {
+    if (this.diagnosing) return;
+    this.diagnosing = true;
     const key = this.key;
     this.disconnect();
     this.failsWithoutOpen = 0;
-    const r = await this.d.testKey(key);
+    let r: FinnhubKeyCheck;
+    try {
+      r = await this.d.testKey(key);
+    } catch {
+      r = 'network';
+    } finally {
+      this.diagnosing = false;
+    }
     if (key !== this.key) return; // la clave cambió mientras tanto
+    this.disconnect(); // por si algo volvió a conectar mientras se comprobaba
     if (r === 'invalid') {
       this.setStatus('invalid');
       return;
@@ -268,7 +303,7 @@ export class FinnhubLive {
     if (this.d.isVisible()) {
       // La pestaña que se mira se queda con la conexión (roba el candado a la oculta).
       if (this.status === 'other-tab') this.setStatus('off');
-      this.evaluate();
+      this.evaluate(true);
     } else if (this.socket || this.acquiring) {
       this.disconnect();
       this.setStatus('other-tab');
@@ -281,6 +316,8 @@ export class FinnhubLive {
   }
 
   private disconnect() {
+    this.lockGen++; // una petición del candado aún pendiente ya no vale
+    this.acquiring = false;
     this.dropSocket();
     if (this.idleTimer) clearTimeout(this.idleTimer);
     this.idleTimer = null;

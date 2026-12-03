@@ -188,3 +188,33 @@ describe('FinnhubLive', () => {
     expect(FakeWS.instances[0].readyState).toBe(3);
   });
 });
+
+describe('FinnhubLive (revisión)', () => {
+  it('cambiar la clave con la conexión abierta no se roba el candado a sí misma', async () => {
+    const locks = fakeLocks();
+    const f = make({ locks });
+    f.setKey('K1');
+    f.subscribe('AAPL', () => {});
+    await vi.advanceTimersByTimeAsync(0);
+    last().open();
+    f.setKey('K2');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f.getStatus()).not.toBe('other-tab');
+    expect(last().url).toBe('wss://ws.finnhub.io?token=K2');
+    last().open();
+    expect(f.getStatus()).toBe('open');
+  });
+
+  it('tras diagnosticar no queda ninguna conexión abierta a escondidas', async () => {
+    const f = make({ testKey: async () => 'invalid' });
+    f.setKey('MALA');
+    f.subscribe('AAPL', () => {});
+    for (let i = 0; i < 3; i++) {
+      last().fail();
+      await vi.advanceTimersByTimeAsync(31_000);
+    }
+    await vi.advanceTimersByTimeAsync(60_000);
+    const abiertas = FakeWS.instances.filter((w) => w.readyState !== 3 && w.onopen);
+    expect(abiertas).toHaveLength(0);
+  });
+});

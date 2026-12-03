@@ -33,8 +33,12 @@ Lectura educativa de indicadores ("Lectura y datos") + "?" en el panel. Detalle 
 ### ✅ PR6b fusionada (2026-12-02, noche)
 Ayudas apilables (`help` en el historial) fuera de las hojas, "?" en línea dentro, Ajustes › Aprende, aviso único, volumen relativo por duración en bolsa intradía. Detalle en `PROGRESO.md`. La rama `backup/pr6a-ayudas-capas` ya está aprovechada (se puede borrar).
 
-### 🚧 PR5b (Finnhub, precio al segundo) en `feat/pr5b-finnhub`
-Hecha y probada con datos simulados; en revisión antes de fusionar. Divisas por Finnhub → **PR5c** (formato `OANDA:` sin verificar). Pendiente que el usuario cree su clave gratuita para probarla de verdad.
+### ✅ PR5b fusionada (2026-12-03): precio al segundo de acciones de EE. UU. con Finnhub (clave opcional)
+Detalle en `PROGRESO.md`. **Pendiente del usuario**: crear su clave gratuita de Finnhub (Ajustes › Bolsa y divisas › Precio al segundo) para probarla de verdad 10 min con la bolsa abierta (15:30–22:00 en España). Sin verificar hasta entonces: límite de 50 símbolos, qué pasa con la misma clave en otro dispositivo, ETF y pre/post-market, códigos de condición `c`.
+
+### Siguiente
+- **PR5c**: divisas al segundo por Finnhub (`OANDA:EUR_USD`), solo tras comprobarlo con la clave real del usuario.
+- Pendientes menores de la lista de abajo.
 
 ### Después de la PR6
 
