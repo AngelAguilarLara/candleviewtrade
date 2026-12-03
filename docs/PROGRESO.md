@@ -386,3 +386,11 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
 - Re-probado al día siguiente (3 dic, 18:13 UTC, bolsa abierta) con Finnhub y Twelve Data simulados: "En vivo", una suscripción, 2 consultas a Twelve Data, la vela se mueve, sin errores.
 - Bug encontrado en la prueba: el título de la pestaña no se actualizaba con precios que cambian más de una vez por segundo (la espera se reiniciaba con cada cambio). Ahora se actualiza como mucho cada segundo sin atascarse.
 - 226 tests; build OK.
+
+### 2026-12-03 (prueba con las claves reales del usuario)
+- PR5b fusionada (#9, squash `041b428`). El usuario creó y pegó él mismo sus claves de Finnhub y de Twelve Data (en el panel del navegador; Claude solo abrió Ajustes y dejó el cursor en el campo).
+- **Verificado con claves reales** (3 dic, ~19:45 en España, bolsa abierta): AAPL con Twelve Data · Finnhub, "En vivo", el precio se mueve al segundo. La conexión única por clave funciona.
+- **Problema causado por las pruebas de Claude**: la caché local (IndexedDB) del panel del navegador guardaba velas SIMULADAS de AAPL (~190) de las pruebas del día anterior; la app pegó el precio real (~345) a ese histórico → escala de 140 a 360 ("no hay término medio de zoom"). Se borró la base `cvt-cache` del panel (claves y favoritos intactos). Lección (añadida a TRASPASO › trampas): tras simular datos en el navegador, borrar también la caché IndexedDB, no solo localStorage.
+- **Bug real encontrado con datos reales** (rama `fix/decimales-bolsa`): el precio salía como "345,31000000" porque los decimales se deducían del texto de Twelve Data, que trae restos de coma flotante ("256.089996"). Ahora `tdPrecision`: acciones 2 decimales (4 por debajo de 1 $), divisas entre 2 y 5 (3 con precio alto). Las cachés guardadas con 8 decimales se corrigen al leerlas. El test de antes daba por bueno el fallo (esperaba 6 decimales) y se ha corregido. +1 test.
+- Lista de favoritos en la columna lateral (280 px): los nombres salían cortados ("B…", "D…") → huecos y columna de precio más estrechos en escritorio; ahora caben enteros.
+- 227 tests; build OK.

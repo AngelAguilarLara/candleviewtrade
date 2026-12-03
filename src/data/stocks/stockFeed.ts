@@ -5,7 +5,7 @@ import { readSeries, seriesKey, type CachedSeries } from '../cache/db';
 import { retryDelay, type FeedHandlers } from '../binance/feed';
 import { validCandles } from '../binance/catchUp';
 import { tdQuota } from './quota';
-import { fetchTdQuote, fetchTdSeries, TdError, tdErrorText, type TdSeries } from './twelveData';
+import { fetchTdQuote, fetchTdSeries, TdError, tdErrorText, tdPrecision, type TdSeries } from './twelveData';
 import { finnhubSymbol, type FinnhubTrade } from './finnhub';
 import { applyTd, applyTrade, emptyLive, type LiveState } from './liveMerge';
 
@@ -120,8 +120,12 @@ export class StockFeed {
     if (this.stopped) return;
     let cachedFresh = false;
     if (cached && validCandles(cached.candles)) {
-      if (cached.meta) this.sendMeta(cached.meta);
       const last = cached.candles[cached.candles.length - 1];
+      if (cached.meta) {
+        // Cachés guardadas antes del arreglo de decimales (p. ej. "345,31000000"): se corrigen al leerlas.
+        const precision = tdPrecision(this.kind, last.close, cached.meta.precision);
+        this.sendMeta({ ...cached.meta, precision, minMove: 10 ** -precision });
+      }
       this.current = last;
       this.hasData = true;
       const now = this.d.now();

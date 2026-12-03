@@ -50,7 +50,7 @@ export function WatchRow({ id, exchange, symbol, active, available, source, onSe
           ? `${label}, ${formatPriceCompact(price, precision)}${pct !== null ? `, ${formatPercent(pct)} en 24 horas` : ''}, guardado ${savedTxt}, sin datos en vivo`
           : undefined
       }
-      className={`group relative flex min-h-[60px] cursor-pointer items-center gap-3 pr-1 pl-4 transition-colors md:min-h-11 md:pl-3 ${
+      className={`group relative flex min-h-[60px] cursor-pointer items-center gap-3 pr-1 pl-4 transition-colors md:min-h-11 md:gap-2 md:pl-3 ${
         active ? 'bg-surface-2' : 'hover:bg-surface'
       }`}
     >
@@ -75,7 +75,8 @@ export function WatchRow({ id, exchange, symbol, active, available, source, onSe
           <div className={stale ? 'opacity-50 grayscale' : ''}>
             <Sparkline values={spark} open={ticker?.open} up={up} />
           </div>
-          <div className="flex w-[6.5rem] shrink-0 flex-col items-end gap-0.5 md:w-24">
+          {/* En la columna lateral (280 px) el nombre necesita sitio: precio más estrecho y huecos menores. */}
+          <div className="flex w-[6.5rem] shrink-0 flex-col items-end gap-0.5 md:w-[5.25rem]">
             {price === null ? (
               crypto ? (
                 <div className="skeleton h-4 w-16 rounded" />
