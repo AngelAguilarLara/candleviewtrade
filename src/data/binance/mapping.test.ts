@@ -33,6 +33,10 @@ describe('parseo de Binance', () => {
     });
   });
 
+  it('miniTicker con volumen base (v)', () => {
+    expect(parseMiniTicker({ c: '100', o: '90', h: '110', l: '85', q: '5000', v: '50' }).volume).toBe(50);
+  });
+
   it('exchangeInfo → meta con precisión desde tickSize', () => {
     const meta = parseSymbolMeta({
       symbol: 'PEPEUSDT',

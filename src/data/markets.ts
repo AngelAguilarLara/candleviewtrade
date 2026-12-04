@@ -158,8 +158,35 @@ async function refreshTickers(h: BinanceHost, symbols: string[]) {
 /** Sparkline guardada más vieja que esto: al llegar el primer precio vivo se descarta (dibujaría un salto falso). */
 const STALE_SPARK_MS = 2 * 3600_000;
 
+/**
+ * Datos que el miniTicker de la watchlist no trae (volumen base, operaciones, precio medio) y sí el
+ * ticker completo del gráfico abierto: se añaden a la fila para que también se guarden y, sin conexión,
+ * el panel no enseñe "—". Solo mientras son recientes (son de las últimas 24 h: cambian despacio).
+ */
+const fullExtras = new Map<string, { volume?: number; vwap?: number; count?: number; at: number }>();
+const EXTRAS_MAX_AGE_MS = 15 * 60_000;
+
+/** Ticker completo de cripto llegado al gráfico abierto (símbolo de Binance, p. ej. BTCUSDT). */
+export function noteFullTicker(symbol: string, t: Ticker24h) {
+  if (t.volume === undefined && t.count === undefined && t.vwap === undefined) return;
+  fullExtras.set(`${knownBinanceHostId() ?? ''}:${symbol}`, { volume: t.volume, vwap: t.vwap, count: t.count, at: Date.now() });
+}
+
+/** Completa un ticker de la watchlist con los datos del ticker completo, si son recientes. */
+export function withExtras(t: Ticker24h, extras: { volume?: number; vwap?: number; count?: number; at: number } | undefined, now: number): Ticker24h {
+  if (!extras || now - extras.at > EXTRAS_MAX_AGE_MS) return t;
+  return {
+    ...t,
+    volume: t.volume ?? extras.volume,
+    vwap: t.vwap ?? extras.vwap,
+    count: t.count ?? extras.count,
+  };
+}
+
 /** ÚNICO punto por el que entra un ticker vivo (WS o REST) de la watchlist. */
-function applyTicker(symbol: string, t: Ticker24h) {
+function applyTicker(symbol: string, raw: Ticker24h) {
+  // Por host: binance.com y binance.us son mercados distintos.
+  const t = withExtras(raw, fullExtras.get(`${knownBinanceHostId() ?? ''}:${symbol}`), Date.now());
   const cur = marketBoard.get(symbol);
   let spark = cur.spark;
   // Solo si la sparkline es la guardada (si ya llegó una nueva por REST, `sparkAt` lo sabe).

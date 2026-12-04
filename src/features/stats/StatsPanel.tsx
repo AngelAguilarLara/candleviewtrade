@@ -9,6 +9,7 @@ import { usCandleCloseAt } from '../../core/marketHours';
 import type { GlossaryId } from '../../core/glossary';
 import { HelpButton, HelpText, useHelp } from '../../ui/Help';
 import { MarketReading } from '../reading/MarketReading';
+import { useOpen7d } from '../../data/binance/weekChange';
 
 /**
  * Estadísticas de las últimas 24 h del mercado abierto (panel derecho en escritorio ancho u hoja).
@@ -65,10 +66,61 @@ export function StatsContent({ exchange, symbol, timeframe }: { exchange: string
         </p>
       ) : null}
       <RangeGroup ticker={ticker} fromSaved={fromSaved} crypto={crypto} />
+      {crypto ? <WeekGroup symbol={symbol} ticker={ticker} fromSaved={fromSaved} stale={stale} /> : null}
       {crypto ? <ActivityGroup ticker={ticker} fromSaved={fromSaved} /> : <DayGroup ticker={ticker} stock={exchange === 'US'} />}
       <CandleGroup timeframe={timeframe} stale={stale} exchange={exchange} />
       </div>
     </div>
+  );
+}
+
+/**
+ * Franja de una línea bajo las temporalidades (pantallas sin panel fijo): máximo, mínimo y volumen
+ * de un vistazo; al tocarla se abre "Lectura y datos" con todo explicado.
+ */
+export function StatsStrip({ exchange, symbol, onOpen }: { exchange: string; symbol: string; onOpen: () => void }) {
+  const crypto = exchange === 'BINANCE';
+  const { ticker, stale, savedAt } = useStatsTicker(boardKey(exchange, symbol));
+  const precision = usePrecision();
+  const quote = useLiveMarket((s) => s.meta?.quote ?? '');
+  const span = crypto ? '24 h' : 'hoy';
+  const vol = crypto ? ticker?.quoteVolume : exchange === 'US' ? ticker?.volume : undefined;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className={`num flex min-h-10 w-full items-center gap-2.5 overflow-hidden px-4 text-left text-xs whitespace-nowrap hover:bg-surface ${stale ? 'opacity-70' : ''}`}
+    >
+      <span className="sr-only">Abrir lectura y datos: </span>
+      {ticker ? (
+        <>
+          {stale ? (
+            <span className="flex shrink-0 items-center gap-1 text-muted">
+              <span className="size-1.5 rounded-full bg-muted" aria-hidden />
+              {savedAt !== null ? `De ${formatDataTime(savedAt)}` : <span className="sr-only">Sin datos en vivo</span>}
+            </span>
+          ) : null}
+          <span>
+            <span className="text-muted">Máx {span}</span> {formatPriceCompact(ticker.high, precision)}
+          </span>
+          <span>
+            <span className="text-muted">Mín {span}</span> {formatPriceCompact(ticker.low, precision)}
+          </span>
+          {vol !== undefined ? (
+            <span className="min-w-0 truncate">
+              <span className="text-muted">Vol</span> {formatVolume(vol)}
+              {crypto && quote ? <span className="text-muted"> {quote}</span> : null}
+              {exchange === 'US' ? <span className="text-muted"> acciones</span> : null}
+            </span>
+          ) : null}
+        </>
+      ) : (
+        <span className="text-muted">Lectura y datos</span>
+      )}
+      <svg viewBox="0 0 24 24" className="ml-auto size-4 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+        <path d="m9 6 6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </button>
   );
 }
 
@@ -140,6 +192,36 @@ function RangeGroup({ ticker, fromSaved, crypto }: { ticker: Ticker24h | null; f
         <Row label="Mínimo" value={formatPriceCompact(ticker.low, precision)} help="maximo-minimo" />
         <Row label="Máximo" value={formatPriceCompact(ticker.high, precision)} />
         <Row label="Posición" value={`${pct} %`} hint={`0 % = en el mínimo ${span}, 100 % = en el máximo`} />
+      </dl>
+    </Group>
+  );
+}
+
+/**
+ * Cambio frente al precio de hace 7 días (ventana deslizante de Binance). Solo con datos en vivo:
+ * comparar un precio guardado con la apertura de ahora daría un porcentaje falso.
+ */
+function WeekGroup({ symbol, ticker, fromSaved, stale }: { symbol: string; ticker: Ticker24h | null; fromSaved: boolean; stale: boolean }) {
+  const price = useCalcPrice(ticker, fromSaved);
+  const live = !stale && !fromSaved;
+  const open = useOpen7d(live ? symbol : null);
+  const pct = live && price !== null && open !== null && open > 0 ? price / open - 1 : null;
+  return (
+    <Group title="Más plazo" help="cambio">
+      <dl>
+        <Row
+          label="Cambio en 7 días"
+          hint="Diferencia entre el precio actual y el de hace exactamente 7 días"
+          value={
+            pct === null ? (
+              dash
+            ) : (
+              <span className={pct >= 0 ? 'text-up' : 'text-down'}>
+                <span aria-hidden>{pct >= 0 ? '▲' : '▼'}</span> {formatPercent(pct)}
+              </span>
+            )
+          }
+        />
       </dl>
     </Group>
   );

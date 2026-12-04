@@ -49,4 +49,11 @@ describe('formatPercent / formatVolume', () => {
   it('volumen compacto', () => {
     expect(norm(formatVolume(1_200_000))).toBe('1,2 M');
   });
+  it('miles de millones como "mil M" (no "1218,7 M")', () => {
+    expect(norm(formatVolume(1_218_700_000))).toBe('1,2 mil M');
+    expect(norm(formatVolume(999_960_000))).toBe('1 mil M');
+    expect(norm(formatVolume(999_000_000))).toBe('999 M');
+    expect(norm(formatVolume(250_000_000_000))).toBe('250 mil M');
+    expect(norm(formatVolume(3_400_000_000_000))).toBe('3,4 B');
+  });
 });

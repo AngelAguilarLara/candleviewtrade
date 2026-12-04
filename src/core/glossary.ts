@@ -151,7 +151,8 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     short: 'Cuánto ha subido o bajado el precio: en cripto, en las últimas 24 horas; en bolsa, desde el cierre del día anterior.',
     long:
       'El número va en la moneda del precio y entre paréntesis en porcentaje. En cripto el mercado no cierra nunca, así que se compara con hace exactamente 24 horas. ' +
-      'En bolsa y divisas se compara con el precio al que terminó la sesión anterior.',
+      'En bolsa y divisas se compara con el precio al que terminó la sesión anterior. ' +
+      'En «Lectura y datos» de cripto verás también el cambio en 7 días: lo mismo, pero frente al precio de hace una semana.',
   },
   {
     id: 'rango',

@@ -21,7 +21,7 @@ import { finnhubLive } from './data/stocks/finnhubLive';
 import { HelpSheet } from './features/help/HelpSheet';
 import { isGlossaryId } from './core/glossary';
 import { PwaUpdater } from './app/pwa';
-import { StatsContent, StatsPanel } from './features/stats/StatsPanel';
+import { StatsContent, StatsPanel, StatsStrip } from './features/stats/StatsPanel';
 import { useSettings } from './state/settingsStore';
 
 /** Precarga del catálogo cuando la app ya está pintada y en vivo. */
@@ -242,6 +242,7 @@ export default function App() {
           </div>
           <ChartToolButtons onOpen={(w) => openOverlay(w)} onStats={toggleStats} statsShown={showStatsPanel} />
         </div>
+        {!xwide ? <StatsStrip exchange={exchange} symbol={symbol} onOpen={toggleStats} /> : null}
         <ChartView exchange={exchange} symbol={symbol} timeframe={timeframe} active={!chartHidden} />
       </main>
 

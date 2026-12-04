@@ -63,7 +63,14 @@ export function formatPercent(fraction: number): string {
 }
 
 const compact = new Intl.NumberFormat(LOCALE, { notation: 'compact', maximumFractionDigits: 1 });
-/** Volúmenes: 1_200_000 → "1,2 M" */
+const oneDecimal = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
+/**
+ * Volúmenes: 1_200_000 → "1,2 M"; 1_218_700_000 → "1,2 mil M" (Intl en es-ES daría "1218,7 M").
+ * Los billones españoles (10¹²) quedan como "B", igual que Intl.
+ */
 export function formatVolume(value: number): string {
+  const abs = Math.abs(value);
+  // Umbrales tras redondear a 1 decimal: 999_960_000 no debe salir "1000 M".
+  if (abs >= 999_950_000 && abs < 999_950_000_000) return `${oneDecimal.format(value / 1e9)} mil M`;
   return compact.format(value);
 }

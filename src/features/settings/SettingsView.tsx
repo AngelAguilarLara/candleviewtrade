@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { forgetBinanceHost } from '../../data/binance/hosts';
 import { clearCache as clearIndexedDbCache } from '../../data/cache/db';
 import { promptInstall, useInstallState } from '../../app/pwa';
+import { useIsLightTheme } from '../../app/theme';
 import { resetWatchCache, useMarkets } from '../../data/markets';
 import { ConnectKeyCard } from '../keys/ConnectKeyCard';
 import { FinnhubKeyCard } from '../keys/FinnhubKeyCard';
@@ -266,14 +267,15 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
   );
 }
 
-/** Dos velas de muestra con los colores de la paleta (fijos, para comparar sin aplicarla). */
-const PREVIEW: Record<string, [string, string]> = {
-  'verde-rojo': ['#2ebd85', '#f0616d'],
-  'azul-naranja': ['#56b4e9', '#e69f00'],
-  'turquesa-magenta': ['#2a9d8f', '#ff5c8a'],
+/** Dos velas de muestra con los colores de la paleta (fijos, para comparar sin aplicarla), según el tema visible. */
+const PREVIEW: Record<string, { dark: [string, string]; light: [string, string] }> = {
+  'verde-rojo': { dark: ['#2ebd85', '#f0616d'], light: ['#089981', '#e0424f'] },
+  'azul-naranja': { dark: ['#56b4e9', '#e69f00'], light: ['#0072b2', '#c2410c'] },
+  'turquesa-magenta': { dark: ['#2a9d8f', '#ff5c8a'], light: ['#0b7285', '#c2255c'] },
 };
 function PalettePreview({ id }: { id: string }) {
-  const [up, down] = PREVIEW[id];
+  const light = useIsLightTheme();
+  const [up, down] = PREVIEW[id][light ? 'light' : 'dark'];
   return (
     <svg viewBox="0 0 28 24" className="h-6 w-7 shrink-0" aria-hidden>
       <line x1="8" x2="8" y1="2" y2="20" stroke={up} strokeWidth="1.5" />
