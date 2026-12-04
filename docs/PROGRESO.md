@@ -451,3 +451,4 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
   - Pendiente opcional: la lectura de indicadores cuenta las velas provisionales como cerradas durante unos minutos (sesgo pequeño y temporal).
 - Probado otra vez en el navegador: EUR/USD 1m pasa a "En vivo" nada más recargar y las velas anteriores tienen sus valores reales.
 - 251 tests; build OK.
+- Fusionada como PR #12 (squash `c238146`).

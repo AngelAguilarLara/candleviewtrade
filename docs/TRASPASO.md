@@ -39,10 +39,11 @@ Detalle en `PROGRESO.md`. **Verificado con las claves reales del usuario (3 dic)
 ### ✅ Mejoras menores fusionadas (2026-12-04, PR #11)
 Cambio en 7 días (cripto), franja compacta de datos en móvil, volúmenes "mil M", paletas según el tema, volumen y operaciones sin conexión, id de campo duplicado. Detalle en `PROGRESO.md`.
 
-### ✅ PR5c (2026-12-04): divisas al segundo con Finnhub (OANDA)
+### ✅ PR5c fusionada (2026-12-04, PR #12): divisas al segundo con Finnhub (OANDA)
 Comprobado con la clave real. Detalle, crítica y el fallo de "No data" al recargar en `PROGRESO.md`.
 
 ### Siguiente
+- Opcional de la PR5c: que la lectura de indicadores no cuente las velas provisionales (rellenos planos) como cerradas.
 - Queda de los menores: histórico hacia atrás de bolsa (arrastrar a la izquierda en acciones; gasta consultas de Twelve Data) y cambio 7 d para bolsa/divisas.
 
 ### Después de la PR6
