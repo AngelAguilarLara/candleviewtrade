@@ -43,6 +43,7 @@ Cambio en 7 días (cripto), franja compacta de datos en móvil, volúmenes "mil 
 Comprobado con la clave real. Detalle, crítica y el fallo de "No data" al recargar en `PROGRESO.md`.
 
 ### Siguiente
+- **Noticias** (investigado el 2026-12-04, `docs/investigacion/noticias.md`): primera PR propuesta. Sección plegada "Noticias" en "Lectura y datos" con "Economía hoy" (RSS de Cinco Días y El País, con CORS) y arriba los titulares que mencionan el activo. Para acciones con clave, bloque en inglés de Finnhub. **Pendiente del visto bueno del usuario**, y de su decisión sobre una cuenta de Cloudflare: hosting HTTPS y proxy de noticias en español.
 - Opcional de la PR5c: que la lectura de indicadores no cuente las velas provisionales (rellenos planos) como cerradas.
 - Queda de los menores: histórico hacia atrás de bolsa (arrastrar a la izquierda en acciones; gasta consultas de Twelve Data) y cambio 7 d para bolsa/divisas.
 
