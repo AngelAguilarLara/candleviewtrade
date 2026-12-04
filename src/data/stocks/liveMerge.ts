@@ -36,11 +36,13 @@ export interface LiveState {
    * de cierre: así no se pierden su máx./mín./cierre en vivo.
    */
   prev: Candle | null;
-  /** Precios rechazados por raros seguidos (para reconocer un salto real). */
+  /** Últimos precios rechazados por raros, de la racha actual (para reconocer un salto real). */
   rejected: { p: number; t: number }[];
+  /** Inicio (ms) de la racha de rechazos (0 = ninguna). Aparte: con mucho volumen, 5 rechazos llegan en < 3 s. */
+  rejectedSince: number;
 }
 
-export const emptyLive = (): LiveState => ({ candle: null, recent: [], lastTradeMs: 0, traded: false, prev: null, rejected: [] });
+export const emptyLive = (): LiveState => ({ candle: null, recent: [], lastTradeMs: 0, traded: false, prev: null, rejected: [], rejectedSince: 0 });
 
 /** Margen para dar una vela por cerrada (las operaciones de su último segundo pueden llegar un poco tarde). */
 export const CLOSE_MARGIN_SEC = 15;
@@ -52,6 +54,8 @@ const FUTURE_SEC = 5;
 const JUMP_COUNT = 5;
 const JUMP_SPREAD = 0.002;
 const JUMP_MIN_MS = 3000;
+/** Un hueco así entre rechazos corta la racha (4 rechazos a las 10:00 y 1 a las 10:30 no son un salto). */
+const JUMP_GAP_MS = 60_000;
 
 export interface TradeCtx {
   kind: LiveKind;
@@ -70,16 +74,46 @@ function median(xs: readonly number[]): number {
 }
 
 /** ¿Los últimos rechazos son un salto real (bastantes, parecidos entre sí y sostenidos unos segundos)? */
-function isRealJump(rej: readonly { p: number; t: number }[]): boolean {
+function isRealJump(rej: readonly { p: number; t: number }[], since: number): boolean {
   if (rej.length < JUMP_COUNT) return false;
   const med = median(rej.map((r) => r.p));
   if (rej.some((r) => Math.abs(r.p - med) / med > JUMP_SPREAD)) return false;
-  return rej[rej.length - 1].t - rej[0].t >= JUMP_MIN_MS;
+  return rej[rej.length - 1].t - since >= JUMP_MIN_MS;
 }
 
-/** Aplica una operación. `emit`: la vela en curso actualizada (o null si se descartó). */
-export function applyTrade(st: LiveState, trade: { p: number; t: number }, ctx: TradeCtx): { state: LiveState; emit: Candle | null } {
-  const none = { state: st, emit: null };
+/** Como mucho tantas velas de relleno (intradía) entre la última conocida y la que abre una operación. */
+export const MAX_FILL = 5;
+
+/**
+ * Velas que faltan entre `from` (exclusive) y `to` (exclusive), si son pocas, intradía y todas de mercado
+ * abierto; null si no se pueden rellenar. Twelve Data va 1–2 min por detrás en 1m: sin esto, al recargar o
+ * tras un sondeo el precio al segundo no podría abrir la vela actual hasta el siguiente sondeo.
+ */
+function gapStarts(from: number, to: number, ctx: TradeCtx): number[] | null {
+  const n = Math.round((to - from) / ctx.intervalSec) - 1;
+  if (n <= 0) return [];
+  if (ctx.intervalSec >= 86400 || n > MAX_FILL) return null;
+  const out: number[] = [];
+  for (let k = 1; k <= n; k++) {
+    const t = from + k * ctx.intervalSec;
+    // Sin cruzar cierres (noche de la bolsa, fin de semana): ahí no hay velas.
+    if (candleStartAt(ctx.kind, ctx.intervalSec, t) !== t || !ctx.isOpenAt(t)) return null;
+    out.push(t);
+  }
+  return out;
+}
+
+/**
+ * Aplica una operación. `emit`: la vela en curso actualizada (o null si se descartó). `filled`: velas
+ * provisionales (planas, al cierre anterior, volumen 0) que faltaban antes de ella; Twelve Data las sustituye
+ * en su siguiente consulta.
+ */
+export function applyTrade(
+  st: LiveState,
+  trade: { p: number; t: number },
+  ctx: TradeCtx,
+): { state: LiveState; emit: Candle | null; filled: Candle[] } {
+  const none = { state: st, emit: null, filled: [] };
   const { p } = trade;
   const tSec = trade.t / 1000;
   if (!(p > 0) || !st.candle) return none;
@@ -95,8 +129,11 @@ export function applyTrade(st: LiveState, trade: { p: number; t: number }, ctx: 
   if (st.recent.length >= WARMUP) {
     const med = median(st.recent);
     if (Math.abs(p - med) / med > MAX_DEV) {
-      const rejected = [...st.rejected, { p, t: trade.t }].slice(-JUMP_COUNT);
-      if (!isRealJump(rejected)) return { state: { ...st, rejected }, emit: null };
+      const lastRej = st.rejected[st.rejected.length - 1];
+      const fresh = !lastRej || trade.t - lastRej.t > JUMP_GAP_MS;
+      const rejected = fresh ? [{ p, t: trade.t }] : [...st.rejected, { p, t: trade.t }].slice(-JUMP_COUNT);
+      const rejectedSince = fresh ? trade.t : st.rejectedSince;
+      if (!isRealJump(rejected, rejectedSince)) return { state: { ...st, rejected, rejectedSince }, emit: null, filled: [] };
       // Nuevo nivel de verdad: la mediana empieza desde esos precios.
       recentBase = rejected.slice(0, -1).map((r) => r.p);
     }
@@ -104,10 +141,12 @@ export function applyTrade(st: LiveState, trade: { p: number; t: number }, ctx: 
     return none;
   }
   const c = st.candle;
-  // Solo se puede abrir la vela INMEDIATAMENTE siguiente: si faltan velas en medio (pestaña oculta,
-  // corte de red, valor poco líquido), las trae Twelve Data; abrir una lejana dejaría un hueco que el
-  // gráfico no puede rellenar.
-  if (start !== c.time && start - c.time > ctx.intervalSec) return none;
+  // Abrir una vela lejana dejaría un hueco que el gráfico no puede rellenar después. Si faltan pocas
+  // (Twelve Data va por detrás), se rellenan con velas provisionales; si faltan muchas o cruzan un cierre
+  // (pestaña oculta mucho rato, noche), se espera a que las traiga Twelve Data.
+  const gap = start === c.time ? [] : gapStarts(c.time, start, ctx);
+  if (gap === null) return none;
+  const filled = gap.map((t) => ({ time: t, open: c.close, high: c.close, low: c.close, close: c.close, volume: 0 }));
   const recent = [...recentBase, p].slice(-RECENT);
   const opening = start !== c.time;
   const candle: Candle = opening
@@ -121,8 +160,10 @@ export function applyTrade(st: LiveState, trade: { p: number; t: number }, ctx: 
       traded: true,
       prev: opening ? (st.traded ? c : null) : st.prev,
       rejected: [],
+      rejectedSince: 0,
     },
     emit: candle,
+    filled,
   };
 }
 
@@ -156,7 +197,7 @@ export function applyTd(
   const lastTd = tdCandles[tdCandles.length - 1];
   if (lastTd && state.recent.length) {
     const med = median(state.recent);
-    if (Math.abs(lastTd.close - med) / med > MAX_DEV) state = { ...state, recent: [lastTd.close], rejected: [] };
+    if (Math.abs(lastTd.close - med) / med > MAX_DEV) state = { ...state, recent: [lastTd.close], rejected: [], rejectedSince: 0 };
   }
   return { state, emit };
 }

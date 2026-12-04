@@ -287,4 +287,25 @@ describe('StockFeed con precio al segundo (Finnhub simulado)', () => {
     expect(calls).not.toContain('status:live');
     feed.stop();
   });
+
+  it('al recargar, si Twelve Data aún no tiene la vela abierta en vivo guardada, no retrocede y sigue en vivo', async () => {
+    const f = fakeLive();
+    const FRI_FX = Date.UTC(2026, 11, 4, 19, 30);
+    const liveOpened = sec(Date.UTC(2026, 11, 4, 19)); // guardada en la caché (abierta por el precio al segundo)
+    const older = liveOpened - H;
+    const readCache = async () => cached([c(older, 1.0827), c(liveOpened, 1.0829)], FRI_FX - 60_000);
+    const fetchSeries = vi.fn(async () => series([c(older - H, 1.0826), c(older, 1.0827)])); // Twelve Data va por detrás
+    const fetchQuote = async () => ({ last: 1.0829, open: 1.082, high: 1.0857, low: 1.079 });
+    const { calls, feed } = setup(FRI_FX, { readCache, fetchSeries, fetchQuote, live: f.live }, { kind: 'fx', symbol: 'EUR/USD', tf: '1h' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls.some((x) => x.startsWith('error'))).toBe(false);
+    // Se suscribe ya (base = la vela guardada) y la operación mueve esa misma vela.
+    expect(f.subs.has('OANDA:EUR_USD')).toBe(true);
+    calls.length = 0;
+    f.subs.get('OANDA:EUR_USD')!({ s: 'OANDA:EUR_USD', p: 1.08295, t: FRI_FX + 1000, v: 0 });
+    expect(calls).toContain('candles:1');
+    expect(calls).toContain('status:live');
+    feed.stop();
+  });
 });
+

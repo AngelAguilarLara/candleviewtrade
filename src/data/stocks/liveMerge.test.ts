@@ -84,9 +84,24 @@ describe('applyTd', () => {
 });
 
 describe('revisión: huecos y vela anterior', () => {
-  it('no abre una vela lejana (faltan velas en medio: las trae Twelve Data)', () => {
-    // Base: vela de las 9:30 NY; operación a las 12:10 NY (3 velas después) → se descarta.
-    const r = applyTrade(base(c(s('2026-12-02T14:30:00Z'))), trade('2026-12-02T17:10:00Z', 100), ctx('2026-12-02T17:10:01Z'));
+  it('no abre una vela al otro lado del cierre (la noche no tiene velas: las trae Twelve Data)', () => {
+    // Base: última vela del martes (15:30 NY); operación el miércoles a las 10:10 NY → se descarta.
+    const r = applyTrade(base(c(s('2026-12-01T20:30:00Z'))), trade('2026-12-02T15:10:00Z', 100), ctx('2026-12-02T15:10:01Z'));
+    expect(r.emit).toBeNull();
+  });
+
+  it('si faltan pocas velas (Twelve Data va por detrás) las rellena provisionales al cierre anterior', () => {
+    // Base: vela de las 9:30 NY; operación a las 13:10 NY (vela de 12:30) → faltan 10:30 y 11:30.
+    const r = applyTrade(base(c(s('2026-12-02T14:30:00Z'), 100.2)), trade('2026-12-02T18:10:00Z', 100.4), ctx('2026-12-02T18:10:01Z'));
+    expect(r.filled.map((x) => x.time)).toEqual([s('2026-12-02T15:30:00Z'), s('2026-12-02T16:30:00Z')]);
+    expect(r.filled[0]).toMatchObject({ open: 100.2, high: 100.2, low: 100.2, close: 100.2, volume: 0 });
+    expect(r.emit).toMatchObject({ time: s('2026-12-02T16:30:00Z') + H, open: 100.4 });
+  });
+
+  it('más de 5 velas que faltan: no rellena', () => {
+    const M = 60;
+    const k = (iso: string) => ({ ...ctx(iso), intervalSec: M });
+    const r = applyTrade(base(c(s('2026-12-02T15:00:00Z'))), trade('2026-12-02T15:07:10Z', 100), k('2026-12-02T15:07:11Z'));
     expect(r.emit).toBeNull();
   });
 
@@ -184,5 +199,31 @@ describe('salto real de más del 1 % (crítica de la PR5c)', () => {
     const r = applyTd(warm(), [c(C1030, 105)], { kind: 'us', intervalSec: H, nowSec: s('2026-12-02T15:50:00Z') });
     expect(r.state.recent).toEqual([105]);
     expect(applyTrade(r.state, trade('2026-12-02T15:51:00Z', 105.2), ctx('2026-12-02T15:51:01Z')).emit?.close).toBe(105.2);
+  });
+});
+
+describe('revisión PR5c: racha de rechazos', () => {
+  const warm = (): LiveState => ({ ...base(), recent: [100, 100.1, 99.9, 100, 100.05] });
+  const t0 = s('2026-12-02T15:40:00Z') * 1000;
+
+  it('con mucho volumen (una operación cada 200 ms) el salto real se acepta a los 3 s', () => {
+    let st = warm();
+    let accepted: number | null = null;
+    for (let i = 0; i < 25 && accepted === null; i++) {
+      const r = applyTrade(st, { p: 103 + (i % 2) * 0.01, t: t0 + i * 200 }, ctx('2026-12-02T15:40:06Z'));
+      st = r.state;
+      if (r.emit) accepted = i * 200;
+    }
+    expect(accepted).not.toBeNull();
+    expect(accepted!).toBeGreaterThanOrEqual(3000);
+  });
+
+  it('un hueco de más de 60 s entre rechazos empieza otra racha', () => {
+    let st = warm();
+    for (let i = 0; i < 4; i++) st = applyTrade(st, { p: 103, t: t0 + i * 1000 }, ctx('2026-12-02T15:42:00Z')).state;
+    const r = applyTrade(st, { p: 103, t: t0 + 90_000 }, ctx('2026-12-02T15:42:00Z'));
+    expect(r.emit).toBeNull();
+    expect(r.state.rejected).toHaveLength(1);
+    expect(r.state.rejectedSince).toBe(t0 + 90_000);
   });
 });

@@ -183,10 +183,14 @@ export class StockFeed {
         signal,
       });
       if (this.stopped) return;
-      if (!this.metaSent || s.candles.length) this.sendMeta(this.metaFrom(s));
+      // Serie vacía (nada nuevo desde la caché): decimales según el último precio que se ve, no según 0.
+      if (s.candles.length) this.sendMeta(this.metaFrom(s));
+      else if (!this.metaSent) this.sendMeta(this.metaFrom({ ...s, precision: tdPrecision(this.kind, from?.close ?? 0, 0) }));
       if (from && s.candles.length && s.candles[0].time <= from.time) {
-        // Continúa la serie que ya se ve, sin hueco.
-        this.current = s.candles[s.candles.length - 1];
+        // Continúa la serie que ya se ve, sin hueco. Si Twelve Data aún no tiene la última vela que se
+        // ve (abierta con el precio al segundo), se sigue desde ella: si no, todo retrocedería.
+        const tdLast = s.candles[s.candles.length - 1];
+        this.current = tdLast.time >= from.time ? tdLast : from;
         this.emitTd(s.candles.filter((c) => c.time >= from.time));
       } else if (s.candles.length || !from) {
         this.current = s.candles.at(-1) ?? null;
@@ -195,6 +199,8 @@ export class StockFeed {
         // La mediana de precios se vacía: tras un hueco (fin de semana, noche) el nivel puede ser otro.
         this.liveSt = { ...emptyLive(), candle: this.current };
       }
+      // Base del precio al segundo también cuando se continúa desde la caché (o no hubo nada nuevo).
+      if (!this.liveSt.candle && this.current) this.liveSt = { ...this.liveSt, candle: this.current };
       this.hasData = this.hasData || s.candles.length > 0;
       if (!this.hasData) {
         this.h.onError?.('Twelve Data no tiene velas de este mercado en esta temporalidad.');
@@ -444,7 +450,7 @@ export class StockFeed {
     });
     this.liveSt = r.state;
     if (!r.emit) return;
-    this.h.onCandles?.([r.emit]);
+    this.h.onCandles?.([...r.filled, r.emit]);
     if (this.ticker && now - this.lastTickerAt >= TICKER_EVERY_MS) {
       this.lastTickerAt = now;
       const last = r.emit.close;
