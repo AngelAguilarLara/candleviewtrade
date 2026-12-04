@@ -8,6 +8,8 @@
 
 ## 1. Estado en una frase
 
+**Al 2026-12-04**: todo lo hecho está fusionado en `main`, hasta las noticias v1 (PR #13): 273 tests, sin ramas a medias. Lo siguiente es la PR **"Noticias 2a"** (sección 2). El párrafo y la tabla de abajo son históricos.
+
 PR1–PR6b están **fusionadas en `main`** (siguiente: PR5b, ver 2): cripto en vivo, PWA sin conexión, estadísticas, y **acciones de EE. UU. y divisas con Twelve Data** (clave gratuita del usuario; 147 tests). Lo siguiente es la **PR6 "Explicado para todos"** (pedida por el usuario) y después la **PR5b** (precio al segundo con Finnhub).
 
 | PR | Contenido | Estado |
@@ -50,10 +52,44 @@ Sección plegada "Noticias" en "Lectura y datos":
 
 Detalle en `PROGRESO.md`. Sin hacer todavía: traducción, marcas en el gráfico, y más fuentes (Google News o GDELT), que necesitan un proxy, es decir, la cuenta de Cloudflare.
 
-### Siguiente
-- **Cuenta de Cloudflare**: falta que el usuario decida. Daría hosting HTTPS y un proxy de noticias en español. **Preguntar antes de crear nada.**
+### Siguiente: mejoras de noticias
+Investigadas y criticadas el 2026-12-04. El plan completo, en orden, está en [`investigacion/noticias-mejoras.md`](investigacion/noticias-mejoras.md). Ninguna de estas cuatro PR necesita cuentas nuevas.
+
+1. **Noticias 2a: fuentes y arreglos**. **Es la siguiente; empieza por aquí.**
+   - Fuentes: quitar El País Economía (repite el 80 %) y añadir el feed de mercados-financieros de Cinco Días.
+   - Mostrar solo noticias de las últimas 72 h y subir el límite a 25 etiquetas.
+   - Que no reintente en cada montaje cuando no hay copia guardada.
+   - Estados distintos para sin red, error y vacío.
+   - Accesibilidad: botones de 44 px, texto de al menos 12 px y `motion-reduce` en el chevron.
+   - Medir el tiempo del `DOMParser` antes de recortar `content:encoded`.
+2. **Noticias 2b: relevancia**:
+   - Etiquetas por igualdad exacta, con una lista de etiquetas que nunca cuentan (índices…).
+   - Diccionario ampliado solo con fixtures reales de 3 a 5 días.
+   - Antes de empezar: guardar esos fixtures.
+3. **Noticias 2c: chips de glosario** en los titulares ("¿Qué es la Fed?"):
+   - Unos 12–15 términos inequívocos, como mucho un chip por titular, fuera del `<a>`.
+   - Sección nueva "Economía" en el glosario.
+4. **Próximos eventos (Fed y BCE)**:
+   - PR aparte y pronto: la Fed decide el 9-dic.
+   - JSON estático con fuente y fecha de verificación.
+   - **Verificar antes las fechas** en federalreserve.gov y en ecb.europa.eu.
+   - Sin test que caduque.
+   - IPC y empleo de EE. UU.: no incluirlos.
+
+**Aplazado**: traducción (solo Chrome de escritorio), marcas en el gráfico (riesgo de falsa causalidad), Finnhub cripto en inglés, y Google News y más medios (necesitan el proxy).
+**Descartado**: notificaciones, sentimiento, resumen del día.
+
+### Otros pendientes
+- **Cuenta de Cloudflare**: falta que el usuario decida. Es lo que más desbloquea:
+  - hosting HTTPS para la PWA en el móvil;
+  - un proxy para Expansión, La Vanguardia, 20minutos, medios cripto en español y Google News.
+  - **Preguntar antes de crear nada.** El Worker está esbozado en el documento de mejoras.
 - Opcional de la PR5c: que la lectura de indicadores no cuente las velas provisionales (rellenos planos) como cerradas.
-- Queda de los menores: histórico hacia atrás de bolsa (arrastrar a la izquierda en acciones; gasta consultas de Twelve Data) y cambio 7 d para bolsa/divisas.
+- Queda de los menores:
+  - histórico hacia atrás de bolsa (arrastrar a la izquierda en acciones; gasta consultas de Twelve Data);
+  - cambio 7 d para bolsa y divisas.
+- Probar los gestos en un móvil real (necesita HTTPS o la misma wifi).
+- **Renovar los festivos de NYSE antes de oct 2027** (un test lo recuerda).
 
 ### Después de la PR6
 

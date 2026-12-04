@@ -496,3 +496,17 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
 - Las menciones también usan las etiquetas que pone el medio. Por eso un titular sobre el bitcoin etiquetado "Apple" sale en "Menciona Apple". Es intencionado.
 - 273 tests; build OK.
 - Fusionada como PR #13 (squash `d327e8b`).
+
+### 2026-12-04 (investigación de mejoras de noticias)
+- El usuario preguntó qué faltaba y cómo mejorar las noticias, y pidió dejarlo todo preparado para seguir desde otro ordenador.
+- **Investigación**: tres agentes `general-purpose`/sonnet en paralelo (fuentes, técnica y UX), más una crítica `Plan`/opus que comprobó los feeds en directo. Resultado y plan en `docs/investigacion/noticias-mejoras.md`.
+- **Decisiones del crítico**:
+  - Quitar El País Economía: repite 33 de sus 41 titulares y trae noticias de 10 días.
+  - Añadir mercados-financieros de Cinco Días.
+  - No inflar el diccionario sin fixtures reales.
+  - Los chips de glosario, solo con frases inequívocas.
+  - "Próximos eventos" en una PR aparte y sin test que caduque.
+  - La traducción queda aplazada: solo hay Translator API en Chrome de escritorio.
+  - Las marcas en el gráfico se aplazan, quizá para siempre, por el riesgo de falsa causalidad.
+- **Orden**: Noticias 2a (fuentes y arreglos) → 2b (relevancia) → 2c (chips de glosario) → Próximos eventos (Fed y BCE, con las fechas verificadas otra vez). Sigue en pie la pregunta de la cuenta de Cloudflare.
+- No se ha escrito código; solo documentación.
