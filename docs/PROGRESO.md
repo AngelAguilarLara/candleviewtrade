@@ -419,3 +419,23 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
   - +1 test (233).
 - Nota: no hay configuración de Prettier en el repo; no pasarlo, porque reformatea archivos enteros con su estilo por defecto.
 - Fusionado como PR #11 (squash `57e3cfb`).
+
+### 2026-12-04 (PR5c "Divisas al segundo", rama `feat/pr5c-divisas-al-segundo`)
+- El navegador del panel había perdido su almacenamiento: no estaban las claves y los favoritos habían vuelto a los de serie. El usuario volvió a pegar sus claves de Finnhub y Twelve Data.
+- **Comprobado con la clave real** (vie 4-dic, ~19:40 UTC): el WS gratuito de Finnhub da `OANDA:EUR_USD`, `USD_JPY`, `GBP_USD` y `XAU_USD`.
+  - Unos 18–57 precios cada 20 s, con `v = 0`, sin códigos `c` y un retraso de unos 0,6 s.
+  - Los precios llevan medio pip (EUR_USD con 6 decimales).
+  - Twelve Data (`/price`) 1,08285 y OANDA 1,08286: coinciden, no hay saltos.
+- **Crítica** (`Plan`, opus), aplicada:
+  - Un salto real de más del 1 % bloqueaba el precio para siempre. Ahora 5 rechazos parecidos (±0,2 %) durante 3 s o más se aceptan como nuevo nivel; un cierre de Twelve Data lejos de la mediana la reinicia; y la mediana se vacía al recargar.
+  - Domingo en 1D y 1S: los precios del domingo UTC se ignoran en divisas diarias y semanales. En la semanal irían a la vela de la semana pasada, y la vela de domingo no existe en Twelve Data.
+  - Silencio de 120 s en divisas antes de volver a "Actualizado". Antes era de 60 s, y los pares con poco movimiento parpadeaban y gastaban consultas.
+  - La fuente aparece como "Twelve Data · Finnhub (OANDA)". La tarjeta y el glosario explican en llano que en divisas no hay una bolsa central.
+- Cambios: `liveMerge` con `kind` (`LiveKind`); StockFeed sin `kind !== 'us'`, con `liveOpenAt`; ChartView pasa `live` en fx; textos.
+- **Fallo real encontrado al probar**, que también afectaba a las acciones desde la PR5b:
+  - Tras recargar salía "No se pudieron cargar los datos".
+  - Causa: la caché guardaba como última una vela abierta por el precio al segundo que Twelve Data aún no tenía. Al pedir con `start_date` = esa vela, Twelve Data responde con un error 400 "No data is available on the specified dates" en vez de una lista vacía.
+  - Arreglo: se pide desde 5 velas antes (`RELOAD_OVERLAP`), y `isNoDataError` trata ese error como "no hay nada nuevo" cuando se pidió con fecha de inicio.
+- Probado en el navegador con las claves reales: EUR/USD 1m "En vivo" con "Twelve Data · Finnhub (OANDA)", 9 actualizaciones de vela en 20 s y recarga sin error. AAPL sigue "En vivo".
+- 245 tests (+8); build OK.
+- Queda: a las 21–22 h UTC (cambio de día de OANDA) puede haber silencios. Al cerrar cada vela, Twelve Data la sustituye entera, así que una mecha que solo vio OANDA puede desaparecer. Es aceptable y está documentado. Los festivos (25-dic, 1-ene) siguen dando el mercado de divisas por abierto, como antes.
