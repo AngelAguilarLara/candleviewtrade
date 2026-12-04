@@ -9,7 +9,7 @@ const DASHBOARD_URL = 'https://finnhub.io/dashboard';
 
 /** Estado de la conexión en palabras llanas (sin "API", "token" ni "WebSocket"). */
 const STATUS_TEXT: Record<FinnhubStatus, { text: string; tone: 'ok' | 'muted' | 'warn' | 'bad' }> = {
-  off: { text: 'Lista: se activa al abrir una acción con la bolsa abierta.', tone: 'muted' },
+  off: { text: 'Lista: se activa al abrir una acción o un par de divisas con su mercado abierto.', tone: 'muted' },
   connecting: { text: 'Conectando…', tone: 'muted' },
   open: { text: 'Funcionando en esta pestaña.', tone: 'ok' },
   'other-tab': { text: 'Se está usando en otra pestaña de este navegador (la que tengas a la vista).', tone: 'muted' },
@@ -22,7 +22,7 @@ const STATUS_TEXT: Record<FinnhubStatus, { text: string; tone: 'ok' | 'muted' | 
 
 /**
  * Ajustes › Bolsa y divisas › "Precio al segundo (opcional)". Segunda clave gratuita (Finnhub):
- * no hace falta para nada; si se pone, el precio de las acciones de EE. UU. se mueve al segundo.
+ * no hace falta para nada; si se pone, el precio de las acciones de EE. UU. y de las divisas se mueve al segundo.
  */
 export function FinnhubKeyCard() {
   const key = useKeys((s) => s.finnhub);
@@ -32,7 +32,7 @@ export function FinnhubKeyCard() {
       <div>
         <h4 className="text-sm font-semibold">Precio al segundo (opcional)</h4>
         <p className="mt-0.5 text-sm text-muted">
-          Con una segunda clave gratuita, el precio de las acciones de EE. UU. se mueve en directo, sin esperar al minuto
+          Con una segunda clave gratuita, el precio de las acciones de EE. UU. y de las divisas se mueve en directo, sin esperar al minuto
           siguiente. Si no la pones, todo sigue funcionando igual.
         </p>
       </div>
@@ -99,7 +99,7 @@ function Form({ onDone, canCancel }: { onDone: () => void; canCancel: boolean })
       setKey(k);
       setValue('');
       setState({ kind: 'idle' });
-      show('Clave correcta: las acciones de EE. UU. tendrán precio al segundo con la bolsa abierta.');
+      show('Clave correcta: las acciones de EE. UU. y las divisas tendrán precio al segundo con su mercado abierto.');
       onDone();
       return;
     }
@@ -171,8 +171,9 @@ function Form({ onDone, canCancel }: { onDone: () => void; canCancel: boolean })
         {state.kind === 'error' ? state.msg : ''}
       </p>
       <p className="text-xs text-muted">
-        La clave se guarda solo en este dispositivo y se envía directamente a Finnhub. Por ahora sirve para acciones y
-        fondos de EE. UU.; las divisas siguen actualizándose cada minuto.
+        La clave se guarda solo en este dispositivo y se envía directamente a Finnhub. Sirve para acciones y fondos
+        de EE. UU. y para divisas. En divisas no hay una bolsa central: el precio al segundo es el de un
+        proveedor (OANDA) y puede diferir un poquito del de las velas ya cerradas.
       </p>
     </div>
   );

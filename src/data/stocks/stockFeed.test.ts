@@ -27,7 +27,7 @@ const FRI_CLOSE = Date.UTC(2026, 11, 4, 21, 0);
 // Velas de 1 h de bolsa: 9:30 NY = 14:30 UTC.
 const C1430 = sec(Date.UTC(2026, 11, 2, 14, 30));
 
-function setup(now: number, deps: Partial<StockFeedDeps>) {
+function setup(now: number, deps: Partial<StockFeedDeps>, market: { kind: 'us' | 'fx'; symbol: string; tf: '1h' | '1w' } = { kind: 'us', symbol: 'AAPL', tf: '1h' }) {
   vi.useFakeTimers({ now });
   noteInteraction(now);
   const calls: string[] = [];
@@ -47,7 +47,7 @@ function setup(now: number, deps: Partial<StockFeedDeps>) {
     now: () => Date.now(),
     ...deps,
   };
-  const feed = new StockFeed('us', 'AAPL', '1h', 'clave', h, full);
+  const feed = new StockFeed(market.kind, market.symbol, market.tf, 'clave', h, full);
   return { feed, calls };
 }
 
@@ -78,7 +78,7 @@ describe('StockFeed', () => {
     const { feed } = setup(SATURDAY, { readCache: async () => cached([c(old)], FRI_CLOSE + 3600_000), fetchSeries }); // …guardado tras el cierre
     await vi.advanceTimersByTimeAsync(0);
     expect(fetchSeries).toHaveBeenCalledTimes(1);
-    expect((fetchSeries.mock.calls[0] as unknown[])[4]).toMatchObject({ startDate: old });
+    expect((fetchSeries.mock.calls[0] as unknown[])[4]).toMatchObject({ startDate: old - 5 * H });
     feed.stop();
   });
 
@@ -104,7 +104,7 @@ describe('StockFeed', () => {
     const fetchSeries = vi.fn(async () => series([c(C1430 - H, 2), c(C1430)]));
     const { feed, calls } = setup(OPEN, { readCache: async () => cached([c(C1430 - 2 * H), c(C1430 - H)], OPEN - 3600_000), fetchSeries });
     await vi.advanceTimersByTimeAsync(0);
-    expect((fetchSeries.mock.calls[0] as unknown[])[4]).toMatchObject({ startDate: C1430 - H });
+    expect((fetchSeries.mock.calls[0] as unknown[])[4]).toMatchObject({ startDate: C1430 - H - 5 * H });
     expect(calls).toContain('history:2:stale');
     expect(calls).toContain('candles:2');
     feed.stop();
@@ -123,7 +123,7 @@ describe('StockFeed', () => {
     document.dispatchEvent(new Event('visibilitychange'));
     await vi.advanceTimersByTimeAsync(0);
     expect(fetchSeries).toHaveBeenCalledTimes(2);
-    expect((fetchSeries.mock.calls[1] as unknown[])[4]).toMatchObject({ outputsize: 1500, startDate: C1430 });
+    expect((fetchSeries.mock.calls[1] as unknown[])[4]).toMatchObject({ outputsize: 1500, startDate: C1430 - 5 * H });
     feed.stop();
   });
 
@@ -253,5 +253,38 @@ describe('StockFeed con precio al segundo (Finnhub simulado)', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(calls).toContain('status:delayed');
     expect(calls).not.toContain('status:live');
+  });
+
+  it('divisas: se suscribe a OANDA, se mueve al segundo y aguanta 2 min de silencio antes de "Actualizado"', async () => {
+    const f = fakeLive();
+    const FRI_FX = Date.UTC(2026, 11, 4, 19, 30); // viernes, mercado de divisas abierto
+    const fetchSeries = vi.fn(async () => series([c(sec(Date.UTC(2026, 11, 4, 19)), 1.0828)]));
+    const fetchQuote = async () => ({ last: 1.0828, open: 1.082, high: 1.0857, low: 1.079 });
+    const { calls, feed } = setup(FRI_FX, { fetchSeries, fetchQuote, live: f.live }, { kind: 'fx', symbol: 'EUR/USD', tf: '1h' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f.subs.has('OANDA:EUR_USD')).toBe(true);
+    calls.length = 0;
+    f.subs.get('OANDA:EUR_USD')!({ s: 'OANDA:EUR_USD', p: 1.082835, t: FRI_FX + 1000, v: 0 });
+    expect(calls).toContain('status:live');
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect(calls).not.toContain('status:delayed');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(calls.at(-1)).toBe('status:delayed');
+    feed.stop();
+  });
+
+  it('divisas semanales: los precios del domingo noche no tocan la vela de la semana pasada', async () => {
+    const f = fakeLive();
+    const SUN_NIGHT = Date.UTC(2026, 11, 6, 22, 30); // domingo, el mercado ya abrió (22:00 UTC en invierno)
+    const lastWeek = sec(Date.UTC(2026, 10, 30)); // lunes 30 nov
+    const fetchSeries = vi.fn(async () => series([c(lastWeek, 1.08)]));
+    const fetchQuote = async () => ({ last: 1.08, open: 1.08, high: 1.085, low: 1.075 });
+    const { calls, feed } = setup(SUN_NIGHT, { fetchSeries, fetchQuote, live: f.live }, { kind: 'fx', symbol: 'EUR/USD', tf: '1w' });
+    await vi.advanceTimersByTimeAsync(0);
+    calls.length = 0;
+    f.subs.get('OANDA:EUR_USD')?.({ s: 'OANDA:EUR_USD', p: 1.081, t: SUN_NIGHT, v: 0 });
+    expect(calls).not.toContain('candles:1');
+    expect(calls).not.toContain('status:live');
+    feed.stop();
   });
 });

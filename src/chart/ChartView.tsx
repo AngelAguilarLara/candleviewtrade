@@ -261,8 +261,8 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
       kind === 'crypto'
         ? new BinanceFeed(symbol, timeframe, handlers, knownMeta)
         : new StockFeed(kind, symbol, timeframe, tdKey, handlers, {
-            // Precio al segundo (opcional): solo acciones de EE. UU. con la clave de Finnhub.
-            live: kind === 'us' && fhKey ? finnhubLive() : null,
+            // Precio al segundo (opcional) con la clave de Finnhub: acciones de EE. UU. y divisas.
+            live: fhKey ? finnhubLive() : null,
           });
     feedRef.current = feed;
     return () => {
@@ -275,7 +275,7 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
       if (closeTimer) clearTimeout(closeTimer);
     };
     // La clave solo importa en bolsa: cambiarla en Ajustes no debe reiniciar un gráfico de cripto.
-  }, [exchange, symbol, timeframe, retry, needsKey, kind === 'crypto' ? '' : tdKey, kind === 'us' ? fhKey : '']);
+  }, [exchange, symbol, timeframe, retry, needsKey, kind === 'crypto' ? '' : tdKey, kind === 'crypto' ? '' : fhKey]);
 
   return (
     <div className="relative min-h-0 flex-1">

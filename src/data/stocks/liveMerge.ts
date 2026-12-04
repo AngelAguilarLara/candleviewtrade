@@ -1,8 +1,12 @@
 import type { Candle } from '../../core/types';
 import { candleStartAt, isCandleClosed } from '../../core/candleClosed';
+import type { MarketKind } from '../../core/market';
+
+/** Mercados con precio al segundo por Finnhub: acciones de EE. UU. y divisas (OANDA). */
+export type LiveKind = Exclude<MarketKind, 'crypto'>;
 
 /**
- * Fusión del PRECIO AL SEGUNDO (operaciones de Finnhub) con las velas de Twelve Data (bolsa de EE. UU.).
+ * Fusión del PRECIO AL SEGUNDO (operaciones de Finnhub) con las velas de Twelve Data (bolsa de EE. UU. y divisas).
  * Puro y sin temporizadores: se prueba con tablas.
  *
  * Reglas (crítica de la PR5b):
@@ -13,6 +17,9 @@ import { candleStartAt, isCandleClosed } from '../../core/candleClosed';
  *  - Se descartan operaciones: fuera de sesión (pre/post-market, también en 1D/1S), del futuro (reloj),
  *    de una vela ya cerrada (prints tardíos), de una vela posterior a la del reloj, y precios raros
  *    (a más de un 1 % de la mediana de las 20 últimas aceptadas; las 5 primeras, dentro del rango del día ±2 %).
+ *  - Pero un salto REAL de más del 1 % (noticia, intervención en divisas) no puede dejar el precio bloqueado:
+ *    5 precios rechazados seguidos y parecidos entre sí (±0,2 %) durante 3 s o más se aceptan como nuevo nivel,
+ *    y un cierre de Twelve Data lejos de la mediana la reinicia.
  */
 
 export interface LiveState {
@@ -29,9 +36,11 @@ export interface LiveState {
    * de cierre: así no se pierden su máx./mín./cierre en vivo.
    */
   prev: Candle | null;
+  /** Precios rechazados por raros seguidos (para reconocer un salto real). */
+  rejected: { p: number; t: number }[];
 }
 
-export const emptyLive = (): LiveState => ({ candle: null, recent: [], lastTradeMs: 0, traded: false, prev: null });
+export const emptyLive = (): LiveState => ({ candle: null, recent: [], lastTradeMs: 0, traded: false, prev: null, rejected: [] });
 
 /** Margen para dar una vela por cerrada (las operaciones de su último segundo pueden llegar un poco tarde). */
 export const CLOSE_MARGIN_SEC = 15;
@@ -39,8 +48,13 @@ const RECENT = 20;
 const MAX_DEV = 0.01;
 const WARMUP = 5;
 const FUTURE_SEC = 5;
+/** Salto real: tantos rechazos seguidos, así de parecidos entre sí y durante al menos este tiempo. */
+const JUMP_COUNT = 5;
+const JUMP_SPREAD = 0.002;
+const JUMP_MIN_MS = 3000;
 
 export interface TradeCtx {
+  kind: LiveKind;
   intervalSec: number;
   nowSec: number;
   /** ¿Estaba abierta la bolsa en ese instante (s)? */
@@ -55,6 +69,14 @@ function median(xs: readonly number[]): number {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
 
+/** ¿Los últimos rechazos son un salto real (bastantes, parecidos entre sí y sostenidos unos segundos)? */
+function isRealJump(rej: readonly { p: number; t: number }[]): boolean {
+  if (rej.length < JUMP_COUNT) return false;
+  const med = median(rej.map((r) => r.p));
+  if (rej.some((r) => Math.abs(r.p - med) / med > JUMP_SPREAD)) return false;
+  return rej[rej.length - 1].t - rej[0].t >= JUMP_MIN_MS;
+}
+
 /** Aplica una operación. `emit`: la vela en curso actualizada (o null si se descartó). */
 export function applyTrade(st: LiveState, trade: { p: number; t: number }, ctx: TradeCtx): { state: LiveState; emit: Candle | null } {
   const none = { state: st, emit: null };
@@ -63,15 +85,21 @@ export function applyTrade(st: LiveState, trade: { p: number; t: number }, ctx: 
   if (!(p > 0) || !st.candle) return none;
   if (tSec > ctx.nowSec + FUTURE_SEC) return none;
   if (!ctx.isOpenAt(tSec)) return none;
-  const start = candleStartAt('us', ctx.intervalSec, tSec);
+  const start = candleStartAt(ctx.kind, ctx.intervalSec, tSec);
   if (start === null || start < st.candle.time) return none;
-  const nowStart = candleStartAt('us', ctx.intervalSec, ctx.nowSec);
+  const nowStart = candleStartAt(ctx.kind, ctx.intervalSec, ctx.nowSec);
   if (nowStart !== null && start > nowStart) return none;
-  if (isCandleClosed('us', ctx.intervalSec, start, ctx.nowSec, CLOSE_MARGIN_SEC)) return none;
+  if (isCandleClosed(ctx.kind, ctx.intervalSec, start, ctx.nowSec, CLOSE_MARGIN_SEC)) return none;
   // Precios raros (condiciones desconocidas, lotes sueltos, prints de ajuste).
+  let recentBase = st.recent;
   if (st.recent.length >= WARMUP) {
     const med = median(st.recent);
-    if (Math.abs(p - med) / med > MAX_DEV) return none;
+    if (Math.abs(p - med) / med > MAX_DEV) {
+      const rejected = [...st.rejected, { p, t: trade.t }].slice(-JUMP_COUNT);
+      if (!isRealJump(rejected)) return { state: { ...st, rejected }, emit: null };
+      // Nuevo nivel de verdad: la mediana empieza desde esos precios.
+      recentBase = rejected.slice(0, -1).map((r) => r.p);
+    }
   } else if (ctx.dayRange && ctx.dayRange.low > 0 && (p < ctx.dayRange.low * 0.98 || p > ctx.dayRange.high * 1.02)) {
     return none;
   }
@@ -80,7 +108,7 @@ export function applyTrade(st: LiveState, trade: { p: number; t: number }, ctx: 
   // corte de red, valor poco líquido), las trae Twelve Data; abrir una lejana dejaría un hueco que el
   // gráfico no puede rellenar.
   if (start !== c.time && start - c.time > ctx.intervalSec) return none;
-  const recent = [...st.recent, p].slice(-RECENT);
+  const recent = [...recentBase, p].slice(-RECENT);
   const opening = start !== c.time;
   const candle: Candle = opening
     ? { time: start, open: p, high: p, low: p, close: p, volume: 0 }
@@ -92,6 +120,7 @@ export function applyTrade(st: LiveState, trade: { p: number; t: number }, ctx: 
       lastTradeMs: Math.max(st.lastTradeMs, trade.t),
       traded: true,
       prev: opening ? (st.traded ? c : null) : st.prev,
+      rejected: [],
     },
     emit: candle,
   };
@@ -104,13 +133,13 @@ export function applyTrade(st: LiveState, trade: { p: number; t: number }, ctx: 
 export function applyTd(
   st: LiveState,
   tdCandles: readonly Candle[],
-  ctx: { intervalSec: number; nowSec: number },
+  ctx: { kind: LiveKind; intervalSec: number; nowSec: number },
 ): { state: LiveState; emit: Candle[] } {
   let state = st;
   const emit: Candle[] = [];
   for (const c of tdCandles) {
     const live = state.candle;
-    const closed = isCandleClosed('us', ctx.intervalSec, c.time, ctx.nowSec, CLOSE_MARGIN_SEC);
+    const closed = isCandleClosed(ctx.kind, ctx.intervalSec, c.time, ctx.nowSec, CLOSE_MARGIN_SEC);
     let out = c;
     const mix = (x: Candle) => ({ ...c, high: Math.max(c.high, x.high), low: Math.min(c.low, x.low), close: x.close });
     if (live && c.time === live.time && !closed && state.traded) out = mix(live);
@@ -121,6 +150,13 @@ export function applyTd(
     if (!live || c.time > live.time) state = { ...state, candle: out, traded: false, prev: null };
     else if (c.time === live.time) state = { ...state, candle: out, traded: closed ? false : state.traded };
     // c.time < live.time: corrección de una vela anterior (el WS ya abrió otra): la en curso no cambia.
+  }
+  // Si el último cierre de Twelve Data está lejos de la mediana (el precio saltó de verdad), reiniciarla:
+  // si no, el filtro de precios raros rechazaría todos los precios nuevos.
+  const lastTd = tdCandles[tdCandles.length - 1];
+  if (lastTd && state.recent.length) {
+    const med = median(state.recent);
+    if (Math.abs(lastTd.close - med) / med > MAX_DEV) state = { ...state, recent: [lastTd.close], rejected: [] };
   }
   return { state, emit };
 }
