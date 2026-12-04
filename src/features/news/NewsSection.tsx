@@ -44,7 +44,7 @@ export function NewsSection({ exchange, symbol }: { exchange: string; symbol: st
     : es.failed
       ? 'No se han podido cargar'
       : mentioned.length && topic
-        ? `${mentioned.length} ${mentioned.length === 1 ? 'titular habla' : 'titulares hablan'} de este mercado`
+        ? `${mentioned.length} ${mentioned.length === 1 ? 'titular habla' : 'titulares hablan'} ${topic.generic ? 'de criptomonedas' : 'de este mercado'}`
         : 'Economía hoy, en español';
 
   return (
@@ -90,7 +90,7 @@ export function NewsSection({ exchange, symbol }: { exchange: string; symbol: st
 
 function SpanishNews({ result, mentioned, label }: { result: NewsResult | null; mentioned: NewsItem[]; label: string | null }) {
   const [all, setAll] = useState(false);
-  if (!result) return <div className="skeleton h-24 rounded-lg" aria-label="Cargando titulares" />;
+  if (!result) return <Loading className="h-24" />;
   if (result.failed) return <p className="text-sm text-muted">No se han podido cargar las noticias. Se vuelve a probar en unos minutos.</p>;
   const ids = new Set(mentioned.map((n) => n.id));
   const rest = result.items.filter((n) => !ids.has(n.id));
@@ -104,15 +104,18 @@ function SpanishNews({ result, mentioned, label }: { result: NewsResult | null; 
           <NewsList items={mentioned.slice(0, FIRST)} />
         </div>
       ) : null}
-      <div>
-        <h5 className="mb-1 text-xs font-semibold">Economía hoy</h5>
-        {shown.length ? <NewsList items={shown} /> : <p className="text-sm text-muted">No hay titulares recientes.</p>}
-        {!all && rest.length > FIRST ? (
-          <button type="button" onClick={() => setAll(true)} className="mt-1 min-h-10 text-sm font-medium text-accent">
-            Ver más titulares
-          </button>
-        ) : null}
-      </div>
+      {/* Si todos los titulares están arriba (mencionan el mercado), no se repite "no hay titulares". */}
+      {shown.length || !mentioned.length ? (
+        <div>
+          <h5 className="mb-1 text-xs font-semibold">Economía hoy</h5>
+          {shown.length ? <NewsList items={shown} /> : <p className="text-sm text-muted">No hay titulares recientes.</p>}
+          {!all && rest.length > FIRST ? (
+            <button type="button" onClick={() => setAll(true)} className="mt-1 min-h-10 text-sm font-medium text-accent">
+              Ver más titulares
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       <p className="text-[11px] text-muted">Fuente: Cinco Días y El País. Solo el titular: la noticia se abre en su web.</p>
     </div>
   );
@@ -121,12 +124,14 @@ function SpanishNews({ result, mentioned, label }: { result: NewsResult | null; 
 /** Acciones de EE. UU. con clave de Finnhub: noticias de la empresa, en inglés, aparte y plegadas. */
 function EnglishNews({ symbol, fhKey }: { symbol: string; fhKey: string }) {
   const [open, setOpen] = useState(false);
+  const listId = useId();
   return (
     <div className="rounded-xl border border-border">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
+        aria-controls={listId}
         className="flex min-h-11 w-full items-center justify-between gap-2 px-3 text-left text-sm"
       >
         <span>
@@ -144,7 +149,11 @@ function EnglishNews({ symbol, fhKey }: { symbol: string; fhKey: string }) {
         </svg>
       </button>
       {/* Solo se pide al abrirlo (gasta una consulta de la clave del usuario). */}
-      {open ? <EnglishList symbol={symbol} fhKey={fhKey} /> : null}
+      {open ? (
+        <div id={listId}>
+          <EnglishList symbol={symbol} fhKey={fhKey} />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -154,7 +163,7 @@ function EnglishList({ symbol, fhKey }: { symbol: string; fhKey: string }) {
   return (
     <div className="px-3 pb-3">
       {!r ? (
-        <div className="skeleton h-16 rounded-lg" aria-label="Cargando titulares" />
+        <Loading className="h-16" />
       ) : r.failed ? (
         <p className="text-sm text-muted">No se han podido cargar.</p>
       ) : r.items.length ? (
@@ -169,11 +178,20 @@ function EnglishList({ symbol, fhKey }: { symbol: string; fhKey: string }) {
   );
 }
 
+function Loading({ className }: { className: string }) {
+  return (
+    <div role="status" className={`skeleton rounded-lg ${className}`}>
+      <span className="sr-only">Cargando titulares</span>
+    </div>
+  );
+}
+
+/** Copia guardada: no siempre es falta de conexión (puede fallar solo un medio o la clave). */
 function Saved({ at }: { at: number }) {
   return (
-    <p className="flex items-center gap-1.5 text-xs text-muted" role="status">
+    <p className="flex items-center gap-1.5 text-xs text-muted">
       <span className="size-1.5 rounded-full bg-muted" aria-hidden />
-      Sin conexión · titulares guardados a las {formatDataTime(at)}
+      No se han podido actualizar · titulares guardados: {formatDataTime(at)}
     </p>
   );
 }

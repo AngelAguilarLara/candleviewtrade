@@ -41,8 +41,9 @@ describe('parseRss', () => {
     expect(r[0].title).toBe('<img src=x onerror=alert(1)> Titular');
   });
 
-  it('XML roto: lista vacía', () => {
-    expect(parseRss('<rss><channel><item>', 'X')).toEqual([]);
+  it('XML roto o una página que no es RSS: error (no se pisa la copia guardada)', () => {
+    expect(() => parseRss('<rss><channel><item>', 'X')).toThrow();
+    expect(() => parseRss('<html><body>Inicia sesión en la wifi</body></html>', 'X')).toThrow();
   });
 });
 
@@ -54,7 +55,8 @@ describe('parseFinnhubNews', () => {
       { headline: '', url: 'https://a.com', datetime: 1 },
     ]);
     expect(r).toEqual([{ id: 'https://www.reuters.com/a', title: 'Apple beats estimates', source: 'Reuters', url: 'https://www.reuters.com/a', publishedAt: 1796400000000, tags: [], lang: 'en' }]);
-    expect(parseFinnhubNews({ error: 'x' })).toEqual([]);
+    expect(() => parseFinnhubNews({ error: 'x' })).toThrow();
+    expect(parseFinnhubNews([])).toEqual([]);
   });
 });
 
@@ -77,6 +79,13 @@ describe('safeUrl / mergeNews / validStored', () => {
   it('validStored descarta lo que no tiene forma de titular', () => {
     expect(validStored([n('ok'), { title: 1 }, { ...n('mal'), url: 'javascript:x' }, null]).map((x) => x.title)).toEqual(['ok']);
     expect(validStored('nada')).toEqual([]);
+  });
+
+  it('validStored rehace el id con el enlace y respeta los dominios', () => {
+    const [x] = validStored([{ ...n('sin id'), id: undefined, tags: ['ok', 3] }]);
+    expect(x.id).toBe('https://elpais.com/x');
+    expect(x.tags).toEqual(['ok']);
+    expect(validStored([{ ...n('fuera'), url: 'https://otro.com/x' }], ['elpais.com'])).toEqual([]);
   });
 });
 

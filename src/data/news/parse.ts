@@ -25,7 +25,7 @@ export const RSS_FEEDS = [
 ] as const;
 
 /** Dominios a los que pueden llevar los enlaces de los RSS (Cinco Días enlaza también a elpais.com). */
-const RSS_HOSTS = ['elpais.com'];
+export const RSS_HOSTS = ['elpais.com'];
 
 /** Enlace válido: solo `https:` y, si se indica, de esos dominios (o subdominios). Si no, null. */
 export function safeUrl(raw: string, hosts?: readonly string[]): string | null {
@@ -55,12 +55,16 @@ function isMarketNews(tags: readonly string[], url: string): boolean {
   return NEWS_SECTIONS.has(section);
 }
 
-/** RSS → titulares (los inválidos se descartan). */
+/**
+ * RSS → titulares (los inválidos se descartan). Si no es un RSS (página de acceso de una wifi, error del
+ * CDN con 200…) lanza un error: así no se pisa la copia buena guardada con una lista vacía.
+ */
 export function parseRss(xml: string, source: string): NewsItem[] {
   const doc = new DOMParser().parseFromString(xml, 'text/xml');
-  if (doc.getElementsByTagName('parsererror').length) return [];
+  const items = Array.from(doc.getElementsByTagName('item'));
+  if (doc.getElementsByTagName('parsererror').length || !items.length) throw new Error('No es un RSS');
   const out: NewsItem[] = [];
-  for (const it of Array.from(doc.getElementsByTagName('item'))) {
+  for (const it of items) {
     const child = (name: string) => it.getElementsByTagName(name)[0]?.textContent;
     const title = clean(child('title'));
     const url = safeUrl(child('link') ?? '', RSS_HOSTS);
@@ -84,9 +88,9 @@ interface FinnhubNewsRow {
   related?: unknown;
 }
 
-/** `/company-news` de Finnhub → titulares (en inglés). */
+/** `/company-news` de Finnhub → titulares (en inglés). Lista vacía = no hay noticias; otra cosa = error. */
 export function parseFinnhubNews(rows: unknown): NewsItem[] {
-  if (!Array.isArray(rows)) return [];
+  if (!Array.isArray(rows)) throw new Error('Respuesta inesperada');
   const out: NewsItem[] = [];
   for (const r of rows as FinnhubNewsRow[]) {
     const title = clean(typeof r.headline === 'string' ? r.headline : '');
@@ -126,18 +130,28 @@ export function mergeNews(...lists: readonly (readonly NewsItem[])[]): NewsItem[
   return out.sort((a, b) => b.publishedAt - a.publishedAt);
 }
 
-/** Titulares guardados en la caché: se validan otra vez al leerlos (pudo cambiar el formato). */
-export function validStored(v: unknown): NewsItem[] {
+/**
+ * Titulares guardados en la caché: se validan otra vez al leerlos (pudo cambiar el formato) y se
+ * reconstruyen (id = enlace ya validado). `hosts` limita los dominios, como al leer el RSS.
+ */
+export function validStored(v: unknown, hosts?: readonly string[]): NewsItem[] {
   if (!Array.isArray(v)) return [];
-  return v.filter(
-    (n): n is NewsItem =>
-      !!n &&
-      typeof n.title === 'string' &&
-      typeof n.source === 'string' &&
-      typeof n.url === 'string' &&
-      safeUrl(n.url) !== null &&
-      typeof n.publishedAt === 'number' &&
-      Array.isArray(n.tags) &&
-      (n.lang === 'es' || n.lang === 'en'),
-  );
+  const out: NewsItem[] = [];
+  for (const n of v as Partial<Record<keyof NewsItem, unknown>>[]) {
+    if (!n || typeof n !== 'object') continue;
+    const url = typeof n.url === 'string' ? safeUrl(n.url, hosts) : null;
+    if (
+      !url ||
+      typeof n.title !== 'string' ||
+      !n.title ||
+      typeof n.source !== 'string' ||
+      typeof n.publishedAt !== 'number' ||
+      !Number.isFinite(n.publishedAt) ||
+      (n.lang !== 'es' && n.lang !== 'en')
+    )
+      continue;
+    const tags = Array.isArray(n.tags) ? n.tags.filter((t): t is string => typeof t === 'string') : [];
+    out.push({ id: url, title: clean(n.title), source: clean(n.source), url, publishedAt: n.publishedAt, tags, lang: n.lang });
+  }
+  return out;
 }

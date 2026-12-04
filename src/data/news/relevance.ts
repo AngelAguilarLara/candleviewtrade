@@ -12,6 +12,8 @@ export interface Topic {
   label: string;
   /** Palabras o expresiones (ya normalizadas). */
   terms: string[];
+  /** Tema general (cripto sin diccionario propio): los titulares no hablan de ESTE mercado en concreto. */
+  generic?: boolean;
 }
 
 const STOCKS: Record<string, Topic> = {
@@ -48,6 +50,7 @@ const COINS: Record<string, Topic> = {
 /** Cualquier cripto: lo general (el medio etiqueta estas noticias como "Criptomonedas"). */
 const CRYPTO_ANY: Topic = {
   label: 'Habla de criptomonedas',
+  generic: true,
   terms: ['criptomonedas', 'criptomoneda', 'criptoactivos', 'criptoactivo', 'stablecoin', 'stablecoins'],
 };
 

@@ -452,3 +452,46 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
 - Probado otra vez en el navegador: EUR/USD 1m pasa a "En vivo" nada más recargar y las velas anteriores tienen sus valores reales.
 - 251 tests; build OK.
 - Fusionada como PR #12 (squash `c238146`).
+
+### 2026-12-04 (Noticias v1, rama `feat/noticias`)
+- El usuario pidió noticias en español que puedan influir en los precios. Investigación y crítica en `docs/investigacion/noticias.md`. El usuario dio el visto bueno ("Sí, constrúyela") a la versión sin cuentas nuevas.
+- Fuentes descartadas al probar desde el navegador: Google News RSS, GDELT (un 429 sin cabeceras CORS) y el calendario de faireconomy. Todas fallan por CORS, así que necesitan un proxy (ver la decisión de Cloudflare).
+- **Hecho**:
+  - `src/data/news/parse.ts`:
+    - Lee el RSS de Cinco Días y El País Economía (`feeds.elpais.com`, con CORS) mediante `DOMParser` y `textContent`, nunca como HTML.
+    - Solo admite enlaces `https` de `elpais.com`.
+    - Filtra por la sección del enlace: economía, compañías, mercados, cripto, fondos e inversión. Quedan fuera opinión, "extras" patrocinados, smartlife y ciencia.
+    - Deduplica por enlace o por título normalizado.
+  - `src/data/news/relevance.ts`:
+    - Diccionario estricto: unas 18 acciones, 6 criptos y "Habla de criptomonedas" para el resto, y divisas solo con el nombre en singular y los bancos centrales.
+    - Compara palabras enteras, para no tomar "etherna" por ether ni "yendo" por yen.
+    - "Meta" solo cuenta con contexto (facebook, zuckerberg…).
+  - `src/data/news/newsFeed.ts`:
+    - Caché por fuente: memoria, luego red (y se guarda en IndexedDB `news:<clave>`), luego la copia guardada si falla la red.
+    - TTL de 10 min y espera máxima de 6 s.
+    - Hook `useNews`, que renueva mientras la pestaña está a la vista.
+    - Finnhub `/company-news` de los últimos 7 días, con `?token=`.
+  - `src/features/news/NewsSection.tsx`:
+    - Sección "Noticias" al final de "Lectura y datos", plegada al empezar, con una línea de resumen y su ayuda "¿Qué son las noticias?".
+    - Al desplegarla: el aviso ("puede influir o no… no es una recomendación"), los titulares que mencionan el mercado (p. ej. "Menciona Apple") y "Economía hoy" (5, y "Ver más titulares" hasta 15).
+    - En acciones de EE. UU. con clave de Finnhub, un bloque aparte "Sobre AAPL (en inglés, Finnhub)" que solo se pide al abrirlo.
+    - Sin colores de sube/baja, sin "última hora", sin traducción y sin marcas en el gráfico (aplazadas).
+  - "Borrar caché local" también vacía las noticias en memoria.
+- **Probado en el navegador**:
+  - BTC: "2 titulares hablan de este mercado", "Menciona el bitcoin", y "Economía hoy" ya solo con noticias económicas.
+  - AAPL: "Menciona Apple" y el bloque en inglés carga titulares de Finnhub.
+- 268 tests (+17); build OK.
+- **Revisión de código** (`general-purpose`, opus). No encontró XSS ni fuga de la clave. Se aplicó:
+  - Una respuesta 200 que no es un RSS (página de acceso de una wifi o error del CDN) ya no pisa la copia buena con una lista vacía: `parseRss` y `parseFinnhubNews` lanzan un error.
+  - Si falla la red con una copia caducada en memoria, se muestra como guardada y no como al día.
+  - Tras un fallo no se reintenta antes de 1 min.
+  - Las copias guardadas de más de 2 días no se enseñan.
+  - "Borrar caché" durante una descarga: con un contador de generación, lo que llega después ya no se guarda.
+  - `useNews` usa el `load` más reciente, por si cambia la clave de Finnhub.
+  - `validStored` rehace el `id` y limita los dominios.
+  - El aviso dice "No se han podido actualizar · titulares guardados: …" en vez de "Sin conexión… a las ayer".
+  - En una cripto sin diccionario propio, el resumen dice "hablan de criptomonedas".
+  - Si todos los titulares están arriba, no sale "No hay titulares recientes".
+  - Accesibilidad: el esqueleto de carga lleva `role="status"`, el bloque en inglés lleva `aria-controls`, y se quitó el `role="status"` del aviso.
+- Las menciones también usan las etiquetas que pone el medio. Por eso un titular sobre el bitcoin etiquetado "Apple" sale en "Menciona Apple". Es intencionado.
+- 273 tests; build OK.
