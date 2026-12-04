@@ -158,7 +158,8 @@ export function applyTrade(
       recent,
       lastTradeMs: Math.max(st.lastTradeMs, trade.t),
       traded: true,
-      prev: opening ? (st.traded ? c : null) : st.prev,
+      // Con relleno, la vela anterior a la nueva es una provisional (sin operaciones): nada que conservar.
+      prev: opening ? (st.traded && !filled.length ? c : null) : st.prev,
       rejected: [],
       rejectedSince: 0,
     },

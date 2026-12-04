@@ -307,5 +307,24 @@ describe('StockFeed con precio al segundo (Finnhub simulado)', () => {
     expect(calls).toContain('status:live');
     feed.stop();
   });
+
+  it('al recargar, las velas provisionales guardadas en caché se corrigen con las de Twelve Data', async () => {
+    const f = fakeLive();
+    const FRI_FX = Date.UTC(2026, 11, 4, 19, 30);
+    const L = sec(Date.UTC(2026, 11, 4, 19));
+    const flat = { time: L - H, open: 1.08, high: 1.08, low: 1.08, close: 1.08, volume: 0 }; // relleno provisional
+    const readCache = async () => cached([c(L - 2 * H, 1.08), flat, c(L, 1.0829)], FRI_FX - 60_000);
+    const real = { ...c(L - H, 1.0827), high: 1.0835 };
+    const fetchSeries = vi.fn(async () => series([c(L - 2 * H, 1.08), real]));
+    const fetchQuote = async () => ({ last: 1.0829, open: 1.082, high: 1.0857, low: 1.079 });
+    const emitted: Candle[] = [];
+    const { feed } = setup(FRI_FX, { readCache, fetchSeries, fetchQuote, live: f.live }, { kind: 'fx', symbol: 'EUR/USD', tf: '1h' });
+    (feed as unknown as { h: StockFeedHandlers }).h.onCandles = (cs) => emitted.push(...cs);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(emitted.find((x) => x.time === L - H)).toMatchObject({ close: 1.0827, high: 1.0835 });
+    // Y la última que se emite sigue siendo la vela en vivo guardada (la cabecera no retrocede).
+    expect(emitted.at(-1)?.time).toBe(L);
+    feed.stop();
+  });
 });
 

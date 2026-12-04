@@ -187,11 +187,14 @@ export class StockFeed {
       if (s.candles.length) this.sendMeta(this.metaFrom(s));
       else if (!this.metaSent) this.sendMeta(this.metaFrom({ ...s, precision: tdPrecision(this.kind, from?.close ?? 0, 0) }));
       if (from && s.candles.length && s.candles[0].time <= from.time) {
-        // Continúa la serie que ya se ve, sin hueco. Si Twelve Data aún no tiene la última vela que se
-        // ve (abierta con el precio al segundo), se sigue desde ella: si no, todo retrocedería.
+        // Continúa la serie que ya se ve, sin hueco. `current` es el cursor de Twelve Data (su última
+        // vela). Si la última que se ve es posterior (abierta con el precio al segundo), esa es la base del
+        // precio al segundo, para que nada retroceda; y las velas de Twelve Data anteriores se emiten
+        // todas: corrigen las provisionales (rellenos planos, vela en vivo sin volumen) guardadas en caché.
         const tdLast = s.candles[s.candles.length - 1];
-        this.current = tdLast.time >= from.time ? tdLast : from;
-        this.emitTd(s.candles.filter((c) => c.time >= from.time));
+        this.current = tdLast;
+        if (from.time > tdLast.time) this.liveSt = { ...emptyLive(), candle: from };
+        this.emitTd(s.candles);
       } else if (s.candles.length || !from) {
         this.current = s.candles.at(-1) ?? null;
         this.h.onHistory?.(s.candles, { stale: false });
