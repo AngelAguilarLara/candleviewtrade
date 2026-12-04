@@ -36,19 +36,19 @@ Ayudas apilables (`help` en el historial) fuera de las hojas, "?" en línea dent
 ### ✅ PR5b fusionada (2026-12-03): precio al segundo de acciones de EE. UU. con Finnhub (clave opcional)
 Detalle en `PROGRESO.md`. **Verificado con las claves reales del usuario (3 dic)**: AAPL "En vivo" con Twelve Data · Finnhub. Siguen sin verificar: límite de 50 símbolos, misma clave en otro dispositivo, ETF y pre/post-market, códigos de condición `c`.
 
+### ✅ Mejoras menores (2026-12-04, rama `feat/mejoras-menores`)
+Cambio en 7 días (cripto), franja compacta de datos en móvil, volúmenes "mil M", paletas según el tema, volumen y operaciones sin conexión, id de campo duplicado. Detalle en `PROGRESO.md`.
+
 ### Siguiente
 - **PR5c**: divisas al segundo por Finnhub (`OANDA:EUR_USD`), solo tras comprobarlo con la clave real del usuario.
-- Pendientes menores de la lista de abajo.
+- Queda de los menores: histórico hacia atrás de bolsa (arrastrar a la izquierda en acciones; gasta consultas de Twelve Data) y cambio 7 d para bolsa/divisas.
 
 ### Después de la PR6
 
 1. **PR6 "Explicado para todos"** con el ciclo de la sección 3 (requisito "Público" de `CLAUDE.md`): botón "¿Qué es esto?" en cada dato e indicador y un panel de señales técnicas (RSI, medias, MACD, Bollinger, volumen) que explique en llano qué indica cada una y por qué, con su fiabilidad limitada y el aviso de que no es asesoramiento financiero. Nunca "compra ya"/"vende ya".
 2. **PR5b**: Finnhub (WS de operaciones → vela en vivo, segunda clave opcional con beneficio claro "precios al segundo"). Comprobar antes con una clave real: 1 conexión por clave, forex de OANDA en el WS gratis.
 3. El usuario tiene que crear su cuenta gratuita de Twelve Data y pegar la clave (Ajustes › Bolsa y divisas). Claude **no** escribe claves reales: para probar se simulan las respuestas (script de Edge en la sección 6).
-4. Pendientes menores:
-   - De PR3: las miniaturas de paleta en Ajustes usan siempre los colores del tema oscuro.
-   - Recortado de PR4b: cambio 7 d (`/api/v3/ticker?windowSize=7d`), tira compacta de estadísticas en móvil, guardar volumen base/operaciones de la watchlist (sin conexión el panel muestra "—").
-   - `formatVolume` en es-ES da "1218,8 M" para miles de millones (sin "mil M").
+4. ~~Pendientes menores~~ ✅ (2026-12-04).
 
 ### Decisiones pendientes del usuario
 - **Hosting HTTPS**: sin HTTPS no se puede instalar ni probar la PWA en el móvil, porque `http://IP-LAN` es un contexto inseguro. Opciones: Cloudflare Pages o Vercel (gratis, pero hay que crear una cuenta) o GitHub Pages (de pago con el repo privado). **Hay que preguntar antes de crear nada.**

@@ -13,7 +13,7 @@
 ## Siguientes pasos
 
 1. ~~Terminar PR4~~ ✅ (2026-12-02).
-2. ~~PR4b~~ ✅ (2026-12-02). Recortado de ella: cambio 7 d, tira compacta en móvil, volumen base/operaciones en la watchlist sin conexión.
+2. ~~PR4b~~ ✅ (2026-12-02). Lo recortado (cambio 7 d, tira compacta en móvil, volumen base/operaciones sin conexión) se hizo el 2026-12-04 en `feat/mejoras-menores`.
 3. ~~PR5~~ ✅ (2026-12-02, solo Twelve Data). Siguientes: PR6 "Explicado para todos" y PR5b (Finnhub). Recortado de PR5: Finnhub, histórico hacia atrás de bolsa, CSP, chips de ETF/índices/materias primas.
 4. **Pregunta al usuario**: hosting HTTPS. Sin HTTPS no se puede probar la PWA (instalación, service worker, persistencia) en el móvil: `http://IP-LAN` es contexto inseguro.
 5. Probar gestos en un móvil real.
@@ -394,3 +394,15 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
 - **Bug real encontrado con datos reales** (rama `fix/decimales-bolsa`): el precio salía como "345,31000000" porque los decimales se deducían del texto de Twelve Data, que trae restos de coma flotante ("256.089996"). Ahora `tdPrecision`: acciones 2 decimales (4 por debajo de 1 $), divisas entre 2 y 5 (3 con precio alto). Las cachés guardadas con 8 decimales se corrigen al leerlas. El test de antes daba por bueno el fallo (esperaba 6 decimales) y se ha corregido. +1 test.
 - Lista de favoritos en la columna lateral (280 px): los nombres salían cortados ("B…", "D…") → huecos y columna de precio más estrechos en escritorio; ahora caben enteros.
 - 227 tests; build OK.
+- Fusionado como PR #10 (`0e840a3`).
+
+### 2026-12-04 (mejoras menores, rama `feat/mejoras-menores`)
+- El usuario eligió "Mejoras menores" de la lista pendiente.
+- `formatVolume`: los miles de millones salen como "1,2 mil M" (Intl en es-ES daba "1218,7 M"). Los umbrales se aplican tras redondear: 999,96 M → "1 mil M". Los billones españoles siguen como "B", igual que Intl. +1 test con 5 casos.
+- Las claves de Twelve Data y Finnhub usan `useId`: antes el id del campo `td-key` se duplicaba con la tarjeta a la vez en el gráfico y en Ajustes.
+- Las muestras de paleta en Ajustes siguen el tema visible con `useIsLightTheme()` en `app/theme.ts` (escucha `THEME_EVENT`). En claro usan los tonos claros de `tokens.css`.
+- Favoritos sin conexión: el ticker completo del gráfico abierto (cripto: volumen base, operaciones y precio medio) se apunta con `noteFullTicker`. `withExtras` lo añade a la fila durante 15 min como máximo, así se guarda en IndexedDB y el panel sin red ya no muestra "—" en el par que se miró. +4 tests.
+- **Cambio en 7 días** (solo cripto): `fetchOpen7d` llama a `GET /api/v3/ticker?symbol=&windowSize=7d&type=MINI` (peso 4). `data/binance/weekChange.ts` (`useOpen7d`) lo pide al abrir el panel, lo recuerda 5 min y lo refresca cada 5 min mientras el panel está abierto. Es una fila "Cambio en 7 días" en el grupo de rango y usa el precio en vivo. El glosario "cambio" lo menciona. Bolsa y divisas no lo tienen: costaría consultas de Twelve Data.
+- **Franja compacta** (`StatsStrip`, por debajo de 1200 px, donde no hay panel fijo): una línea bajo las temporalidades con máx./mín. de 24 h (o de hoy) y volumen. Cripto muestra el volumen en la moneda de cotización; acciones, en títulos; divisas no tienen volumen. Al tocarla abre "Lectura y datos".
+- Probado en el navegador (375×812): la franja muestra "Máx 24 h 54.574,01 · Mín 24 h 48.900,00 · Vol 5 mil M USDT", el panel muestra "Cambio en 7 días ▼ -17,61 %", las paletas usan tonos claros con tema claro (y con Sistema en claro), no hay ids duplicados y la consola está sin errores. El tema del panel del navegador se dejó en "Sistema".
+- 232 tests; build OK.
