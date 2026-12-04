@@ -36,7 +36,7 @@ Ayudas apilables (`help` en el historial) fuera de las hojas, "?" en línea dent
 ### ✅ PR5b fusionada (2026-12-03): precio al segundo de acciones de EE. UU. con Finnhub (clave opcional)
 Detalle en `PROGRESO.md`. **Verificado con las claves reales del usuario (3 dic)**: AAPL "En vivo" con Twelve Data · Finnhub. Siguen sin verificar: límite de 50 símbolos, misma clave en otro dispositivo, ETF y pre/post-market, códigos de condición `c`.
 
-### ✅ Mejoras menores (2026-12-04, rama `feat/mejoras-menores`)
+### ✅ Mejoras menores fusionadas (2026-12-04, PR #11)
 Cambio en 7 días (cripto), franja compacta de datos en móvil, volúmenes "mil M", paletas según el tema, volumen y operaciones sin conexión, id de campo duplicado. Detalle en `PROGRESO.md`.
 
 ### Siguiente

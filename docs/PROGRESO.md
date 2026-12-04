@@ -418,4 +418,4 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
   - La franja mide 40 px de alto y el volumen se recorta antes que la flecha.
   - +1 test (233).
 - Nota: no hay configuración de Prettier en el repo; no pasarlo, porque reformatea archivos enteros con su estilo por defecto.
-
+- Fusionado como PR #11 (squash `57e3cfb`).
