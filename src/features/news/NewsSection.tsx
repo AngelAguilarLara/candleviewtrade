@@ -1,0 +1,206 @@
+import { useId, useState } from 'react';
+import { formatDataTime } from '../../core/format/date';
+import { loadCompanyNews, loadSpanishNews, useNews, type NewsResult } from '../../data/news/newsFeed';
+import type { NewsItem } from '../../data/news/parse';
+import { mentions, topicFor } from '../../data/news/relevance';
+import { useKeys } from '../../state/keysStore';
+import { HelpButton, HelpText, useHelp } from '../../ui/Help';
+
+/**
+ * "Noticias" al final de "Lectura y datos" (requisito "Público" y crítica de la investigación):
+ * plegada al empezar; titulares de economía en español y, arriba, los que mencionan el mercado abierto.
+ * Sin colores de sube/baja, sin "última hora", sin contadores de novedades, sin valoraciones.
+ * Solo titular, medio, hora y enlace a la noticia original.
+ */
+
+const FIRST = 5;
+const MAX = 15;
+
+const rtf = new Intl.RelativeTimeFormat('es', { numeric: 'auto', style: 'short' });
+const rtfLong = new Intl.RelativeTimeFormat('es', { numeric: 'auto' });
+/** "hace 5 min", "hace 2 h", "ayer", "hace 3 días". */
+export function timeAgo(ms: number, now = Date.now()): string {
+  const min = Math.round((now - ms) / 60_000);
+  if (min < 1) return 'ahora';
+  if (min < 60) return rtf.format(-min, 'minute');
+  const h = Math.round(min / 60);
+  if (h < 24) return rtf.format(-h, 'hour');
+  return rtfLong.format(-Math.round(h / 24), 'day');
+}
+
+export function NewsSection({ exchange, symbol }: { exchange: string; symbol: string }) {
+  const [open, setOpen] = useState(false);
+  const help = useHelp();
+  const es = useNews('es', loadSpanishNews);
+  const topic = topicFor(exchange, symbol);
+  const mentioned = es && topic ? es.items.filter((n) => mentions(n, topic)) : [];
+  const fhKey = useKeys((s) => s.finnhub);
+  const showEnglish = exchange === 'US' && !!fhKey;
+  const listId = useId();
+
+  // Resumen de una línea en la cabecera plegada (sin contadores de "nuevas": solo lo que hay).
+  const summary = !es
+    ? 'Cargando titulares…'
+    : es.failed
+      ? 'No se han podido cargar'
+      : mentioned.length && topic
+        ? `${mentioned.length} ${mentioned.length === 1 ? 'titular habla' : 'titulares hablan'} de este mercado`
+        : 'Economía hoy, en español';
+
+  return (
+    <section aria-label="Noticias">
+      <div className="mb-2 flex items-center gap-1">
+        <h4 className="text-[11px] font-semibold tracking-wider text-muted uppercase">Noticias</h4>
+        <HelpButton {...help} entry="noticias" />
+      </div>
+      <HelpText {...help} entry="noticias" className="mb-2" />
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-controls={listId}
+        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-border px-3 text-left text-sm hover:bg-surface"
+      >
+        <span>{summary}</span>
+        <svg
+          viewBox="0 0 24 24"
+          className={`size-4 shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          aria-hidden
+        >
+          <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+
+      {open ? (
+        <div id={listId} className="mt-3 flex flex-col gap-4">
+          <p className="text-xs text-muted">
+            Una noticia puede influir en el precio, o no. Muchas veces el precio ya se había movido antes de que saliera. No
+            es una recomendación.
+          </p>
+          <SpanishNews result={es} mentioned={mentioned} label={topic?.label ?? null} />
+          {showEnglish ? <EnglishNews symbol={symbol} fhKey={fhKey} /> : null}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function SpanishNews({ result, mentioned, label }: { result: NewsResult | null; mentioned: NewsItem[]; label: string | null }) {
+  const [all, setAll] = useState(false);
+  if (!result) return <div className="skeleton h-24 rounded-lg" aria-label="Cargando titulares" />;
+  if (result.failed) return <p className="text-sm text-muted">No se han podido cargar las noticias. Se vuelve a probar en unos minutos.</p>;
+  const ids = new Set(mentioned.map((n) => n.id));
+  const rest = result.items.filter((n) => !ids.has(n.id));
+  const shown = rest.slice(0, all ? MAX : FIRST);
+  return (
+    <div className="flex flex-col gap-3">
+      {result.savedAt !== null ? <Saved at={result.savedAt} /> : null}
+      {mentioned.length && label ? (
+        <div>
+          <h5 className="mb-1 text-xs font-semibold">{label}</h5>
+          <NewsList items={mentioned.slice(0, FIRST)} />
+        </div>
+      ) : null}
+      <div>
+        <h5 className="mb-1 text-xs font-semibold">Economía hoy</h5>
+        {shown.length ? <NewsList items={shown} /> : <p className="text-sm text-muted">No hay titulares recientes.</p>}
+        {!all && rest.length > FIRST ? (
+          <button type="button" onClick={() => setAll(true)} className="mt-1 min-h-10 text-sm font-medium text-accent">
+            Ver más titulares
+          </button>
+        ) : null}
+      </div>
+      <p className="text-[11px] text-muted">Fuente: Cinco Días y El País. Solo el titular: la noticia se abre en su web.</p>
+    </div>
+  );
+}
+
+/** Acciones de EE. UU. con clave de Finnhub: noticias de la empresa, en inglés, aparte y plegadas. */
+function EnglishNews({ symbol, fhKey }: { symbol: string; fhKey: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="rounded-xl border border-border">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="flex min-h-11 w-full items-center justify-between gap-2 px-3 text-left text-sm"
+      >
+        <span>
+          Sobre {symbol} <span className="text-muted">(en inglés, Finnhub)</span>
+        </span>
+        <svg
+          viewBox="0 0 24 24"
+          className={`size-4 shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          aria-hidden
+        >
+          <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      {/* Solo se pide al abrirlo (gasta una consulta de la clave del usuario). */}
+      {open ? <EnglishList symbol={symbol} fhKey={fhKey} /> : null}
+    </div>
+  );
+}
+
+function EnglishList({ symbol, fhKey }: { symbol: string; fhKey: string }) {
+  const r = useNews(`fh:${symbol}`, () => loadCompanyNews(fhKey, symbol));
+  return (
+    <div className="px-3 pb-3">
+      {!r ? (
+        <div className="skeleton h-16 rounded-lg" aria-label="Cargando titulares" />
+      ) : r.failed ? (
+        <p className="text-sm text-muted">No se han podido cargar.</p>
+      ) : r.items.length ? (
+        <>
+          {r.savedAt !== null ? <Saved at={r.savedAt} /> : null}
+          <NewsList items={r.items.slice(0, FIRST)} />
+        </>
+      ) : (
+        <p className="text-sm text-muted">No hay noticias de esta empresa en los últimos 7 días.</p>
+      )}
+    </div>
+  );
+}
+
+function Saved({ at }: { at: number }) {
+  return (
+    <p className="flex items-center gap-1.5 text-xs text-muted" role="status">
+      <span className="size-1.5 rounded-full bg-muted" aria-hidden />
+      Sin conexión · titulares guardados a las {formatDataTime(at)}
+    </p>
+  );
+}
+
+function NewsList({ items }: { items: NewsItem[] }) {
+  return (
+    <ul className="flex flex-col">
+      {items.map((n) => (
+        <li key={n.id}>
+          <a
+            href={n.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            referrerPolicy="no-referrer"
+            lang={n.lang}
+            className="-mx-2 flex min-h-11 flex-col justify-center rounded-lg px-2 py-1.5 hover:bg-surface"
+          >
+            <span className="text-sm leading-snug">{n.title}</span>
+            <span className="mt-0.5 text-xs text-muted">
+              <span lang="es">
+                {timeAgo(n.publishedAt)} · {n.source}
+              </span>
+              <span className="sr-only"> (se abre en otra pestaña)</span>
+            </span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}

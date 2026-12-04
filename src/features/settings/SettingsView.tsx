@@ -9,6 +9,7 @@ import { FinnhubKeyCard } from '../keys/FinnhubKeyCard';
 import { PALETTES, useSettings, type ThemePref } from '../../state/settingsStore';
 import { useToast } from '../../ui/toast';
 import { LearnSection } from '../help/Learn';
+import { resetNewsMemory } from '../../data/news/newsFeed';
 
 const THEMES: { id: ThemePref; label: string }[] = [
   { id: 'system', label: 'Sistema' },
@@ -39,6 +40,7 @@ export function SettingsView({ compact = false }: { compact?: boolean }) {
     }
     forgetBinanceHost();
     resetWatchCache(); // antes de vaciar IndexedDB: que el próximo volcado no reescriba lo borrado
+    resetNewsMemory();
     void clearIndexedDbCache();
     setConfirmClear(false);
     show('Caché borrada. Tus favoritos y ajustes se mantienen.');

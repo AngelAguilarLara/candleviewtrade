@@ -10,6 +10,7 @@ describe('whatIs', () => {
       MACD: '¿Qué es el MACD?',
       'Bandas de Bollinger': '¿Qué son las bandas de Bollinger?',
       Operaciones: '¿Qué son las operaciones?',
+      Noticias: '¿Qué son las noticias?',
       'Datos con retraso': '¿Qué son los datos con retraso?',
       'Media móvil': '¿Qué es la media móvil?',
       'Lectura de indicadores': '¿Qué es la lectura de indicadores?',
