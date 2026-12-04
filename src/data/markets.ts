@@ -169,7 +169,7 @@ const EXTRAS_MAX_AGE_MS = 15 * 60_000;
 /** Ticker completo de cripto llegado al gráfico abierto (símbolo de Binance, p. ej. BTCUSDT). */
 export function noteFullTicker(symbol: string, t: Ticker24h) {
   if (t.volume === undefined && t.count === undefined && t.vwap === undefined) return;
-  fullExtras.set(symbol, { volume: t.volume, vwap: t.vwap, count: t.count, at: Date.now() });
+  fullExtras.set(`${knownBinanceHostId() ?? ''}:${symbol}`, { volume: t.volume, vwap: t.vwap, count: t.count, at: Date.now() });
 }
 
 /** Completa un ticker de la watchlist con los datos del ticker completo, si son recientes. */
@@ -185,7 +185,8 @@ export function withExtras(t: Ticker24h, extras: { volume?: number; vwap?: numbe
 
 /** ÚNICO punto por el que entra un ticker vivo (WS o REST) de la watchlist. */
 function applyTicker(symbol: string, raw: Ticker24h) {
-  const t = withExtras(raw, fullExtras.get(symbol), Date.now());
+  // Por host: binance.com y binance.us son mercados distintos.
+  const t = withExtras(raw, fullExtras.get(`${knownBinanceHostId() ?? ''}:${symbol}`), Date.now());
   const cur = marketBoard.get(symbol);
   let spark = cur.spark;
   // Solo si la sparkline es la guardada (si ya llegó una nueva por REST, `sparkAt` lo sabe).

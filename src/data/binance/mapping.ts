@@ -35,10 +35,14 @@ export interface WsMiniTicker {
   h: string;
   l: string;
   q: string;
+  /** Volumen en la moneda base. */
+  v?: string;
 }
 
 export function parseMiniTicker(m: WsMiniTicker): Ticker24h {
-  return { last: +m.c, open: +m.o, high: +m.h, low: +m.l, quoteVolume: +m.q };
+  const t: Ticker24h = { last: +m.c, open: +m.o, high: +m.h, low: +m.l, quoteVolume: +m.q };
+  if (m.v !== undefined) t.volume = +m.v;
+  return t;
 }
 
 /** Evento `24hrTicker` de `<sym>@ticker` (1 por segundo). */

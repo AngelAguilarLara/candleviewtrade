@@ -65,7 +65,8 @@ export function StatsContent({ exchange, symbol, timeframe }: { exchange: string
           {savedAt !== null ? `Sin datos en vivo · datos de ${formatDataTime(savedAt)}` : 'Sin datos en vivo'}
         </p>
       ) : null}
-      <RangeGroup ticker={ticker} fromSaved={fromSaved} crypto={crypto} weekSymbol={crypto ? symbol : null} />
+      <RangeGroup ticker={ticker} fromSaved={fromSaved} crypto={crypto} />
+      {crypto ? <WeekGroup symbol={symbol} ticker={ticker} fromSaved={fromSaved} stale={stale} /> : null}
       {crypto ? <ActivityGroup ticker={ticker} fromSaved={fromSaved} /> : <DayGroup ticker={ticker} stock={exchange === 'US'} />}
       <CandleGroup timeframe={timeframe} stale={stale} exchange={exchange} />
       </div>
@@ -79,7 +80,7 @@ export function StatsContent({ exchange, symbol, timeframe }: { exchange: string
  */
 export function StatsStrip({ exchange, symbol, onOpen }: { exchange: string; symbol: string; onOpen: () => void }) {
   const crypto = exchange === 'BINANCE';
-  const { ticker, stale } = useStatsTicker(boardKey(exchange, symbol));
+  const { ticker, stale, savedAt } = useStatsTicker(boardKey(exchange, symbol));
   const precision = usePrecision();
   const quote = useLiveMarket((s) => s.meta?.quote ?? '');
   const span = crypto ? '24 h' : 'hoy';
@@ -88,11 +89,17 @@ export function StatsStrip({ exchange, symbol, onOpen }: { exchange: string; sym
     <button
       type="button"
       onClick={onOpen}
-      aria-label="Ver lectura y datos"
-      className={`num flex min-h-8 w-full items-center gap-2.5 overflow-hidden px-4 text-left text-xs whitespace-nowrap hover:bg-surface ${stale ? 'opacity-70' : ''}`}
+      className={`num flex min-h-10 w-full items-center gap-2.5 overflow-hidden px-4 text-left text-xs whitespace-nowrap hover:bg-surface ${stale ? 'opacity-70' : ''}`}
     >
+      <span className="sr-only">Abrir lectura y datos: </span>
       {ticker ? (
         <>
+          {stale ? (
+            <span className="flex shrink-0 items-center gap-1 text-muted">
+              <span className="size-1.5 rounded-full bg-muted" aria-hidden />
+              {savedAt !== null ? `De ${formatDataTime(savedAt)}` : <span className="sr-only">Sin datos en vivo</span>}
+            </span>
+          ) : null}
           <span>
             <span className="text-muted">Máx {span}</span> {formatPriceCompact(ticker.high, precision)}
           </span>
@@ -100,9 +107,10 @@ export function StatsStrip({ exchange, symbol, onOpen }: { exchange: string; sym
             <span className="text-muted">Mín {span}</span> {formatPriceCompact(ticker.low, precision)}
           </span>
           {vol !== undefined ? (
-            <span className="truncate">
+            <span className="min-w-0 truncate">
               <span className="text-muted">Vol</span> {formatVolume(vol)}
               {crypto && quote ? <span className="text-muted"> {quote}</span> : null}
+              {exchange === 'US' ? <span className="text-muted"> acciones</span> : null}
             </span>
           ) : null}
         </>
@@ -151,19 +159,7 @@ function Row({ label, value, hint, help: entry }: { label: string; value: React.
 
 const dash = <span className="text-muted">—</span>;
 
-function RangeGroup({
-  ticker,
-  fromSaved,
-  crypto,
-  weekSymbol,
-}: {
-  ticker: Ticker24h | null;
-  fromSaved: boolean;
-  crypto: boolean;
-  /** Par de Binance para el cambio en 7 días (null en bolsa/divisas). */
-  weekSymbol: string | null;
-}) {
-  const open7d = useOpen7d(weekSymbol);
+function RangeGroup({ ticker, fromSaved, crypto }: { ticker: Ticker24h | null; fromSaved: boolean; crypto: boolean }) {
   const precision = usePrecision();
   const price = useCalcPrice(ticker, fromSaved);
   const title = crypto ? 'Rango 24 h' : 'Rango de hoy';
@@ -196,29 +192,38 @@ function RangeGroup({
         <Row label="Mínimo" value={formatPriceCompact(ticker.low, precision)} help="maximo-minimo" />
         <Row label="Máximo" value={formatPriceCompact(ticker.high, precision)} />
         <Row label="Posición" value={`${pct} %`} hint={`0 % = en el mínimo ${span}, 100 % = en el máximo`} />
-        {weekSymbol ? <WeekRow open={open7d} price={price} /> : null}
       </dl>
     </Group>
   );
 }
 
-/** Cambio frente al precio de hace 7 días (ventana deslizante de Binance). */
-function WeekRow({ open, price }: { open: number | null; price: number }) {
-  const pct = open !== null && open > 0 ? price / open - 1 : null;
+/**
+ * Cambio frente al precio de hace 7 días (ventana deslizante de Binance). Solo con datos en vivo:
+ * comparar un precio guardado con la apertura de ahora daría un porcentaje falso.
+ */
+function WeekGroup({ symbol, ticker, fromSaved, stale }: { symbol: string; ticker: Ticker24h | null; fromSaved: boolean; stale: boolean }) {
+  const price = useCalcPrice(ticker, fromSaved);
+  const live = !stale && !fromSaved;
+  const open = useOpen7d(live ? symbol : null);
+  const pct = live && price !== null && open !== null && open > 0 ? price / open - 1 : null;
   return (
-    <Row
-      label="Cambio en 7 días"
-      hint="Diferencia entre el precio actual y el de hace exactamente 7 días"
-      value={
-        pct === null ? (
-          dash
-        ) : (
-          <span className={pct >= 0 ? 'text-up' : 'text-down'}>
-            <span aria-hidden>{pct >= 0 ? '▲' : '▼'}</span> {formatPercent(pct)}
-          </span>
-        )
-      }
-    />
+    <Group title="Más plazo" help="cambio">
+      <dl>
+        <Row
+          label="Cambio en 7 días"
+          hint="Diferencia entre el precio actual y el de hace exactamente 7 días"
+          value={
+            pct === null ? (
+              dash
+            ) : (
+              <span className={pct >= 0 ? 'text-up' : 'text-down'}>
+                <span aria-hidden>{pct >= 0 ? '▲' : '▼'}</span> {formatPercent(pct)}
+              </span>
+            )
+          }
+        />
+      </dl>
+    </Group>
   );
 }
 

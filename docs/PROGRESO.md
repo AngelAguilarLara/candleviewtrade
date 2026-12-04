@@ -406,3 +406,16 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
 - **Franja compacta** (`StatsStrip`, por debajo de 1200 px, donde no hay panel fijo): una línea bajo las temporalidades con máx./mín. de 24 h (o de hoy) y volumen. Cripto muestra el volumen en la moneda de cotización; acciones, en títulos; divisas no tienen volumen. Al tocarla abre "Lectura y datos".
 - Probado en el navegador (375×812): la franja muestra "Máx 24 h 54.574,01 · Mín 24 h 48.900,00 · Vol 5 mil M USDT", el panel muestra "Cambio en 7 días ▼ -17,61 %", las paletas usan tonos claros con tema claro (y con Sistema en claro), no hay ids duplicados y la consola está sin errores. El tema del panel del navegador se dejó en "Sistema".
 - 232 tests; build OK.
+- **Revisión de código** (agente `general-purpose`, opus). Aplicados los 4 hallazgos "antes de fusionar" y varios opcionales:
+  - El 7 d ya no mezcla un precio guardado con la apertura de ahora: solo se muestra con datos en vivo. Además, sin red, una apertura recordada vale 30 min como máximo.
+  - La franja se lee con lector de pantalla (texto sr-only "Abrir lectura y datos:" en vez de un `aria-label` que tapaba el contenido).
+  - Con datos guardados, la franja dice "De HH:MM" con un punto gris.
+  - En bolsa el volumen dice "acciones".
+  - `parseMiniTicker` lee ya el volumen base `v`, así que los extras solo aportan las operaciones y el precio medio.
+  - Los extras y la caché del 7 d van por host (binance.com y binance.us son mercados distintos).
+  - El intervalo del 7 d es el TTL + 5 s; si no, no se renovaba hasta pasados ~10 min.
+  - El 7 d tiene su propio grupo "Más plazo", con la ayuda "cambio".
+  - La franja mide 40 px de alto y el volumen se recorta antes que la flecha.
+  - +1 test (233).
+- Nota: no hay configuración de Prettier en el repo; no pasarlo, porque reformatea archivos enteros con su estilo por defecto.
+
