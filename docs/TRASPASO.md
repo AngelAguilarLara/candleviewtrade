@@ -42,7 +42,7 @@ Cambio en 7 días (cripto), franja compacta de datos en móvil, volúmenes "mil 
 ### ✅ PR5c fusionada (2026-12-04, PR #12): divisas al segundo con Finnhub (OANDA)
 Comprobado con la clave real. Detalle, crítica y el fallo de "No data" al recargar en `PROGRESO.md`.
 
-### ✅ Noticias v1 (2026-12-04, rama `feat/noticias`)
+### ✅ Noticias v1 fusionada (2026-12-04, PR #13)
 Sección plegada "Noticias" en "Lectura y datos":
 - "Economía hoy", con el RSS de Cinco Días y El País filtrado por sección.
 - Encima, los titulares que mencionan el activo.

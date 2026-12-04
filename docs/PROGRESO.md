@@ -495,3 +495,4 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
   - Accesibilidad: el esqueleto de carga lleva `role="status"`, el bloque en inglés lleva `aria-controls`, y se quitó el `role="status"` del aviso.
 - Las menciones también usan las etiquetas que pone el medio. Por eso un titular sobre el bitcoin etiquetado "Apple" sale en "Menciona Apple". Es intencionado.
 - 273 tests; build OK.
+- Fusionada como PR #13 (squash `d327e8b`).
