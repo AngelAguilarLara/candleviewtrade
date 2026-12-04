@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import { useSettings, type Palette, type ThemePref } from '../state/settingsStore';
 
 /** Evento que avisa de que han cambiado los colores efectivos (tema, paleta o tema del sistema). */
@@ -26,4 +27,18 @@ export function initTheme() {
     const cur = useSettings.getState();
     apply(cur.theme, cur.palette);
   });
+}
+
+function subscribeTheme(cb: () => void) {
+  window.addEventListener(THEME_EVENT, cb);
+  return () => window.removeEventListener(THEME_EVENT, cb);
+}
+function isLightNow(): boolean {
+  const t = document.documentElement.getAttribute('data-theme');
+  if (t) return t === 'light';
+  return window.matchMedia?.('(prefers-color-scheme: light)').matches ?? false;
+}
+/** ¿Se está viendo el tema claro? (ajuste o, con "Sistema", el del dispositivo). */
+export function useIsLightTheme(): boolean {
+  return useSyncExternalStore(subscribeTheme, isLightNow, () => false);
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { PER_DAY, tdQuota } from '../../data/stocks/quota';
 import { TdError, testTdKey, tdErrorText } from '../../data/stocks/twelveData';
 import { maskKey, useKeys } from '../../state/keysStore';
@@ -59,6 +59,8 @@ function ConnectedKey({ onChange }: { onChange: () => void }) {
 function KeyForm({ compact, onDone, canCancel }: { compact: boolean; onDone: () => void; canCancel: boolean }) {
   const setKey = useKeys((s) => s.setTwelveData);
   const show = useToast((s) => s.show);
+  // La tarjeta puede estar a la vez en el gráfico y en Ajustes: id único por instancia.
+  const inputId = useId();
   const [value, setValue] = useState('');
   const [visible, setVisible] = useState(false);
   const [state, setState] = useState<{ kind: 'idle' | 'testing' | 'error'; msg?: string }>({ kind: 'idle' });
@@ -118,12 +120,12 @@ function KeyForm({ compact, onDone, canCancel }: { compact: boolean; onDone: () 
       </ol>
 
       <div className="flex flex-col gap-2">
-        <label htmlFor="td-key" className="text-sm font-medium">
+        <label htmlFor={inputId} className="text-sm font-medium">
           Tu clave de Twelve Data
         </label>
         <div className="flex gap-2">
           <input
-            id="td-key"
+            id={inputId}
             type={visible ? 'text' : 'password'}
             value={value}
             onChange={(e) => setValue(e.target.value)}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { testFinnhubKey } from '../../data/stocks/finnhub';
 import { useFinnhubStatus, type FinnhubStatus } from '../../data/stocks/finnhubLive';
 import { maskKey, useKeys } from '../../state/keysStore';
@@ -82,6 +82,8 @@ function Connected({ onChange }: { onChange: () => void }) {
 function Form({ onDone, canCancel }: { onDone: () => void; canCancel: boolean }) {
   const setKey = useKeys((s) => s.setFinnhub);
   const show = useToast((s) => s.show);
+  // La tarjeta puede estar a la vez en el gráfico y en Ajustes: id único por instancia.
+  const inputId = useId();
   const [value, setValue] = useState('');
   const [state, setState] = useState<{ kind: 'idle' | 'testing' | 'error'; msg?: string }>({ kind: 'idle' });
 
@@ -132,11 +134,11 @@ function Form({ onDone, canCancel }: { onDone: () => void; canCancel: boolean })
         </li>
         <li>4. Pégala aquí y pulsa «Probar y guardar».</li>
       </ol>
-      <label htmlFor="fh-key" className="sr-only">
+      <label htmlFor={inputId} className="sr-only">
         Tu clave de Finnhub
       </label>
       <input
-        id="fh-key"
+        id={inputId}
         type="password"
         value={value}
         onChange={(e) => setValue(e.target.value)}

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Candle, Timeframe } from '../core/types';
 import { kindOfExchange } from '../core/market';
 import { BinanceFeed } from '../data/binance/feed';
-import { applyExternalTicker, getSymbolMeta } from '../data/markets';
+import { applyExternalTicker, getSymbolMeta, noteFullTicker } from '../data/markets';
 import { StockFeed, type StockFeedHandlers } from '../data/stocks/stockFeed';
 import { useKeys } from '../state/keysStore';
 import { finnhubLive } from '../data/stocks/finnhubLive';
@@ -247,6 +247,7 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
           liveMarket.set({ ticker });
           // Bolsa/divisas: la fila de favoritos guarda este último precio conocido.
           if (kind !== 'crypto') applyExternalTicker(id, ticker);
+          else noteFullTicker(symbol, ticker);
         },
         onStatus: (status) => liveMarket.set({ status }),
         onMarket: ({ nextOpen, resume }) => liveMarket.set({ nextOpen, resume }),

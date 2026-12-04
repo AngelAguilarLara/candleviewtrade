@@ -95,3 +95,15 @@ export async function fetchSparkline(host: BinanceHost, symbol: string, signal?:
   const candles = await fetchKlines(host, symbol, '1h', { limit: 24, signal });
   return candles.map((c) => c.close);
 }
+
+/**
+ * Precio de apertura de hace 7 días (ventana deslizante de Binance, `ticker?windowSize=7d&type=MINI`).
+ * Peso 4. Para el "cambio en 7 días" del panel.
+ */
+export async function fetchOpen7d(host: BinanceHost, symbol: string, signal?: AbortSignal): Promise<number> {
+  const params = new URLSearchParams({ symbol, windowSize: '7d', type: 'MINI' });
+  const t = await getJson<{ openPrice: string }>(`${host.rest}/api/v3/ticker?${params}`, signal);
+  const open = +t.openPrice;
+  if (!(open > 0)) throw new Error('Sin precio de hace 7 días');
+  return open;
+}
