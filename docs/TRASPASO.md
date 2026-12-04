@@ -2,7 +2,7 @@
 
 > **Léelo primero** si retomas el proyecto en otra sesión u otro ordenador. Resume el estado, lo que iba a hacer a continuación, cómo trabajo y las trampas conocidas. El detalle cronológico está en [`PROGRESO.md`](PROGRESO.md) y el plan general en [`PLAN.md`](PLAN.md).
 >
-> Última actualización: 2026-12-02.
+> Última actualización: 2026-12-04.
 
 ---
 
@@ -42,8 +42,16 @@ Cambio en 7 días (cripto), franja compacta de datos en móvil, volúmenes "mil 
 ### ✅ PR5c fusionada (2026-12-04, PR #12): divisas al segundo con Finnhub (OANDA)
 Comprobado con la clave real. Detalle, crítica y el fallo de "No data" al recargar en `PROGRESO.md`.
 
+### ✅ Noticias v1 (2026-12-04, rama `feat/noticias`)
+Sección plegada "Noticias" en "Lectura y datos":
+- "Economía hoy", con el RSS de Cinco Días y El País filtrado por sección.
+- Encima, los titulares que mencionan el activo.
+- Para acciones de EE. UU. con clave, un bloque en inglés de Finnhub.
+
+Detalle en `PROGRESO.md`. Sin hacer todavía: traducción, marcas en el gráfico, y más fuentes (Google News o GDELT), que necesitan un proxy, es decir, la cuenta de Cloudflare.
+
 ### Siguiente
-- **Noticias** (investigado el 2026-12-04, `docs/investigacion/noticias.md`): primera PR propuesta. Sección plegada "Noticias" en "Lectura y datos" con "Economía hoy" (RSS de Cinco Días y El País, con CORS) y arriba los titulares que mencionan el activo. Para acciones con clave, bloque en inglés de Finnhub. **Pendiente del visto bueno del usuario**, y de su decisión sobre una cuenta de Cloudflare: hosting HTTPS y proxy de noticias en español.
+- **Cuenta de Cloudflare**: falta que el usuario decida. Daría hosting HTTPS y un proxy de noticias en español. **Preguntar antes de crear nada.**
 - Opcional de la PR5c: que la lectura de indicadores no cuente las velas provisionales (rellenos planos) como cerradas.
 - Queda de los menores: histórico hacia atrás de bolsa (arrastrar a la izquierda en acciones; gasta consultas de Twelve Data) y cambio 7 d para bolsa/divisas.
 

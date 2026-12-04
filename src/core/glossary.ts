@@ -36,7 +36,8 @@ export type GlossaryId =
   | 'velas-huecas'
   | 'tipos-grafico'
   | 'estado'
-  | 'horario';
+  | 'horario'
+  | 'noticias';
 
 export const GLOSSARY: readonly GlossaryEntry[] = [
   {
@@ -237,12 +238,21 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
       'y las divisas, del domingo a las 23:00 al viernes a las 23:00. ' +
       'Fuera de horario el precio no cambia: la app lo marca como "Cerrado" y dice cuándo vuelve a abrir, en tu hora local.',
   },
+  {
+    id: 'noticias',
+    term: 'Noticias',
+    short: 'Titulares de economía de medios españoles, para tener contexto. No dicen si el precio va a subir o bajar.',
+    long:
+      'Son los últimos titulares de las secciones de economía de Cinco Días y El País. Si alguno habla del mercado que estás viendo, sale arriba con una etiqueta ("Menciona Apple"). ' +
+      'Una noticia puede influir en el precio, o no; y muchas veces el precio ya se había movido antes de que saliera. Leerla ayuda a entender el contexto, no a acertar. ' +
+      'Al tocar un titular se abre la noticia en la web del medio. En las acciones de EE. UU., con la clave opcional de Finnhub, hay además noticias de esa empresa en inglés.',
+  },
 ];
 
 /** Secciones de Ajustes › Aprende. */
 export const GLOSSARY_SECTIONS: { title: string; ids: GlossaryId[] }[] = [
   { title: 'El gráfico', ids: ['vela', 'mecha', 'apertura-cierre', 'maximo-minimo', 'temporalidad', 'tipos-grafico', 'heikin-ashi', 'velas-huecas'] },
-  { title: 'Los datos', ids: ['volumen', 'cambio', 'rango', 'cierre-anterior', 'precio-medio', 'operaciones', 'estado', 'retraso', 'horario', 'divisas'] },
+  { title: 'Los datos', ids: ['volumen', 'cambio', 'rango', 'cierre-anterior', 'precio-medio', 'operaciones', 'estado', 'retraso', 'horario', 'divisas', 'noticias'] },
   { title: 'Indicadores', ids: ['tendencia', 'media-movil', 'cruce-medias', 'rsi', 'sobrecompra', 'macd', 'bollinger', 'senales'] },
 ];
 
@@ -280,7 +290,7 @@ export function whatIs(term: string): string {
   const fixed = QUESTION_OVERRIDES[term];
   if (fixed) return fixed;
   const t = /^[A-Z]{2,}/.test(term) ? term : term.charAt(0).toLowerCase() + term.slice(1);
-  if (/^(bandas|operaciones)\b/.test(t)) return `¿Qué son las ${t}?`;
+  if (/^(bandas|operaciones|noticias)\b/.test(t)) return `¿Qué son las ${t}?`;
   if (/^datos\b/.test(t)) return `¿Qué son los ${t}?`;
   if (/^(tendencia|media|vela|mecha|temporalidad|sobrecompra|lectura)\b/.test(t)) return `¿Qué es la ${t}?`;
   return `¿Qué es el ${t}?`;
