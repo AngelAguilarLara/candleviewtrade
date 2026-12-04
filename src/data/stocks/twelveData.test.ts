@@ -84,3 +84,12 @@ describe('tdPrecision', () => {
     expect(tdPrecision('fx', 1.1, 1)).toBe(2);
   });
 });
+
+describe('isNoDataError', () => {
+  it('reconoce "no hay datos en esas fechas" (no es un fallo: no hay velas nuevas)', async () => {
+    const { TdError, isNoDataError } = await import('./twelveData');
+    expect(isNoDataError(new TdError('other', 'No data is available on the specified dates. Try setting different start/end dates.'))).toBe(true);
+    expect(isNoDataError(new TdError('key', 'Invalid API key'))).toBe(false);
+    expect(isNoDataError(new Error('No data is available'))).toBe(false);
+  });
+});

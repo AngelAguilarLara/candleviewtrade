@@ -27,7 +27,7 @@ const FRI_CLOSE = Date.UTC(2026, 11, 4, 21, 0);
 // Velas de 1 h de bolsa: 9:30 NY = 14:30 UTC.
 const C1430 = sec(Date.UTC(2026, 11, 2, 14, 30));
 
-function setup(now: number, deps: Partial<StockFeedDeps>) {
+function setup(now: number, deps: Partial<StockFeedDeps>, market: { kind: 'us' | 'fx'; symbol: string; tf: '1h' | '1w' } = { kind: 'us', symbol: 'AAPL', tf: '1h' }) {
   vi.useFakeTimers({ now });
   noteInteraction(now);
   const calls: string[] = [];
@@ -47,7 +47,7 @@ function setup(now: number, deps: Partial<StockFeedDeps>) {
     now: () => Date.now(),
     ...deps,
   };
-  const feed = new StockFeed('us', 'AAPL', '1h', 'clave', h, full);
+  const feed = new StockFeed(market.kind, market.symbol, market.tf, 'clave', h, full);
   return { feed, calls };
 }
 
@@ -78,7 +78,7 @@ describe('StockFeed', () => {
     const { feed } = setup(SATURDAY, { readCache: async () => cached([c(old)], FRI_CLOSE + 3600_000), fetchSeries }); // …guardado tras el cierre
     await vi.advanceTimersByTimeAsync(0);
     expect(fetchSeries).toHaveBeenCalledTimes(1);
-    expect((fetchSeries.mock.calls[0] as unknown[])[4]).toMatchObject({ startDate: old });
+    expect((fetchSeries.mock.calls[0] as unknown[])[4]).toMatchObject({ startDate: old - 5 * H });
     feed.stop();
   });
 
@@ -104,7 +104,7 @@ describe('StockFeed', () => {
     const fetchSeries = vi.fn(async () => series([c(C1430 - H, 2), c(C1430)]));
     const { feed, calls } = setup(OPEN, { readCache: async () => cached([c(C1430 - 2 * H), c(C1430 - H)], OPEN - 3600_000), fetchSeries });
     await vi.advanceTimersByTimeAsync(0);
-    expect((fetchSeries.mock.calls[0] as unknown[])[4]).toMatchObject({ startDate: C1430 - H });
+    expect((fetchSeries.mock.calls[0] as unknown[])[4]).toMatchObject({ startDate: C1430 - H - 5 * H });
     expect(calls).toContain('history:2:stale');
     expect(calls).toContain('candles:2');
     feed.stop();
@@ -123,7 +123,7 @@ describe('StockFeed', () => {
     document.dispatchEvent(new Event('visibilitychange'));
     await vi.advanceTimersByTimeAsync(0);
     expect(fetchSeries).toHaveBeenCalledTimes(2);
-    expect((fetchSeries.mock.calls[1] as unknown[])[4]).toMatchObject({ outputsize: 1500, startDate: C1430 });
+    expect((fetchSeries.mock.calls[1] as unknown[])[4]).toMatchObject({ outputsize: 1500, startDate: C1430 - 5 * H });
     feed.stop();
   });
 
@@ -254,4 +254,77 @@ describe('StockFeed con precio al segundo (Finnhub simulado)', () => {
     expect(calls).toContain('status:delayed');
     expect(calls).not.toContain('status:live');
   });
+
+  it('divisas: se suscribe a OANDA, se mueve al segundo y aguanta 2 min de silencio antes de "Actualizado"', async () => {
+    const f = fakeLive();
+    const FRI_FX = Date.UTC(2026, 11, 4, 19, 30); // viernes, mercado de divisas abierto
+    const fetchSeries = vi.fn(async () => series([c(sec(Date.UTC(2026, 11, 4, 19)), 1.0828)]));
+    const fetchQuote = async () => ({ last: 1.0828, open: 1.082, high: 1.0857, low: 1.079 });
+    const { calls, feed } = setup(FRI_FX, { fetchSeries, fetchQuote, live: f.live }, { kind: 'fx', symbol: 'EUR/USD', tf: '1h' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f.subs.has('OANDA:EUR_USD')).toBe(true);
+    calls.length = 0;
+    f.subs.get('OANDA:EUR_USD')!({ s: 'OANDA:EUR_USD', p: 1.082835, t: FRI_FX + 1000, v: 0 });
+    expect(calls).toContain('status:live');
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect(calls).not.toContain('status:delayed');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(calls.at(-1)).toBe('status:delayed');
+    feed.stop();
+  });
+
+  it('divisas semanales: los precios del domingo noche no tocan la vela de la semana pasada', async () => {
+    const f = fakeLive();
+    const SUN_NIGHT = Date.UTC(2026, 11, 6, 22, 30); // domingo, el mercado ya abrió (22:00 UTC en invierno)
+    const lastWeek = sec(Date.UTC(2026, 10, 30)); // lunes 30 nov
+    const fetchSeries = vi.fn(async () => series([c(lastWeek, 1.08)]));
+    const fetchQuote = async () => ({ last: 1.08, open: 1.08, high: 1.085, low: 1.075 });
+    const { calls, feed } = setup(SUN_NIGHT, { fetchSeries, fetchQuote, live: f.live }, { kind: 'fx', symbol: 'EUR/USD', tf: '1w' });
+    await vi.advanceTimersByTimeAsync(0);
+    calls.length = 0;
+    f.subs.get('OANDA:EUR_USD')?.({ s: 'OANDA:EUR_USD', p: 1.081, t: SUN_NIGHT, v: 0 });
+    expect(calls).not.toContain('candles:1');
+    expect(calls).not.toContain('status:live');
+    feed.stop();
+  });
+
+  it('al recargar, si Twelve Data aún no tiene la vela abierta en vivo guardada, no retrocede y sigue en vivo', async () => {
+    const f = fakeLive();
+    const FRI_FX = Date.UTC(2026, 11, 4, 19, 30);
+    const liveOpened = sec(Date.UTC(2026, 11, 4, 19)); // guardada en la caché (abierta por el precio al segundo)
+    const older = liveOpened - H;
+    const readCache = async () => cached([c(older, 1.0827), c(liveOpened, 1.0829)], FRI_FX - 60_000);
+    const fetchSeries = vi.fn(async () => series([c(older - H, 1.0826), c(older, 1.0827)])); // Twelve Data va por detrás
+    const fetchQuote = async () => ({ last: 1.0829, open: 1.082, high: 1.0857, low: 1.079 });
+    const { calls, feed } = setup(FRI_FX, { readCache, fetchSeries, fetchQuote, live: f.live }, { kind: 'fx', symbol: 'EUR/USD', tf: '1h' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls.some((x) => x.startsWith('error'))).toBe(false);
+    // Se suscribe ya (base = la vela guardada) y la operación mueve esa misma vela.
+    expect(f.subs.has('OANDA:EUR_USD')).toBe(true);
+    calls.length = 0;
+    f.subs.get('OANDA:EUR_USD')!({ s: 'OANDA:EUR_USD', p: 1.08295, t: FRI_FX + 1000, v: 0 });
+    expect(calls).toContain('candles:1');
+    expect(calls).toContain('status:live');
+    feed.stop();
+  });
+
+  it('al recargar, las velas provisionales guardadas en caché se corrigen con las de Twelve Data', async () => {
+    const f = fakeLive();
+    const FRI_FX = Date.UTC(2026, 11, 4, 19, 30);
+    const L = sec(Date.UTC(2026, 11, 4, 19));
+    const flat = { time: L - H, open: 1.08, high: 1.08, low: 1.08, close: 1.08, volume: 0 }; // relleno provisional
+    const readCache = async () => cached([c(L - 2 * H, 1.08), flat, c(L, 1.0829)], FRI_FX - 60_000);
+    const real = { ...c(L - H, 1.0827), high: 1.0835 };
+    const fetchSeries = vi.fn(async () => series([c(L - 2 * H, 1.08), real]));
+    const fetchQuote = async () => ({ last: 1.0829, open: 1.082, high: 1.0857, low: 1.079 });
+    const emitted: Candle[] = [];
+    const { feed } = setup(FRI_FX, { readCache, fetchSeries, fetchQuote, live: f.live }, { kind: 'fx', symbol: 'EUR/USD', tf: '1h' });
+    (feed as unknown as { h: StockFeedHandlers }).h.onCandles = (cs) => emitted.push(...cs);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(emitted.find((x) => x.time === L - H)).toMatchObject({ close: 1.0827, high: 1.0835 });
+    // Y la última que se emite sigue siendo la vela en vivo guardada (la cabecera no retrocede).
+    expect(emitted.at(-1)?.time).toBe(L);
+    feed.stop();
+  });
 });
+

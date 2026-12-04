@@ -39,8 +39,10 @@ Detalle en `PROGRESO.md`. **Verificado con las claves reales del usuario (3 dic)
 ### ✅ Mejoras menores fusionadas (2026-12-04, PR #11)
 Cambio en 7 días (cripto), franja compacta de datos en móvil, volúmenes "mil M", paletas según el tema, volumen y operaciones sin conexión, id de campo duplicado. Detalle en `PROGRESO.md`.
 
+### ✅ PR5c (2026-12-04): divisas al segundo con Finnhub (OANDA)
+Comprobado con la clave real. Detalle, crítica y el fallo de "No data" al recargar en `PROGRESO.md`.
+
 ### Siguiente
-- **PR5c**: divisas al segundo por Finnhub (`OANDA:EUR_USD`), solo tras comprobarlo con la clave real del usuario.
 - Queda de los menores: histórico hacia atrás de bolsa (arrastrar a la izquierda en acciones; gasta consultas de Twelve Data) y cambio 7 d para bolsa/divisas.
 
 ### Después de la PR6
@@ -170,3 +172,6 @@ Después, en Claude Code, basta con decir "sigue con el proyecto". `CLAUDE.md` l
   - `localization.priceFormatter` se aplica a todas las escalas, así que se usa un `priceFormat` personalizado por serie.
 - **`npm audit`**: hay 4 avisos moderados de glob/minimatch dentro de `workbox-build`. Solo afectan al build y están aceptados.
 - **`window.__cvt`** (solo en dev) expone el controlador del gráfico para depurar.
+- **El panel de navegador de Claude puede perder su almacenamiento** (claves, favoritos, ajustes) entre días o al reiniciarse la app de Claude (pasó el 4 dic). Antes de probar con claves reales, comprueba `localStorage['cvt:keys']` (solo si existe, nunca su valor) y, si falta, pide al usuario que las vuelva a pegar.
+- **Cambiar el hash con `navigate` no recarga la página**: el feed sigue siendo el de antes. Para probar código nuevo del feed, usa `location.reload()`.
+- **Prettier no está configurado** en el repo: no lo pases (reformatea archivos enteros).

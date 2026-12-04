@@ -419,3 +419,35 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
   - +1 test (233).
 - Nota: no hay configuración de Prettier en el repo; no pasarlo, porque reformatea archivos enteros con su estilo por defecto.
 - Fusionado como PR #11 (squash `57e3cfb`).
+
+### 2026-12-04 (PR5c "Divisas al segundo", rama `feat/pr5c-divisas-al-segundo`)
+- El navegador del panel había perdido su almacenamiento: no estaban las claves y los favoritos habían vuelto a los de serie. El usuario volvió a pegar sus claves de Finnhub y Twelve Data.
+- **Comprobado con la clave real** (vie 4-dic, ~19:40 UTC): el WS gratuito de Finnhub da `OANDA:EUR_USD`, `USD_JPY`, `GBP_USD` y `XAU_USD`.
+  - Unos 18–57 precios cada 20 s, con `v = 0`, sin códigos `c` y un retraso de unos 0,6 s.
+  - Los precios llevan medio pip (EUR_USD con 6 decimales).
+  - Twelve Data (`/price`) 1,08285 y OANDA 1,08286: coinciden, no hay saltos.
+- **Crítica** (`Plan`, opus), aplicada:
+  - Un salto real de más del 1 % bloqueaba el precio para siempre. Ahora 5 rechazos parecidos (±0,2 %) durante 3 s o más se aceptan como nuevo nivel; un cierre de Twelve Data lejos de la mediana la reinicia; y la mediana se vacía al recargar.
+  - Domingo en 1D y 1S: los precios del domingo UTC se ignoran en divisas diarias y semanales. En la semanal irían a la vela de la semana pasada, y la vela de domingo no existe en Twelve Data.
+  - Silencio de 120 s en divisas antes de volver a "Actualizado". Antes era de 60 s, y los pares con poco movimiento parpadeaban y gastaban consultas.
+  - La fuente aparece como "Twelve Data · Finnhub (OANDA)". La tarjeta y el glosario explican en llano que en divisas no hay una bolsa central.
+- Cambios: `liveMerge` con `kind` (`LiveKind`); StockFeed sin `kind !== 'us'`, con `liveOpenAt`; ChartView pasa `live` en fx; textos.
+- **Fallo real encontrado al probar**, que también afectaba a las acciones desde la PR5b:
+  - Tras recargar salía "No se pudieron cargar los datos".
+  - Causa: la caché guardaba como última una vela abierta por el precio al segundo que Twelve Data aún no tenía. Al pedir con `start_date` = esa vela, Twelve Data responde con un error 400 "No data is available on the specified dates" en vez de una lista vacía.
+  - Arreglo: se pide desde 5 velas antes (`RELOAD_OVERLAP`), y `isNoDataError` trata ese error como "no hay nada nuevo" cuando se pidió con fecha de inicio.
+- Probado en el navegador con las claves reales: EUR/USD 1m "En vivo" con "Twelve Data · Finnhub (OANDA)", 9 actualizaciones de vela en 20 s y recarga sin error. AAPL sigue "En vivo".
+- 245 tests (+8); build OK.
+- Queda: a las 21–22 h UTC (cambio de día de OANDA) puede haber silencios. Al cerrar cada vela, Twelve Data la sustituye entera, así que una mecha que solo vio OANDA puede desaparecer. Es aceptable y está documentado. Los festivos (25-dic, 1-ene) siguen dando el mercado de divisas por abierto, como antes.
+- **Revisión de código** (`general-purpose`, opus), aplicada:
+  - El escape de saltos no funcionaba con mucho volumen (5 rechazos llegan en menos de 3 s). Ahora hay racha con `rejectedSince` y un hueco de más de 60 s entre rechazos empieza otra.
+  - Al recargar, si Twelve Data aún no tenía la vela abierta en vivo, `current` retrocedía y el precio al segundo no arrancaba. Ahora la vela en vivo guardada es la base (`liveSt.candle`) y `current` es la última de Twelve Data.
+  - No se manda meta con los decimales de una serie vacía.
+- **Fallo encontrado probando tras la revisión**: en 1m, Twelve Data va unos 2 min por detrás. La regla "solo la vela inmediatamente siguiente" rechazaba todos los precios al segundo tras recargar o sondear, y "En vivo" no volvía. Afectaba también a las acciones de la PR5b.
+  - Arreglo: `gapStarts` rellena hasta 5 velas que faltan, solo intradía, sin cruzar cierres y con todas las velas intermedias abiertas. Son velas provisionales planas al cierre anterior, con volumen 0. StockFeed emite `[...filled, emit]` y Twelve Data las sustituye en el siguiente sondeo.
+- **Segunda revisión** (opus) del relleno:
+  - Las provisionales guardadas en caché no se corregían al recargar, porque las filtraba `>= from`. Ahora se emiten todas las velas de Twelve Data (corrigen las existentes) y la vela en vivo guardada se conserva como base.
+  - `prev` vale null cuando hay relleno.
+  - Pendiente opcional: la lectura de indicadores cuenta las velas provisionales como cerradas durante unos minutos (sesgo pequeño y temporal).
+- Probado otra vez en el navegador: EUR/USD 1m pasa a "En vivo" nada más recargar y las velas anteriores tienen sus valores reales.
+- 251 tests; build OK.

@@ -42,7 +42,7 @@ export interface StockFeedDeps {
   quota: Pick<typeof tdQuota, 'pollIntervalMs'>;
   isVisible: () => boolean;
   /**
-   * Precio al segundo (Finnhub, clave opcional). Solo acciones de EE. UU. por ahora (divisas: PR5c).
+   * Precio al segundo (Finnhub, clave opcional): acciones de EE. UU. y divisas (OANDA).
    * null = solo Twelve Data, como siempre.
    */
   live: { subscribe: (symbol: string, cb: (t: FinnhubTrade) => void) => () => void } | null;
@@ -59,7 +59,11 @@ const defaultDeps: StockFeedDeps = {
 };
 
 /** Sin operaciones en este tiempo con la bolsa abierta: se vuelve a "Actualizado a las…". */
+/** Velas de solape al poner al día desde la caché. */
+const RELOAD_OVERLAP = 5;
 export const LIVE_QUIET_MS = 60_000;
+/** Divisas: pares con pocas cotizaciones (y el cambio de día, 21–22 h UTC) pueden pasar más de un minuto sin precio. */
+export const LIVE_QUIET_FX_MS = 120_000;
 /** Con precio al segundo, Twelve Data solo confirma velas: como mucho cada 5 min (ahorra consultas). */
 export const LIVE_POLL_MS = 5 * 60_000;
 const TICKER_EVERY_MS = 1000;
@@ -173,21 +177,33 @@ export class StockFeed {
       const from = this.current;
       const s = await this.d.fetchSeries(this.key, this.symbol, this.kind, this.tf, {
         outputsize: FULL_LOAD,
-        ...(from ? { startDate: from.time } : {}),
+        // Unas velas antes de la última que se ve: la última puede ser una abierta con el precio al
+        // segundo que Twelve Data aún no tiene (y pedir solo desde ella no devolvería nada).
+        ...(from ? { startDate: from.time - RELOAD_OVERLAP * this.tfSec } : {}),
         signal,
       });
       if (this.stopped) return;
-      if (!this.metaSent || s.candles.length) this.sendMeta(this.metaFrom(s));
+      // Serie vacía (nada nuevo desde la caché): decimales según el último precio que se ve, no según 0.
+      if (s.candles.length) this.sendMeta(this.metaFrom(s));
+      else if (!this.metaSent) this.sendMeta(this.metaFrom({ ...s, precision: tdPrecision(this.kind, from?.close ?? 0, 0) }));
       if (from && s.candles.length && s.candles[0].time <= from.time) {
-        // Continúa la serie que ya se ve, sin hueco.
-        this.current = s.candles[s.candles.length - 1];
-        this.emitTd(s.candles.filter((c) => c.time >= from.time));
+        // Continúa la serie que ya se ve, sin hueco. `current` es el cursor de Twelve Data (su última
+        // vela). Si la última que se ve es posterior (abierta con el precio al segundo), esa es la base del
+        // precio al segundo, para que nada retroceda; y las velas de Twelve Data anteriores se emiten
+        // todas: corrigen las provisionales (rellenos planos, vela en vivo sin volumen) guardadas en caché.
+        const tdLast = s.candles[s.candles.length - 1];
+        this.current = tdLast;
+        if (from.time > tdLast.time) this.liveSt = { ...emptyLive(), candle: from };
+        this.emitTd(s.candles);
       } else if (s.candles.length || !from) {
         this.current = s.candles.at(-1) ?? null;
         this.h.onHistory?.(s.candles, { stale: false });
         // Nueva base para el precio al segundo.
-        this.liveSt = { ...emptyLive(), recent: this.liveSt.recent, candle: this.current };
+        // La mediana de precios se vacía: tras un hueco (fin de semana, noche) el nivel puede ser otro.
+        this.liveSt = { ...emptyLive(), candle: this.current };
       }
+      // Base del precio al segundo también cuando se continúa desde la caché (o no hubo nada nuevo).
+      if (!this.liveSt.candle && this.current) this.liveSt = { ...this.liveSt, candle: this.current };
       this.hasData = this.hasData || s.candles.length > 0;
       if (!this.hasData) {
         this.h.onError?.('Twelve Data no tiene velas de este mercado en esta temporalidad.');
@@ -395,11 +411,11 @@ export class StockFeed {
   /** Velas de Twelve Data → pantalla, combinadas con el precio al segundo si lo hay. */
   private emitTd(candles: Candle[]) {
     if (!candles.length) return;
-    if (!this.d.live || this.kind !== 'us') {
+    if (!this.d.live) {
       this.h.onCandles?.(candles);
       return;
     }
-    const r = applyTd(this.liveSt, candles, { intervalSec: this.tfSec, nowSec: this.d.now() / 1000 });
+    const r = applyTd(this.liveSt, candles, { kind: this.kind, intervalSec: this.tfSec, nowSec: this.d.now() / 1000 });
     this.liveSt = r.state;
     // Si las operaciones ya van por una vela posterior, que sea la última de lo emitido
     // (si no, la cabecera retrocedería a la vela corregida con el precio retrasado).
@@ -409,8 +425,8 @@ export class StockFeed {
   }
 
   private startLive() {
-    if (this.unsubLive || this.stopped || !this.d.live || this.kind !== 'us' || !this.liveSt.candle) return;
-    this.unsubLive = this.d.live.subscribe(finnhubSymbol('us', this.symbol), this.onTrade);
+    if (this.unsubLive || this.stopped || !this.d.live || !this.liveSt.candle) return;
+    this.unsubLive = this.d.live.subscribe(finnhubSymbol(this.kind, this.symbol), this.onTrade);
   }
 
   /** Deja de seguir el precio al segundo. Solo apaga: el estado lo pone quien llama (cerrado, pausa, salir). */
@@ -429,14 +445,15 @@ export class StockFeed {
     if (this.stopped) return;
     const now = this.d.now();
     const r = applyTrade(this.liveSt, t, {
+      kind: this.kind,
       intervalSec: this.tfSec,
       nowSec: now / 1000,
-      isOpenAt: (x) => marketStatus('us', x * 1000).open,
+      isOpenAt: (x) => this.liveOpenAt(x),
       dayRange: this.ticker ? { low: this.ticker.low, high: this.ticker.high } : null,
     });
     this.liveSt = r.state;
     if (!r.emit) return;
-    this.h.onCandles?.([r.emit]);
+    this.h.onCandles?.([...r.filled, r.emit]);
     if (this.ticker && now - this.lastTickerAt >= TICKER_EVERY_MS) {
       this.lastTickerAt = now;
       const last = r.emit.close;
@@ -448,14 +465,24 @@ export class StockFeed {
     this.quietTimer = setTimeout(() => {
       this.quietTimer = null;
       this.setLive(false);
-    }, LIVE_QUIET_MS);
+    }, this.kind === 'fx' ? LIVE_QUIET_FX_MS : LIVE_QUIET_MS);
   };
+
+  /**
+   * ¿Vale un precio al segundo de este instante (s)? Mercado abierto y, en divisas con velas diarias
+   * o semanales, nunca el domingo (UTC): esas horas antes del lunes irían a una vela de domingo que
+   * Twelve Data no tiene, o a la semana anterior.
+   */
+  private liveOpenAt(x: number): boolean {
+    if (!marketStatus(this.kind, x * 1000).open) return false;
+    return !(this.kind === 'fx' && this.tfSec >= 86400 && new Date(x * 1000).getUTCDay() === 0);
+  }
 
   /** "En vivo" solo mientras llegan operaciones aceptadas (nunca por tener la conexión abierta). */
   private setLive(on: boolean) {
     if (on === this.liveOn) return;
     this.liveOn = on;
-    this.h.onSource?.({ id: TD_HOST_ID as never, label: on ? 'Twelve Data · Finnhub' : 'Twelve Data', rest: '', ws: '' });
+    this.h.onSource?.({ id: TD_HOST_ID as never, label: on ? (this.kind === 'fx' ? 'Twelve Data · Finnhub (OANDA)' : 'Twelve Data · Finnhub') : 'Twelve Data', rest: '', ws: '' });
     if (this.stopped) return;
     const st = marketStatus(this.kind, this.d.now());
     if (!st.open) {

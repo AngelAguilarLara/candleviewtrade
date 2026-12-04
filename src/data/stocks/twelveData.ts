@@ -166,6 +166,11 @@ async function tdGet<T>(path: string, params: Record<string, string>, key: strin
   return json;
 }
 
+/** "No data is available on the specified dates…" (código 400). */
+export function isNoDataError(e: unknown): boolean {
+  return e instanceof TdError && /no data is available/i.test(e.message);
+}
+
 export async function fetchTdSeries(
   key: string,
   symbol: string,
@@ -180,7 +185,15 @@ export async function fetchTdSeries(
     timezone: 'UTC',
   };
   if (opts.startDate !== undefined) params.start_date = new Date(opts.startDate * 1000).toISOString().slice(0, 19).replace('T', ' ');
-  const json = await tdGet<TdSeriesJson>('/time_series', params, key, opts.signal);
+  let json: TdSeriesJson;
+  try {
+    json = await tdGet<TdSeriesJson>('/time_series', params, key, opts.signal);
+  } catch (e) {
+    // Desde una fecha sin velas todavía (p. ej. la caché guardó una vela abierta con el precio al
+    // segundo que Twelve Data aún no tiene), Twelve Data responde con error, no con lista vacía.
+    if (opts.startDate !== undefined && isNoDataError(e)) return { candles: [], precision: tdPrecision(kind, 0, 0), hasVolume: false, currency: null, exchange: null, type: null };
+    throw e;
+  }
   return parseTdSeries(json, kind);
 }
 
