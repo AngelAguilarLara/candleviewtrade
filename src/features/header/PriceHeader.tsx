@@ -7,7 +7,7 @@ import { formatPercent, formatPrice, formatPriceCompact, formatVolume } from '..
 import { formatCandleTime } from '../../core/format/date';
 import { isDailyOrMore, type Timeframe } from '../../core/types';
 import { StatusPill } from './StatusPill';
-import { HelpLabel } from '../help/HelpSheet';
+import { HelpLabel } from '../help/HelpLabel';
 import { change24h } from '../../core/stats';
 import { boardKey, useBoardEntry } from '../../state/marketBoard';
 

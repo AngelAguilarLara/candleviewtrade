@@ -1,13 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { Candle, Timeframe } from '../core/types';
 import { kindOfExchange } from '../core/market';
 import { BinanceFeed } from '../data/binance/feed';
 import { applyExternalTicker, getSymbolMeta, noteFullTicker } from '../data/markets';
-import { StockFeed, type StockFeedHandlers } from '../data/stocks/stockFeed';
+import type { StockFeedHandlers } from '../data/stocks/stockFeed';
 import { useKeys } from '../state/keysStore';
-import { finnhubLive } from '../data/stocks/finnhubLive';
+import { loadFinnhubLive, loadStockFeed } from '../data/stocks/load';
 import { marketId } from '../state/watchlistStore';
-import { ConnectKeyCard } from '../features/keys/ConnectKeyCard';
 import { MAX_CANDLES, seriesKey, writeSeries } from '../data/cache/db';
 import { liveMarket, useLiveMarket } from '../state/liveMarket';
 import { THEME_EVENT } from '../app/theme';
@@ -19,6 +18,9 @@ import { ChartController } from './chartController';
 import { candleEndsAt, closedCandles } from '../core/candleClosed';
 import { readSignals, signalsKey } from '../core/signals';
 import { timeframeSeconds } from '../core/types';
+
+// Bolsa/divisas: la tarjeta de la clave y el feed se descargan solo al abrir un mercado que no es cripto.
+const ConnectKeyCard = lazy(() => import('../features/keys/ConnectKeyCard').then((m) => ({ default: m.ConnectKeyCard })));
 
 /** Lo que el gráfico necesita de un feed (Binance o bolsa). */
 interface ChartFeed {
@@ -262,10 +264,17 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
     const feed: ChartFeed =
       kind === 'crypto'
         ? new BinanceFeed(symbol, timeframe, handlers, knownMeta)
-        : new StockFeed(kind, symbol, timeframe, tdKey, handlers, {
-            // Precio al segundo (opcional) con la clave de Finnhub: acciones de EE. UU. y divisas.
-            live: fhKey ? finnhubLive() : null,
-          });
+        : lazyFeed(
+            async () => {
+              const [{ StockFeed }, fh] = await Promise.all([loadStockFeed(), fhKey ? loadFinnhubLive() : null]);
+              return () =>
+                new StockFeed(kind, symbol, timeframe, tdKey, handlers, {
+                  // Precio al segundo (opcional) con la clave de Finnhub: acciones de EE. UU. y divisas.
+                  live: fh ? fh.finnhubLive() : null,
+                });
+            },
+            (msg) => handlers.onError?.(msg),
+          );
     feedRef.current = feed;
     return () => {
       save();
@@ -286,7 +295,9 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
       {needsKey ? (
         <div className="absolute inset-0 z-20 overflow-y-auto bg-bg p-4 md:p-8">
           <div className="mx-auto max-w-lg rounded-2xl border border-border bg-surface p-5">
-            <ConnectKeyCard />
+            <Suspense fallback={null}>
+              <ConnectKeyCard />
+            </Suspense>
           </div>
         </div>
       ) : loading ? (
@@ -341,6 +352,33 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
       ) : null}
     </div>
   );
+}
+
+/**
+ * Feed que se crea cuando termina de descargarse su código. Mientras tanto no tiene host ni histórico
+ * antiguo; si se para antes, no llega a crearse.
+ */
+function lazyFeed(load: () => Promise<() => ChartFeed>, onError: (msg: string) => void): ChartFeed {
+  let feed: ChartFeed | null = null;
+  let stopped = false;
+  load().then(
+    (create) => {
+      if (!stopped) feed = create();
+    },
+    () => {
+      if (!stopped) onError('Comprueba tu conexión a internet y vuelve a intentarlo.');
+    },
+  );
+  return {
+    loadOlder: (before) => (feed ? feed.loadOlder(before) : Promise.reject(new Error('Feed sin cargar'))),
+    get hostId() {
+      return feed?.hostId ?? null;
+    },
+    stop() {
+      stopped = true;
+      feed?.stop();
+    },
+  };
 }
 
 /** Velas grises de esqueleto mientras carga el histórico. */

@@ -16,8 +16,19 @@ export function PwaUpdater() {
     updateServiceWorker,
   } = useRegisterSW({
     onRegistered(r) {
-      // Una PWA instalada rara vez se recarga: comprobar actualizaciones cada hora.
-      if (r) setInterval(() => void r.update(), 60 * 60 * 1000);
+      if (!r) return;
+      // Una PWA instalada rara vez se recarga: comprobar actualizaciones cada hora y, como en el móvil los
+      // temporizadores se congelan en segundo plano, también al volver a la app (como mucho cada 30 min).
+      let last = Date.now();
+      const check = () => {
+        if (Date.now() - last < 30 * 60 * 1000) return;
+        last = Date.now();
+        void r.update().catch(() => {});
+      };
+      setInterval(check, 60 * 60 * 1000);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') check();
+      });
     },
   });
   useEffect(() => {

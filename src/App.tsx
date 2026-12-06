@@ -7,9 +7,7 @@ import { ensureCatalog, ensureVolumes, setWatchedMarkets, useMarkets } from './d
 import { PriceHeader } from './features/header/PriceHeader';
 import { BottomTabs, type Tab } from './features/nav/BottomTabs';
 import { ChartToolButtons, ChartTypeSheet, IndicatorsSheet } from './features/chartTools/ChartTools';
-import { SettingsView } from './features/settings/SettingsView';
 import { Sheet } from './ui/Sheet';
-import { SearchOverlay } from './features/search/SearchOverlay';
 import { TimeframeChips } from './features/timeframes/TimeframeChips';
 import { Watchlist } from './features/watchlist/Watchlist';
 import { useAppStore } from './state/appStore';
@@ -17,8 +15,9 @@ import { marketId, splitMarketId, useWatchlist } from './state/watchlistStore';
 import { useMediaQuery } from './ui/hooks';
 import { ToastHost, useToast } from './ui/toast';
 import { useKeys } from './state/keysStore';
-import { finnhubLive } from './data/stocks/finnhubLive';
-import { HelpSheet } from './features/help/HelpSheet';
+import { finnhubLiveIfLoaded, loadFinnhubLive } from './data/stocks/load';
+import { HelpSheet, SearchOverlay, SettingsView } from './app/lazyViews';
+import { LazyLayer } from './ui/LazyLayer';
 import { isGlossaryId } from './core/glossary';
 import { PwaUpdater } from './app/pwa';
 import { StatsContent, StatsPanel, StatsStrip } from './features/stats/StatsPanel';
@@ -71,7 +70,17 @@ export default function App() {
 
   // Clave de Finnhub (precio al segundo, opcional) → conexión compartida de la pestaña.
   const fhKey = useKeys((s) => s.finnhub);
-  useEffect(() => finnhubLive().setKey(fhKey), [fhKey]);
+  // Su código se descarga solo si hay clave (o ya se descargó: entonces se le pasa la clave vacía).
+  useEffect(() => {
+    let current = true;
+    (fhKey ? loadFinnhubLive() : finnhubLiveIfLoaded())?.then(
+      (m) => current && m.finnhubLive().setKey(fhKey),
+      () => {},
+    );
+    return () => {
+      current = false;
+    };
+  }, [fhKey]);
 
   // Una sola vez: avisar de que lo subrayado se explica al tocarlo (sin tapar hojas abiertas).
   const helpHintSeen = useSettings((s) => s.helpHintSeen);
@@ -220,7 +229,9 @@ export default function App() {
           aria-label="Ajustes"
           className="absolute inset-x-0 top-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 overflow-y-auto bg-bg"
         >
-          <SettingsView />
+          <LazyLayer>
+            <SettingsView />
+          </LazyLayer>
         </section>
       ) : null}
 
@@ -254,6 +265,7 @@ export default function App() {
       {/* Capas: inactivas mientras haya una ayuda encima. */}
       <div className="contents" inert={!!helpId}>
       {searchOpen ? (
+        <LazyLayer>
         <SearchOverlay
           symbols={catalog}
           error={catalogError}
@@ -266,6 +278,7 @@ export default function App() {
           }}
           onClose={closeOverlay}
         />
+        </LazyLayer>
       ) : null}
 
       {overlay === 'chartType' ? <ChartTypeSheet onClose={closeOverlay} /> : null}
@@ -277,13 +290,19 @@ export default function App() {
       ) : null}
       {settingsDialog ? (
         <Sheet title="Ajustes" onClose={closeSettingsDialog} wide>
-          <SettingsView compact />
+          <LazyLayer>
+            <SettingsView compact />
+          </LazyLayer>
         </Sheet>
       ) : null}
 
       </div>
 
-      {helpId ? <HelpSheet key={helpId} id={helpId} /> : null}
+      {helpId ? (
+        <LazyLayer key={helpId}>
+          <HelpSheet id={helpId} />
+        </LazyLayer>
+      ) : null}
 
       <ToastHost />
       <PwaUpdater />

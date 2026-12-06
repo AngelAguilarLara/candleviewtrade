@@ -105,7 +105,7 @@ describe('router', () => {
     const len = history.length;
     await new Promise<void>((resolve) => {
       window.addEventListener('popstate', () => resolve(), { once: true });
-      r.goToMarkets();
+      r.goToTab({ view: 'markets' });
     });
     expect(location.hash).toBe('#/mercados');
     // Volver a abrir un gráfico desde la lista no deja entradas "Mercados" muertas.

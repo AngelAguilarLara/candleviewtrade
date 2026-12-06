@@ -9,6 +9,7 @@ import { FinnhubKeyCard } from '../keys/FinnhubKeyCard';
 import { PALETTES, useSettings, type ThemePref } from '../../state/settingsStore';
 import { useToast } from '../../ui/toast';
 import { LearnSection } from '../help/Learn';
+import { Switch } from '../../ui/Switch';
 import { resetNewsMemory } from '../../data/news/newsFeed';
 
 const THEMES: { id: ThemePref; label: string }[] = [
@@ -248,24 +249,6 @@ export function Segmented<T extends string>({
         </button>
       ))}
     </div>
-  );
-}
-
-export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      onClick={() => onChange(!checked)}
-      className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${checked ? 'bg-accent' : 'bg-surface-2 ring-1 ring-border'}`}
-    >
-      <span
-        className={`absolute top-0.5 left-0 size-6 rounded-full bg-white shadow transition-transform ${checked ? 'translate-x-5.5' : 'translate-x-0.5'}`}
-        aria-hidden
-      />
-    </button>
   );
 }
 

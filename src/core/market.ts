@@ -27,6 +27,3 @@ export function kindOfExchange(exchange: string): MarketKind | null {
 export function isValidSymbol(kind: MarketKind, symbol: string): boolean {
   return SYMBOL_RE[kind].test(symbol);
 }
-
-/** "Acción", "Divisa"… para la interfaz (lenguaje llano). */
-export const KIND_LABEL: Record<MarketKind, string> = { crypto: 'Cripto', us: 'Bolsa de EE. UU.', fx: 'Divisa' };
