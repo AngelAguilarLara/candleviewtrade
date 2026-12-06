@@ -37,7 +37,9 @@ export type GlossaryId =
   | 'tipos-grafico'
   | 'estado'
   | 'horario'
-  | 'noticias';
+  | 'noticias'
+  | 'banco-central'
+  | 'tipos-interes';
 
 export const GLOSSARY: readonly GlossaryEntry[] = [
   {
@@ -247,6 +249,24 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
       'Una noticia puede influir en el precio, o no; y muchas veces el precio ya se había movido antes de que saliera. Leerla ayuda a entender el contexto, no a acertar. ' +
       'Al tocar un titular se abre la noticia en la web del medio. En las acciones de EE. UU., con la clave opcional de Finnhub, hay además noticias de esa empresa en inglés.',
   },
+  {
+    id: 'banco-central',
+    term: 'Banco central',
+    short: 'El banco que decide los tipos de interés de una moneda: la Reserva Federal (Fed) para el dólar y el BCE para el euro.',
+    long:
+      'Se reúnen unas ocho veces al año y, al terminar, anuncian si suben, bajan o mantienen los tipos de interés. ' +
+      'Esos días el precio de casi todo (acciones, divisas, criptomonedas) suele moverse más de lo normal, porque mucha gente cambia de idea a la vez. ' +
+      'Nadie sabe de antemano hacia dónde: a veces el movimiento ocurre en los días anteriores y el día del anuncio pasa poco.',
+  },
+  {
+    id: 'tipos-interes',
+    term: 'Tipos de interés',
+    short: 'Lo que cuesta pedir dinero prestado. Los fija el banco central y afectan a hipotecas, ahorros y precios de casi todo.',
+    long:
+      'Si suben, pedir prestado sale más caro y ahorrar da más; si bajan, al revés. ' +
+      'Por eso cambian lo que la gente está dispuesta a pagar por acciones, divisas o criptomonedas. ' +
+      'Lo que mueve el precio no es tanto la decisión como la sorpresa: si era lo esperado, a veces apenas pasa nada.',
+  },
 ];
 
 /** Secciones de Ajustes › Aprende. */
@@ -254,6 +274,7 @@ export const GLOSSARY_SECTIONS: { title: string; ids: GlossaryId[] }[] = [
   { title: 'El gráfico', ids: ['vela', 'mecha', 'apertura-cierre', 'maximo-minimo', 'temporalidad', 'tipos-grafico', 'heikin-ashi', 'velas-huecas'] },
   { title: 'Los datos', ids: ['volumen', 'cambio', 'rango', 'cierre-anterior', 'precio-medio', 'operaciones', 'estado', 'retraso', 'horario', 'divisas', 'noticias'] },
   { title: 'Indicadores', ids: ['tendencia', 'media-movil', 'cruce-medias', 'rsi', 'sobrecompra', 'macd', 'bollinger', 'senales'] },
+  { title: 'Economía', ids: ['banco-central', 'tipos-interes'] },
 ];
 
 const BY_ID = new Map(GLOSSARY.map((e) => [e.id, e]));
@@ -280,6 +301,8 @@ const QUESTION_OVERRIDES: Record<string, string> = {
   'Heikin-Ashi': '¿Qué es Heikin-Ashi?',
   'Velas huecas': '¿Qué son las velas huecas?',
   'Tipos de gráfico': '¿Qué tipos de gráfico hay?',
+  'Banco central': '¿Qué es un banco central?',
+  'Tipos de interés': '¿Qué son los tipos de interés?',
 };
 
 /**

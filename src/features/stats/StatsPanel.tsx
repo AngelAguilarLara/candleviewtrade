@@ -11,6 +11,7 @@ import { HelpButton, HelpText, useHelp } from '../../ui/Help';
 import { MarketReading } from '../reading/MarketReading';
 import { useOpen7d } from '../../data/binance/weekChange';
 import { NewsSection } from '../news/NewsSection';
+import { EventsSection } from '../events/EventsSection';
 
 /**
  * Estadísticas de las últimas 24 h del mercado abierto (panel derecho en escritorio ancho u hoja).
@@ -71,6 +72,7 @@ export function StatsContent({ exchange, symbol, timeframe }: { exchange: string
       {crypto ? <ActivityGroup ticker={ticker} fromSaved={fromSaved} /> : <DayGroup ticker={ticker} stock={exchange === 'US'} />}
       <CandleGroup timeframe={timeframe} stale={stale} exchange={exchange} />
       </div>
+      <EventsSection />
       <NewsSection exchange={exchange} symbol={symbol} />
     </div>
   );
