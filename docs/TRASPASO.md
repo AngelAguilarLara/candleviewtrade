@@ -69,7 +69,7 @@ Investigadas y criticadas el 2026-12-04. El plan completo, en orden, está en [`
 3. **Noticias 2c: chips de glosario** en los titulares ("¿Qué es la Fed?"):
    - Unos 12–15 términos inequívocos, como mucho un chip por titular, fuera del `<a>`.
    - Sección nueva "Economía" en el glosario.
-4. **Próximos eventos (Fed y BCE)**:
+4. ✅ **Próximos eventos (Fed y BCE)** (2026-12-06; ver `PROGRESO.md`). Lo que sigue es el plan original:
    - PR aparte y pronto: la Fed decide el 9-dic.
    - JSON estático con fuente y fecha de verificación.
    - **Verificar antes las fechas** en federalreserve.gov y en ecb.europa.eu.
@@ -90,6 +90,7 @@ Investigadas y criticadas el 2026-12-04. El plan completo, en orden, está en [`
   - cambio 7 d para bolsa y divisas.
 - Probar los gestos en un móvil real (necesita HTTPS o la misma wifi).
 - **Renovar los festivos de NYSE antes de oct 2027** (un test lo recuerda).
+- **Renovar las fechas de la Fed** en `src/core/centralBanks.ts` antes de **sep 2027**: solo están hasta el 17-nov-2027. Las del BCE llegan a dic 2028. En desarrollo hay un aviso por consola cuando faltan 60 días; cuando se acaban, la sección se oculta sola.
 
 ### Después de la PR6
 

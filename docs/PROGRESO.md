@@ -543,3 +543,30 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
   - Test nuevo: un medio que falla pero tiene copia guardada queda como guardado, no como incompleto.
   - La copia vieja `news:rss:elpais-economia` de IndexedDB queda huérfana, son pocos KB, hasta "Borrar caché local". No hace falta migrar.
 - 282 tests (+9); build OK.
+
+### 2026-12-06 (Próximos anuncios de la Fed y del BCE, rama `feat/proximos-eventos`)
+- Pedida por el usuario tras la Noticias 2a. La Fed decide el 9-dic.
+- **Fechas comprobadas hoy en las webs oficiales** (navegador de Claude):
+  - **Fed** (`federalreserve.gov/monetarypolicy/fomccalendars.htm`): 8–9 dic 2026. En 2027: 26–27 ene, 16–17 mar, 27–28 abr, 8–9 jun, 27–28 jul, 14–15 sep, 26–27 oct y 16–17 nov. La página avisa de que cada fecha es provisional hasta la reunión anterior.
+  - **BCE** (`ecb.europa.eu/press/calendars/mgcgc`): 17 dic 2026, el calendario completo de 2027 (4 feb … 16 dic) y el de 2028 (3 feb … 7 dic).
+  - Las horas no salen en los calendarios. Se usan las habituales (Fed 14:00 en Nueva York, BCE 14:15 en Fráncfort) y se muestran como "hacia las…" en la hora del usuario.
+- `src/core/centralBanks.ts` (puro, con 8 tests):
+  - datos estáticos con fuente y `VERIFIED_AT`;
+  - `zonedTime` convierte de zona horaria a UTC con el cambio de hora, usando `Intl`;
+  - `upcomingEvents` da el próximo anuncio de cada banco y sigue mostrándolo 3 h después;
+  - `banksRunningOut` avisa con 60 días de margen;
+  - `formatEventWhen` da textos como "el mié hacia las 20:00" o "jue 17 dic, hacia las 14:15".
+  - **Ningún test caduca**: todos usan fechas fijas. Además, uno comprueba que cada fecha cae en el día de anuncio de su banco (Fed en miércoles, BCE en jueves).
+- `src/features/events/EventsSection.tsx`, sección "Próximos anuncios" en "Lectura y datos", justo encima de Noticias:
+  - una tarjeta por banco con "Decide los tipos de interés del dólar/euro" y la hora;
+  - un texto descriptivo: "el precio suele moverse más de lo normal, y nadie sabe hacia dónde";
+  - las fuentes enlazadas y la fecha en que se comprobaron.
+  - Sin cuenta atrás ni previsiones.
+  - Se oculta sola cuando no quedan fechas. En desarrollo avisa por consola si a algún banco le quedan menos de 60 días.
+- **Glosario**: fichas `banco-central` y `tipos-interes`, y una sección nueva, "Economía", en Aprende.
+- Probado en el navegador a 1400 px y a 375 px.
+- **Revisión de código** (`general-purpose`, opus). Se aplicó:
+  - Pasada la medianoche del usuario, un anuncio de la víspera decía "hoy, anunciado". Ahora dice "ayer" (pasa a partir de UTC+3; en España y América no ocurre).
+  - Un test dependía de la zona horaria del equipo. Ahora usa el mediodía UTC.
+  - Los enlaces a las fuentes llevan `aria-label` ("Calendario oficial… (se abre en otra pestaña)").
+- 291 tests (+9); build OK.
