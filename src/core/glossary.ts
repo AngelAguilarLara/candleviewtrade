@@ -243,7 +243,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     term: 'Noticias',
     short: 'Titulares de economía de medios españoles, para tener contexto. No dicen si el precio va a subir o bajar.',
     long:
-      'Son los últimos titulares de las secciones de economía de Cinco Días y El País. Si alguno habla del mercado que estás viendo, sale arriba con una etiqueta ("Menciona Apple"). ' +
+      'Son los titulares de los últimos 3 días de Cinco Días (su portada y su sección de mercados). Si alguno habla del mercado que estás viendo, sale arriba con una etiqueta ("Menciona Apple"). ' +
       'Una noticia puede influir en el precio, o no; y muchas veces el precio ya se había movido antes de que saliera. Leerla ayuda a entender el contexto, no a acertar. ' +
       'Al tocar un titular se abre la noticia en la web del medio. En las acciones de EE. UU., con la clave opcional de Finnhub, hay además noticias de esa empresa en inglés.',
   },

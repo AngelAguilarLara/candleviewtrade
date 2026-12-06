@@ -2,13 +2,13 @@
 
 > **Léelo primero** si retomas el proyecto en otra sesión u otro ordenador. Resume el estado, lo que iba a hacer a continuación, cómo trabajo y las trampas conocidas. El detalle cronológico está en [`PROGRESO.md`](PROGRESO.md) y el plan general en [`PLAN.md`](PLAN.md).
 >
-> Última actualización: 2026-12-04.
+> Última actualización: 2026-12-06.
 
 ---
 
 ## 1. Estado en una frase
 
-**Al 2026-12-04**: todo lo hecho está fusionado en `main`, hasta las noticias v1 (PR #13): 273 tests, sin ramas a medias. Lo siguiente es la PR **"Noticias 2a"** (sección 2). El párrafo y la tabla de abajo son históricos.
+**Al 2026-12-06**: todo lo hecho está fusionado en `main`, hasta las **Noticias 2a** (fuentes y arreglos): 282 tests, sin ramas a medias. Lo siguiente es la **Noticias 2b** (relevancia) o, por fecha, **Próximos eventos** (la Fed decide el 9-dic). Ver la sección 2. El párrafo y la tabla de abajo son históricos.
 
 PR1–PR6b están **fusionadas en `main`** (siguiente: PR5b, ver 2): cripto en vivo, PWA sin conexión, estadísticas, y **acciones de EE. UU. y divisas con Twelve Data** (clave gratuita del usuario; 147 tests). Lo siguiente es la **PR6 "Explicado para todos"** (pedida por el usuario) y después la **PR5b** (precio al segundo con Finnhub).
 
@@ -55,7 +55,7 @@ Detalle en `PROGRESO.md`. Sin hacer todavía: traducción, marcas en el gráfico
 ### Siguiente: mejoras de noticias
 Investigadas y criticadas el 2026-12-04. El plan completo, en orden, está en [`investigacion/noticias-mejoras.md`](investigacion/noticias-mejoras.md). Ninguna de estas cuatro PR necesita cuentas nuevas.
 
-1. **Noticias 2a: fuentes y arreglos**. **Es la siguiente; empieza por aquí.**
+1. ✅ **Noticias 2a: fuentes y arreglos** (2026-12-06; detalle en `PROGRESO.md`). Lo que sigue es la 2b, o "Próximos eventos" si se quiere llegar antes de la Fed del 9-dic.
    - Fuentes: quitar El País Economía (repite el 80 %) y añadir el feed de mercados-financieros de Cinco Días.
    - Mostrar solo noticias de las últimas 72 h y subir el límite a 25 etiquetas.
    - Que no reintente en cada montaje cuando no hay copia guardada.

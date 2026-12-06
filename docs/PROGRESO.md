@@ -510,3 +510,36 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
   - Las marcas en el gráfico se aplazan, quizá para siempre, por el riesgo de falsa causalidad.
 - **Orden**: Noticias 2a (fuentes y arreglos) → 2b (relevancia) → 2c (chips de glosario) → Próximos eventos (Fed y BCE, con las fechas verificadas otra vez). Sigue en pie la pregunta de la cuenta de Cloudflare.
 - No se ha escrito código; solo documentación.
+
+### 2026-12-06 (Noticias 2a: fuentes y arreglos, rama `feat/noticias-2a`)
+- Contexto: el usuario pidió hacer `git pull` y seguir. La PR6 que estaba en pausa en este ordenador ya se había fusionado en el otro (#7 y #8), así que se siguió con la siguiente tarea del traspaso, Noticias 2a. El plan ya estaba investigado y criticado (`investigacion/noticias-mejoras.md`).
+- **Fuentes**:
+  - Fuera El País Economía.
+  - Dentro el feed de mercados-financieros de Cinco Días: 28 titulares, CORS `*`, comprobado el 6-dic.
+  - Textos actualizados: el pie dice "Cinco Días (portada y mercados)" y la ficha `noticias` del glosario también.
+- **Antigüedad**: solo se enseñan titulares de las últimas 72 h (`MAX_AGE_MS`). Si no queda ninguno: "No hay titulares de los últimos 3 días".
+- **Etiquetas**: hasta 25 (`MAX_TAGS`), también al leer la copia guardada. Las crónicas de bolsa reales traen más de 12.
+- **Reintentos**: una fuente sin copia que falla ya no se reintenta en cada montaje. Se guarda en un mapa `failures` durante 1 min y se limpia con "Borrar caché".
+- **Primera carga**: también con la pestaña oculta. Las siguientes, solo a la vista.
+- **Estados** (`NewsResult.reason` y `partial`):
+  - sin conexión: "Sin conexión: los titulares aparecerán cuando vuelva la red";
+  - el medio no responde: "…Se vuelve a probar en unos minutos";
+  - un medio falló: "Uno de los medios no ha respondido: faltan algunos titulares".
+- **"hace X min"**: se renueva cada minuto, solo con la sección abierta (`useMinuteClock`).
+- **Accesibilidad**:
+  - "Ver más" de 44 px y pie de 12 px.
+  - `motion-reduce:transition-none` en las dos flechas.
+  - El contraste de `text-muted` ya cumple AA: 5,1–6,3:1 en oscuro y 5,2–5,4:1 en claro. Sin cambios.
+- **Rendimiento medido** (no se recorta el XML):
+  - `DOMParser` con la portada de 291 KB tarda 11–18 ms en escritorio, del orden de 50–100 ms en un móvil lento, cada 10 min.
+  - No compensa una regex frágil para quitar `content:encoded`.
+- **Fixtures reales** en `src/data/news/fixtures/` (6-dic, recortadas: titular, enlace, fecha y etiquetas; 52 KB y 19 KB), más `newsFixtures.test.ts`.
+- **Probado en el navegador** (1400 px y 375 px) con los feeds reales: titulares de bitcoin arriba, "Economía hoy" y "Ver más".
+- `.gitignore`: `*.tsbuildinfo` (lo genera `tsc -b`).
+- **Revisión de código** (`general-purpose`, opus). Sin fallos graves. Se aplicó:
+  - "Sin conexión" ya no se queda puesto con la red de vuelta: `useNews` escucha `online` y `clearNewsFailures()` reintenta al momento.
+  - Noticias de Finnhub: con la clave mal o sin cupo, el mensaje remite a revisar la clave, no a "los medios no responden".
+  - `useMinuteClock`: al abrir tras un rato, el primer pintado usa la hora actual.
+  - Test nuevo: un medio que falla pero tiene copia guardada queda como guardado, no como incompleto.
+  - La copia vieja `news:rss:elpais-economia` de IndexedDB queda huérfana, son pocos KB, hasta "Borrar caché local". No hace falta migrar.
+- 282 tests (+9); build OK.

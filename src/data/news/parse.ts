@@ -8,7 +8,7 @@ export interface NewsItem {
   /** Para deduplicar y como clave de React: el enlace. */
   id: string;
   title: string;
-  /** Medio: "Cinco Días", "El País", o el que diga Finnhub ("Reuters"…). */
+  /** Medio: "Cinco Días", o el que diga Finnhub ("Reuters"…). */
   source: string;
   url: string;
   /** Hora de publicación (ms). */
@@ -18,11 +18,21 @@ export interface NewsItem {
   lang: 'es' | 'en';
 }
 
-/** Feeds en español con CORS abierto (comprobado el 4-dic-2026). El orden es la preferencia al deduplicar. */
+/**
+ * Feeds en español con CORS abierto (comprobado el 6-dic-2026). El orden es la preferencia al deduplicar.
+ * Sin El País Economía: repetía el 80 % de la portada de Cinco Días y traía noticias de hasta 10 días.
+ */
 export const RSS_FEEDS = [
   { id: 'cincodias', source: 'Cinco Días', url: 'https://feeds.elpais.com/mrss-s/pages/ep/site/cincodias.elpais.com/portada' },
-  { id: 'elpais-economia', source: 'El País', url: 'https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/economia/portada' },
+  {
+    id: 'cincodias-mercados',
+    source: 'Cinco Días',
+    url: 'https://feeds.elpais.com/mrss-s/pages/ep/site/cincodias.elpais.com/section/mercados-financieros/portada',
+  },
 ] as const;
+
+/** Etiquetas que se guardan por titular (las crónicas de bolsa traen unas 17). */
+export const MAX_TAGS = 25;
 
 /** Dominios a los que pueden llevar los enlaces de los RSS (Cinco Días enlaza también a elpais.com). */
 export const RSS_HOSTS = ['elpais.com'];
@@ -73,7 +83,7 @@ export function parseRss(xml: string, source: string): NewsItem[] {
     const tags = Array.from(it.getElementsByTagName('category'))
       .map((c) => clean(c.textContent))
       .filter(Boolean)
-      .slice(0, 12);
+      .slice(0, MAX_TAGS);
     if (!isMarketNews(tags, url)) continue;
     out.push({ id: url, title, source, url, publishedAt, tags, lang: 'es' });
   }
@@ -150,7 +160,7 @@ export function validStored(v: unknown, hosts?: readonly string[]): NewsItem[] {
       (n.lang !== 'es' && n.lang !== 'en')
     )
       continue;
-    const tags = Array.isArray(n.tags) ? n.tags.filter((t): t is string => typeof t === 'string') : [];
+    const tags = Array.isArray(n.tags) ? n.tags.filter((t): t is string => typeof t === 'string').slice(0, MAX_TAGS) : [];
     out.push({ id: url, title: clean(n.title), source: clean(n.source), url, publishedAt: n.publishedAt, tags, lang: n.lang });
   }
   return out;

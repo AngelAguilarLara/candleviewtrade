@@ -20,7 +20,16 @@ export interface NewsResult {
   savedAt: number | null;
   /** No hay nada que enseñar porque falló la red y no había copia. */
   failed: boolean;
+  /** Por qué falló (si `failed`): sin conexión en el dispositivo, o el medio no respondió. */
+  reason: 'offline' | 'error' | null;
+  /** Algún medio no respondió y no tenía copia: lo que se ve está incompleto. */
+  partial: boolean;
 }
+
+/** Titulares más viejos que esto no se enseñan (la portada guarda algunos de hace días). */
+export const MAX_AGE_MS = 72 * 3600_000;
+
+const isOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 
 interface Entry {
   items: NewsItem[];
@@ -37,6 +46,8 @@ const MAX_SAVED_MS = 2 * 86400_000;
 const RETRY_MS = 60_000;
 
 const memory = new Map<string, Entry>();
+/** Último fallo de las fuentes que no tienen nada (ni en memoria ni guardado): no reintentar en cada montaje. */
+const failures = new Map<string, number>();
 const inflight = new Map<string, Promise<Entry | null>>();
 /** Sube al borrar la caché: una descarga que termine después ya no guarda nada. */
 let generation = 0;
@@ -66,6 +77,8 @@ function loadSource(
   const mem = memory.get(key);
   if (mem?.fresh && now - mem.at < NEWS_TTL_MS) return Promise.resolve(mem);
   if (mem?.failedAt !== undefined && now - mem.failedAt < RETRY_MS) return Promise.resolve(mem);
+  const failedAt = failures.get(key);
+  if (!mem && failedAt !== undefined && now - failedAt < RETRY_MS) return Promise.resolve(null);
   const pending = inflight.get(key);
   if (pending) return pending;
   const gen = generation;
@@ -75,6 +88,7 @@ function loadSource(
       const e: Entry = { items, at: Date.now(), fresh: true };
       if (gen === generation) {
         memory.set(key, e);
+        failures.delete(key);
         void writeMeta(`news:${key}`, items);
       }
       return e;
@@ -86,7 +100,10 @@ function loadSource(
         const rec = await readMeta<unknown>(`news:${key}`, MAX_SAVED_MS);
         if (rec) e = { items: validStored(rec.value, hosts), at: rec.savedAt, fresh: false, failedAt };
       }
-      if (e && gen === generation) memory.set(key, e);
+      if (gen === generation) {
+        if (e) memory.set(key, e);
+        else failures.set(key, failedAt);
+      }
       return e;
     }
   })().finally(() => {
@@ -96,17 +113,20 @@ function loadSource(
   return p;
 }
 
-/** Portadas de economía en español (Cinco Días y El País), juntas y sin repetidos. */
-export async function loadSpanishNews(): Promise<NewsResult> {
+/** Portada y mercados de Cinco Días, juntos, sin repetidos y de las últimas 72 h. */
+export async function loadSpanishNews(now = Date.now()): Promise<NewsResult> {
   const entries = await Promise.all(
     RSS_FEEDS.map((f) => loadSource(`rss:${f.id}`, async () => parseRss(await fetchText(f.url), f.source), RSS_HOSTS)),
   );
   const ok = entries.filter((e): e is Entry => e !== null);
   const stale = ok.filter((e) => !e.fresh);
+  const failed = ok.length === 0;
   return {
-    items: mergeNews(...ok.map((e) => e.items)),
+    items: mergeNews(...ok.map((e) => e.items)).filter((n) => now - n.publishedAt <= MAX_AGE_MS),
     savedAt: stale.length ? Math.min(...stale.map((e) => e.at)) : null,
-    failed: ok.length === 0,
+    failed,
+    reason: failed ? (isOffline() ? 'offline' : 'error') : null,
+    partial: !failed && ok.length < entries.length,
   };
 }
 
@@ -123,18 +143,32 @@ export async function loadCompanyNews(key: string, symbol: string): Promise<News
     const qs = new URLSearchParams({ symbol: sym, from: ymd(now - 7 * 86400_000), to: ymd(now), token: key });
     return parseFinnhubNews(JSON.parse(await fetchText(`${FINNHUB_REST}/company-news?${qs}`)));
   });
-  return { items: e ? mergeNews(e.items) : [], savedAt: e && !e.fresh ? e.at : null, failed: !e };
+  return {
+    items: e ? mergeNews(e.items) : [],
+    savedAt: e && !e.fresh ? e.at : null,
+    failed: !e,
+    reason: e ? null : isOffline() ? 'offline' : 'error',
+    partial: false,
+  };
+}
+
+/** Al volver la red: olvidar los fallos recientes para reintentar ya (no esperar al minuto). */
+export function clearNewsFailures() {
+  failures.clear();
+  for (const [k, e] of memory) if (e.failedAt !== undefined) memory.set(k, { ...e, failedAt: undefined });
 }
 
 /** Para "Borrar caché local" y los tests. */
 export function resetNewsMemory() {
   generation++;
   memory.clear();
+  failures.clear();
   inflight.clear();
 }
 
 /**
- * Hook: carga al montar (si `enabled`) y renueva cada 10 min mientras la pestaña está a la vista.
+ * Hook: carga al montar (también con la pestaña oculta: si no, al volver no habría nada) y renueva
+ * cada 10 min mientras la pestaña está a la vista.
  * `key` identifica lo que se pide (al cambiar, se vuelve a cargar).
  */
 export function useNews(key: string | null, load: () => Promise<NewsResult>): NewsResult | null {
@@ -147,22 +181,29 @@ export function useNews(key: string | null, load: () => Promise<NewsResult>): Ne
   useEffect(() => {
     if (!key) return;
     let alive = true;
-    const run = () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    const run = (first = false) => {
+      if (!first && typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       void loadRef.current().then((r) => {
         if (alive) setState({ key, r });
       });
     };
-    run();
+    run(true);
     const t = setInterval(run, NEWS_TTL_MS + 5_000);
     const onVis = () => {
       if (document.visibilityState === 'visible') run();
     };
     document.addEventListener('visibilitychange', onVis);
+    // Vuelve la red: reintentar al momento (si no, "Sin conexión" duraría hasta 10 min con red).
+    const onOnline = () => {
+      clearNewsFailures();
+      run();
+    };
+    window.addEventListener('online', onOnline);
     return () => {
       alive = false;
       clearInterval(t);
       document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('online', onOnline);
     };
   }, [key]);
   return state.key === key ? state.r : null;

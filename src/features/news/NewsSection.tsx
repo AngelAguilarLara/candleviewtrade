@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { formatDataTime } from '../../core/format/date';
 import { loadCompanyNews, loadSpanishNews, useNews, type NewsResult } from '../../data/news/newsFeed';
 import type { NewsItem } from '../../data/news/parse';
@@ -28,8 +28,29 @@ export function timeAgo(ms: number, now = Date.now()): string {
   return rtfLong.format(-Math.round(h / 24), 'day');
 }
 
+/** Hora actual renovada cada minuto, solo mientras `on` (los "hace 5 min" no se quedan congelados). */
+function useMinuteClock(on: boolean): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!on) return;
+    setNow(Date.now());
+    const t = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(t);
+  }, [on]);
+  // Al abrir tras un rato cerrada, el primer pintado ya usa la hora de ahora (no la del montaje).
+  return on ? Math.max(now, Date.now()) : now;
+}
+
+/** Por qué no hay titulares, en llano. */
+function failText(r: NewsResult): string {
+  return r.reason === 'offline'
+    ? 'Sin conexión: los titulares aparecerán cuando vuelva la red.'
+    : 'Los medios no responden ahora mismo. Se vuelve a probar en unos minutos.';
+}
+
 export function NewsSection({ exchange, symbol }: { exchange: string; symbol: string }) {
   const [open, setOpen] = useState(false);
+  const now = useMinuteClock(open);
   const help = useHelp();
   const es = useNews('es', loadSpanishNews);
   const topic = topicFor(exchange, symbol);
@@ -42,7 +63,9 @@ export function NewsSection({ exchange, symbol }: { exchange: string; symbol: st
   const summary = !es
     ? 'Cargando titulares…'
     : es.failed
-      ? 'No se han podido cargar'
+      ? es.reason === 'offline'
+        ? 'Sin conexión'
+        : 'No se han podido cargar'
       : mentioned.length && topic
         ? `${mentioned.length} ${mentioned.length === 1 ? 'titular habla' : 'titulares hablan'} ${topic.generic ? 'de criptomonedas' : 'de este mercado'}`
         : 'Economía hoy, en español';
@@ -64,7 +87,7 @@ export function NewsSection({ exchange, symbol }: { exchange: string; symbol: st
         <span>{summary}</span>
         <svg
           viewBox="0 0 24 24"
-          className={`size-4 shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`}
+          className={`size-4 shrink-0 text-muted transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
           fill="none"
           stroke="currentColor"
           strokeWidth="2"
@@ -80,49 +103,64 @@ export function NewsSection({ exchange, symbol }: { exchange: string; symbol: st
             Una noticia puede influir en el precio, o no. Muchas veces el precio ya se había movido antes de que saliera. No
             es una recomendación.
           </p>
-          <SpanishNews result={es} mentioned={mentioned} label={topic?.label ?? null} />
-          {showEnglish ? <EnglishNews symbol={symbol} fhKey={fhKey} /> : null}
+          <SpanishNews result={es} mentioned={mentioned} label={topic?.label ?? null} now={now} />
+          {showEnglish ? <EnglishNews symbol={symbol} fhKey={fhKey} now={now} /> : null}
         </div>
       ) : null}
     </section>
   );
 }
 
-function SpanishNews({ result, mentioned, label }: { result: NewsResult | null; mentioned: NewsItem[]; label: string | null }) {
+function SpanishNews({
+  result,
+  mentioned,
+  label,
+  now,
+}: {
+  result: NewsResult | null;
+  mentioned: NewsItem[];
+  label: string | null;
+  now: number;
+}) {
   const [all, setAll] = useState(false);
   if (!result) return <Loading className="h-24" />;
-  if (result.failed) return <p className="text-sm text-muted">No se han podido cargar las noticias. Se vuelve a probar en unos minutos.</p>;
+  if (result.failed) return <p className="text-sm text-muted">{failText(result)}</p>;
   const ids = new Set(mentioned.map((n) => n.id));
   const rest = result.items.filter((n) => !ids.has(n.id));
   const shown = rest.slice(0, all ? MAX : FIRST);
   return (
     <div className="flex flex-col gap-3">
       {result.savedAt !== null ? <Saved at={result.savedAt} /> : null}
+      {result.partial ? <p className="text-xs text-muted">Uno de los medios no ha respondido: faltan algunos titulares.</p> : null}
       {mentioned.length && label ? (
         <div>
           <h5 className="mb-1 text-xs font-semibold">{label}</h5>
-          <NewsList items={mentioned.slice(0, FIRST)} />
+          <NewsList items={mentioned.slice(0, FIRST)} now={now} />
         </div>
       ) : null}
       {/* Si todos los titulares están arriba (mencionan el mercado), no se repite "no hay titulares". */}
       {shown.length || !mentioned.length ? (
         <div>
           <h5 className="mb-1 text-xs font-semibold">Economía hoy</h5>
-          {shown.length ? <NewsList items={shown} /> : <p className="text-sm text-muted">No hay titulares recientes.</p>}
+          {shown.length ? (
+            <NewsList items={shown} now={now} />
+          ) : (
+            <p className="text-sm text-muted">No hay titulares de los últimos 3 días.</p>
+          )}
           {!all && rest.length > FIRST ? (
-            <button type="button" onClick={() => setAll(true)} className="mt-1 min-h-10 text-sm font-medium text-accent">
+            <button type="button" onClick={() => setAll(true)} className="mt-1 min-h-11 text-sm font-medium text-accent">
               Ver más titulares
             </button>
           ) : null}
         </div>
       ) : null}
-      <p className="text-[11px] text-muted">Fuente: Cinco Días y El País. Solo el titular: la noticia se abre en su web.</p>
+      <p className="text-xs text-muted">Fuente: Cinco Días (portada y mercados). Solo el titular: la noticia se abre en su web.</p>
     </div>
   );
 }
 
 /** Acciones de EE. UU. con clave de Finnhub: noticias de la empresa, en inglés, aparte y plegadas. */
-function EnglishNews({ symbol, fhKey }: { symbol: string; fhKey: string }) {
+function EnglishNews({ symbol, fhKey, now }: { symbol: string; fhKey: string; now: number }) {
   const [open, setOpen] = useState(false);
   const listId = useId();
   return (
@@ -139,7 +177,7 @@ function EnglishNews({ symbol, fhKey }: { symbol: string; fhKey: string }) {
         </span>
         <svg
           viewBox="0 0 24 24"
-          className={`size-4 shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`}
+          className={`size-4 shrink-0 text-muted transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
           fill="none"
           stroke="currentColor"
           strokeWidth="2"
@@ -151,25 +189,29 @@ function EnglishNews({ symbol, fhKey }: { symbol: string; fhKey: string }) {
       {/* Solo se pide al abrirlo (gasta una consulta de la clave del usuario). */}
       {open ? (
         <div id={listId}>
-          <EnglishList symbol={symbol} fhKey={fhKey} />
+          <EnglishList symbol={symbol} fhKey={fhKey} now={now} />
         </div>
       ) : null}
     </div>
   );
 }
 
-function EnglishList({ symbol, fhKey }: { symbol: string; fhKey: string }) {
+function EnglishList({ symbol, fhKey, now }: { symbol: string; fhKey: string; now: number }) {
   const r = useNews(`fh:${symbol}`, () => loadCompanyNews(fhKey, symbol));
   return (
     <div className="px-3 pb-3">
       {!r ? (
         <Loading className="h-16" />
       ) : r.failed ? (
-        <p className="text-sm text-muted">No se han podido cargar.</p>
+        <p className="text-sm text-muted">
+          {r.reason === 'offline'
+            ? failText(r)
+            : 'No se han podido cargar. Si sigue pasando, revisa la clave de Finnhub en Ajustes › Bolsa y divisas.'}
+        </p>
       ) : r.items.length ? (
         <>
           {r.savedAt !== null ? <Saved at={r.savedAt} /> : null}
-          <NewsList items={r.items.slice(0, FIRST)} />
+          <NewsList items={r.items.slice(0, FIRST)} now={now} />
         </>
       ) : (
         <p className="text-sm text-muted">No hay noticias de esta empresa en los últimos 7 días.</p>
@@ -196,7 +238,7 @@ function Saved({ at }: { at: number }) {
   );
 }
 
-function NewsList({ items }: { items: NewsItem[] }) {
+function NewsList({ items, now }: { items: NewsItem[]; now: number }) {
   return (
     <ul className="flex flex-col">
       {items.map((n) => (
@@ -212,7 +254,7 @@ function NewsList({ items }: { items: NewsItem[] }) {
             <span className="text-sm leading-snug">{n.title}</span>
             <span className="mt-0.5 text-xs text-muted">
               <span lang="es">
-                {timeAgo(n.publishedAt)} · {n.source}
+                {timeAgo(n.publishedAt, now)} · {n.source}
               </span>
               <span className="sr-only"> (se abre en otra pestaña)</span>
             </span>
