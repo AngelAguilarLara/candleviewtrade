@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { formatDataTime } from '../../core/format/date';
 import { formatPercent, formatPriceCompact, formatVolume } from '../../core/format/price';
 import { candleCloseAt, formatCountdown, rangePosition, vwapDiff } from '../../core/stats';
@@ -10,8 +10,10 @@ import type { GlossaryId } from '../../core/glossary';
 import { HelpButton, HelpText, useHelp } from '../../ui/Help';
 import { MarketReading } from '../reading/MarketReading';
 import { useOpen7d } from '../../data/binance/weekChange';
-import { NewsSection } from '../news/NewsSection';
-import { EventsSection } from '../events/EventsSection';
+
+// Noticias y calendario: secundarios, se descargan al abrir el panel o la hoja.
+const NewsSection = lazy(() => import('../news/NewsSection').then((m) => ({ default: m.NewsSection })));
+const EventsSection = lazy(() => import('../events/EventsSection').then((m) => ({ default: m.EventsSection })));
 
 /**
  * Estadísticas de las últimas 24 h del mercado abierto (panel derecho en escritorio ancho u hoja).
@@ -72,8 +74,10 @@ export function StatsContent({ exchange, symbol, timeframe }: { exchange: string
       {crypto ? <ActivityGroup ticker={ticker} fromSaved={fromSaved} /> : <DayGroup ticker={ticker} stock={exchange === 'US'} />}
       <CandleGroup timeframe={timeframe} stale={stale} exchange={exchange} />
       </div>
-      <EventsSection />
-      <NewsSection exchange={exchange} symbol={symbol} />
+      <Suspense fallback={null}>
+        <EventsSection />
+        <NewsSection exchange={exchange} symbol={symbol} />
+      </Suspense>
     </div>
   );
 }

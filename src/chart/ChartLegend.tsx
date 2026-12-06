@@ -4,7 +4,7 @@ import { macdPrecision } from '../core/indicators';
 import { useLiveMarket } from '../state/liveMarket';
 import { INDICATORS, useSettings, type IndicatorId } from '../state/settingsStore';
 import { openHelp } from '../app/router';
-import { GLOSSARY_OF_INDICATOR } from '../features/help/HelpSheet';
+import { GLOSSARY_OF_INDICATOR } from '../features/help/HelpLabel';
 
 const COLOR: Partial<Record<IndicatorId, string>> = {
   ema: 'var(--ind-ema)',

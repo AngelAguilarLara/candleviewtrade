@@ -603,3 +603,34 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
   - "No existe" en Binance.US: se vuelve a elegir host una vez antes de darlo por retirado.
   - El test del aviso de host ya no depende del test anterior.
 - 306 tests; build OK.
+
+### 2026-12-06 (Revisión general, bloque D: rendimiento y seguridad, rama `perf/carga-y-seguridad`)
+- El agente que lo empezó se colgó. Se retomó su trabajo a medias, se rebasó sobre el bloque A y se terminó.
+- **Carga por partes**:
+  - React y lightweight-charts van en archivos propios (`codeSplitting` de rolldown en `vite.config.ts`).
+  - Se cargan con `React.lazy`:
+    - Ajustes, búsqueda y hoja de ayuda: `src/app/lazyViews.ts`, que además las precarga en segundo plano 3 s después de cargar;
+    - noticias y próximos anuncios;
+    - tarjeta de la clave;
+    - feeds de bolsa y Finnhub (`src/data/stocks/load.ts`; solo se descargan con un mercado no cripto o con clave de Finnhub).
+  - `LazyLayer` devuelve el foco al cerrar una capa que llegó tarde.
+  - `HelpLabel` y `Switch` pasan a módulos propios para no arrastrar Ajustes ni la hoja de ayuda al arranque.
+- **Tamaños (gzip)**:
+  - Antes: un único JS de 199,8 kB.
+  - Ahora: app 50,9 + charts 56,9 + react 68,1, unos 178 kB al arrancar.
+  - React y charts (125 kB) no se pueden recortar, así que el objetivo de 150 kB de `PLAN.md` no es alcanzable sin cambiar de librería.
+  - A cambio, una versión nueva de la app solo descarga el código propio: unos 51 kB en vez de 200.
+- **CSP** en `<meta>`, solo en el build (el servidor de desarrollo necesita `ws://localhost`):
+  - `connect-src` limitado a los hosts de Binance (y espejos), Twelve Data, Finnhub y `feeds.elpais.com`;
+  - `script-src 'self'`.
+  - **Si se añade un proveedor nuevo, hay que añadir su host en `vite.config.ts`.**
+- **PWA**: también se buscan versiones nuevas al volver a la app (`visibilitychange`, como mucho cada 30 min). En el móvil el temporizador de 1 h se congela.
+- Código muerto quitado: `goToMarkets` (el test usa `goToTab`) y `KIND_LABEL`.
+- Probado con el build real en `vite preview`:
+  - la CSP está presente;
+  - cripto en vivo, noticias (2 titulares) y próximos anuncios cargan;
+  - la búsqueda abre con el foco en el campo;
+  - Ajustes y la tarjeta de clave de bolsa (AAPL sin clave) funcionan;
+  - sin errores de CSP en consola.
+- Detectado, previo a esto: al cerrar la búsqueda el foco va a `body`, no al botón. Pasa al bloque C.
+- 306 tests; build OK.

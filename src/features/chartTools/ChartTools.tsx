@@ -1,8 +1,8 @@
 import { HelpButton, HelpText, useHelp } from '../../ui/Help';
-import { GLOSSARY_OF_INDICATOR } from '../help/HelpSheet';
+import { GLOSSARY_OF_INDICATOR } from '../help/HelpLabel';
 import { CHART_TYPES, INDICATORS, useSettings, type ChartType, type IndicatorId } from '../../state/settingsStore';
 import { Sheet } from '../../ui/Sheet';
-import { Switch } from '../settings/SettingsView';
+import { Switch } from '../../ui/Switch';
 
 /** Iconos propios de cada tipo de gráfico (24 px, trazo 1,5). */
 export function ChartTypeIcon({ type, className = 'size-5' }: { type: ChartType; className?: string }) {

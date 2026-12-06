@@ -1,14 +1,60 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import pkg from './package.json' with { type: 'json' };
 
+/**
+ * Content-Security-Policy (solo en el build: el servidor de desarrollo necesita ws://localhost para
+ * recargar en caliente). Lista blanca de los hosts de datos: Binance (REST y WebSocket, con sus
+ * espejos de src/data/binance/hosts.ts), Twelve Data, Finnhub y el feed RSS de noticias.
+ * Si se añade un proveedor nuevo, hay que añadir su host aquí o el navegador bloqueará la conexión.
+ */
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  [
+    "connect-src 'self'",
+    'https://api.binance.com',
+    'wss://stream.binance.com',
+    'wss://stream.binance.com:443',
+    'https://data-api.binance.vision',
+    'wss://data-stream.binance.vision',
+    'https://api.binance.us',
+    'wss://stream.binance.us:9443',
+    'https://api.twelvedata.com',
+    'https://finnhub.io',
+    'wss://ws.finnhub.io',
+    'https://feeds.elpais.com',
+  ].join(' '),
+  "img-src 'self' data: blob:",
+  // React (atributos style) y lightweight-charts ponen estilos en línea.
+  "style-src 'self' 'unsafe-inline'",
+  "worker-src 'self' blob:",
+  "font-src 'self'",
+  "manifest-src 'self'",
+  "base-uri 'self'",
+  "form-action 'none'",
+  "object-src 'none'",
+].join('; ');
+
+function cspPlugin(): Plugin {
+  return {
+    name: 'cvt-csp',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler: () => [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: CSP }, injectTo: 'head-prepend' }],
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     tailwindcss(),
+    cspPlugin(),
     // PWA instalable. 'prompt': la app avisa de una versión nueva en vez de recargarse sola
     // (recargar cortaría el WebSocket y el gráfico en mitad de una sesión).
     mode !== 'test' &&
@@ -52,6 +98,20 @@ export default defineConfig(({ mode }) => ({
         },
       }),
   ],
+  build: {
+    rolldownOptions: {
+      output: {
+        // React y lightweight-charts en archivos propios: cambian poco, así la caché del navegador
+        // y del service worker los reutiliza entre versiones de la app.
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 20 },
+            { name: 'charts', test: /[\\/]node_modules[\\/](lightweight-charts|fancy-canvas)[\\/]/, priority: 10 },
+          ],
+        },
+      },
+    },
+  },
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
   },

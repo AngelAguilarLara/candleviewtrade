@@ -86,11 +86,6 @@ export function navigate(route: Route, opts: { replace?: boolean; fromMarkets?: 
   emit();
 }
 
-/** Pestaña "Mercados": si el gráfico se abrió desde la lista, vuelve atrás (no apila entradas). */
-export function goToMarkets() {
-  goToTab({ view: 'markets' });
-}
-
 /**
  * Pestañas de primer nivel (Mercados, Ajustes): si el gráfico se abrió desde la lista, primero
  * se vuelve atrás (a la base) para no apilar entradas; si no, se sustituye la actual.
