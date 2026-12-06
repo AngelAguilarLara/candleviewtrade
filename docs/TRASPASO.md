@@ -8,7 +8,7 @@
 
 ## 1. Estado en una frase
 
-**Al 2026-12-06**: todo lo hecho está fusionado en `main`, hasta las **Noticias 2a** (fuentes y arreglos): 282 tests, sin ramas a medias. Lo siguiente es la **Noticias 2b** (relevancia) o, por fecha, **Próximos eventos** (la Fed decide el 9-dic). Ver la sección 2. El párrafo y la tabla de abajo son históricos.
+**Al 2026-12-06**: todo lo hecho está fusionado en `main`, hasta **Próximos anuncios de la Fed y del BCE** (PR #15): 291 tests, sin ramas a medias. Lo siguiente: una **revisión general de la app** que pidió el usuario y, después, la **Noticias 2b** (relevancia). Ver la sección 2. El párrafo y la tabla de abajo son históricos.
 
 PR1–PR6b están **fusionadas en `main`** (siguiente: PR5b, ver 2): cripto en vivo, PWA sin conexión, estadísticas, y **acciones de EE. UU. y divisas con Twelve Data** (clave gratuita del usuario; 147 tests). Lo siguiente es la **PR6 "Explicado para todos"** (pedida por el usuario) y después la **PR5b** (precio al segundo con Finnhub).
 
