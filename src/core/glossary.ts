@@ -229,7 +229,8 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
       '"Actualizado a las…": se consulta cada cierto tiempo (bolsa y divisas). ' +
       '"Cerrado": el mercado no abre ahora y se muestra el último precio. "Sin conexión" o "datos de…": es lo último que se guardó en el dispositivo. ' +
       '"Conectando…" o "Reconectando…": la app está intentando (re)conectar sola. "En pausa" o "Sin consultas hasta…": en bolsa y divisas se han parado las consultas gratuitas ' +
-      '(por inactividad o porque se acabaron las del día) y vuelven solas o al tocar.',
+      '(por inactividad o porque se acabaron las del día) y vuelven solas o al tocar. ' +
+      '"No disponible": la fuente ya no tiene ese mercado (por ejemplo, lo han retirado): busca otro.',
   },
   {
     id: 'horario',

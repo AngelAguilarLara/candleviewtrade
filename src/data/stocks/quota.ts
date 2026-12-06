@@ -88,11 +88,23 @@ export class Quota {
     return { ok: true };
   }
 
-  /** Apunta una consulta hecha. */
-  spend() {
+  /** Apunta una consulta (antes de hacerla: dos peticiones a la vez no pasan las dos el límite). Devuelve su marca. */
+  spend(): number {
     const r = this.read();
+    const at = this.now();
     r.used++;
-    r.recent.push(this.now());
+    r.recent.push(at);
+    this.write(r);
+    return at;
+  }
+
+  /** Devuelve una consulta reservada que no llegó al servidor (sin red). */
+  refund(at: number) {
+    const r = this.read();
+    const i = r.recent.lastIndexOf(at);
+    if (i < 0) return; // ya caducó del minuto o cambió el día: nada que devolver
+    r.recent.splice(i, 1);
+    r.used = Math.max(0, r.used - 1);
     this.write(r);
   }
 

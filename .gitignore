@@ -8,3 +8,6 @@ coverage/
 .env.*
 .claude/settings.local.json
 *.tsbuildinfo
+
+# Copias de trabajo de los agentes de Claude Code
+.claude/worktrees/

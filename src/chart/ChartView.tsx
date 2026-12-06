@@ -11,6 +11,7 @@ import { ConnectKeyCard } from '../features/keys/ConnectKeyCard';
 import { MAX_CANDLES, seriesKey, writeSeries } from '../data/cache/db';
 import { liveMarket, useLiveMarket } from '../state/liveMarket';
 import { THEME_EVENT } from '../app/theme';
+import { openOverlay } from '../app/router';
 import { useSettings } from '../state/settingsStore';
 import { TIMEFRAMES } from '../core/types';
 import { ChartLegend } from './ChartLegend';
@@ -93,6 +94,7 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
   const chartType = useSettings((s) => s.chartType);
   const indicators = useSettings((s) => s.indicators);
   const meta = useLiveMarket((s) => s.meta);
+  const unavailable = useLiveMarket((s) => s.status === 'unavailable');
   // Divisas: sin volumen → sin serie de volumen (nunca barras a 0 que parezcan "no se negocia").
   const noVolume = meta?.symbol === symbol && meta.hasVolume === false;
   useEffect(() => controllerRef.current?.setChartType(chartType), [chartType]);
@@ -305,13 +307,24 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
           <div className="max-w-sm rounded-2xl border border-border bg-surface p-5 text-center shadow-lg">
             <p className="font-medium">No se pudieron cargar los datos</p>
             <p className="mt-1 text-sm text-muted">{error}</p>
-            <button
-              type="button"
-              onClick={() => setRetry((n) => n + 1)}
-              className="mt-4 min-h-11 rounded-xl bg-accent px-5 font-medium text-white"
-            >
-              Reintentar
-            </button>
+            {unavailable ? (
+              // Reintentar no sirve: el mercado no existe en la fuente.
+              <button
+                type="button"
+                onClick={() => openOverlay('search')}
+                className="mt-4 min-h-11 rounded-xl bg-accent px-5 font-medium text-white"
+              >
+                Buscar otro mercado
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setRetry((n) => n + 1)}
+                className="mt-4 min-h-11 rounded-xl bg-accent px-5 font-medium text-white"
+              >
+                Reintentar
+              </button>
+            )}
           </div>
         </div>
       ) : null}

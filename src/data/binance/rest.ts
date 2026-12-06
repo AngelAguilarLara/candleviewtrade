@@ -2,9 +2,44 @@ import type { Candle, SymbolMeta, Timeframe, Ticker24h } from '../../core/types'
 import type { BinanceHost } from './hosts';
 import { parseRestKline, parseRestTicker, parseSymbolMeta, type RestKline, type RestTicker } from './mapping';
 
+/** Respuesta de error de Binance (HTTP no 2xx), con su código y la espera pedida si la hay. */
+export class BinanceHttpError extends Error {
+  constructor(
+    readonly status: number,
+    /** Código de Binance (p. ej. -1121 = símbolo no válido), si vino en el cuerpo. */
+    readonly code: number | null,
+    /** Segundos que pide esperar (`Retry-After`, en 429/418). */
+    readonly retryAfter: number | null,
+    msg: string,
+  ) {
+    super(msg);
+    this.name = 'BinanceHttpError';
+  }
+  /** El mercado no existe (retirado o mal escrito): reintentar no sirve. */
+  get badSymbol(): boolean {
+    return this.code === -1121 || (this.status === 400 && /invalid symbol/i.test(this.message));
+  }
+  /** Límite de peticiones (429) o bloqueo temporal por pasarse (418). */
+  get rateLimited(): boolean {
+    return this.status === 429 || this.status === 418;
+  }
+}
+
 async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   const res = await fetch(url, { signal });
-  if (!res.ok) throw new Error(`HTTP ${res.status} en ${url}`);
+  if (!res.ok) {
+    let code: number | null = null;
+    let msg = `HTTP ${res.status}`;
+    try {
+      const body = (await res.json()) as { code?: unknown; msg?: unknown };
+      if (typeof body.code === 'number') code = body.code;
+      if (typeof body.msg === 'string') msg = body.msg;
+    } catch {
+      // Cuerpo vacío o no JSON: basta con el estado.
+    }
+    const ra = Number(res.headers.get('Retry-After'));
+    throw new BinanceHttpError(res.status, code, Number.isFinite(ra) && ra > 0 ? ra : null, msg);
+  }
   return (await res.json()) as T;
 }
 

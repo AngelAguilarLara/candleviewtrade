@@ -21,6 +21,18 @@ describe('Quota', () => {
     expect(q.check().ok).toBe(true);
   });
 
+  it('reservar antes de pedir: la segunda petición simultánea ya ve el hueco ocupado; sin red se devuelve', () => {
+    const t = Date.UTC(2026, 11, 2, 10, 0, 0);
+    const q = new Quota(mem(), () => t);
+    for (let i = 0; i < 7; i++) q.spend();
+    expect(q.check().ok).toBe(true);
+    const at = q.spend(); // la 8.ª, reservada antes de su fetch
+    expect(q.check()).toMatchObject({ ok: false, reason: 'minute' }); // la 9.ª simultánea espera
+    q.refund(at); // no llegó al servidor
+    expect(q.check().ok).toBe(true);
+    expect(q.used()).toBe(7);
+  });
+
   it('800 al día y se reinicia a las 00:00 UTC; compartido entre instancias (pestañas)', () => {
     let t = Date.UTC(2026, 11, 2, 23, 0, 0);
     const store = mem();

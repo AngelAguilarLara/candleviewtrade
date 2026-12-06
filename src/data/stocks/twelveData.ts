@@ -141,16 +141,20 @@ export function parseTdSeries(json: TdSeriesJson, kind: MarketKind): TdSeries {
 async function tdGet<T>(path: string, params: Record<string, string>, key: string, signal?: AbortSignal, quota: Quota = tdQuota): Promise<T> {
   const c = quota.check();
   if (!c.ok) throw new TdError(c.reason, c.reason === 'day' ? 'Límite diario' : 'Límite por minuto', c.waitMs);
+  // Se reserva ANTES del fetch: con dos peticiones a la vez (cambiar rápido de valor) las dos verían hueco
+  // y llegaría el 429 del servidor.
+  const spentAt = quota.spend();
   const qs = new URLSearchParams({ ...params, apikey: key });
   let res: Response;
   try {
     res = await fetch(`${TD_REST}${path}?${qs}`, { signal, referrerPolicy: 'no-referrer' });
   } catch (e) {
+    // Cancelada: pudo llegar al servidor, se deja contada (mejor quedarse corto que pasarse).
     if (signal?.aborted) throw e;
     // No llegó al servidor: no cuenta como consulta.
+    quota.refund(spentAt);
     throw new TdError('network', 'Sin conexión');
   }
-  quota.spend();
   let json: { status?: string; code?: number; message?: string } & T;
   try {
     json = (await res.json()) as typeof json;
