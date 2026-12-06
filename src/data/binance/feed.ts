@@ -5,7 +5,7 @@ import { ReconnectingSocket } from '../socket/ReconnectingSocket';
 import { catchUp, validCandles } from './catchUp';
 import { forgetBinanceHost, resolveBinanceHost, type BinanceHost } from './hosts';
 import { mergeTrade, parseTicker, parseWsKline, type WsKline, type WsTicker } from './mapping';
-import { fetchKlines, fetchSymbolMeta, fetchTicker24h } from './rest';
+import { BinanceHttpError, fetchKlines, fetchSymbolMeta, fetchTicker24h } from './rest';
 
 export interface FeedHandlers {
   onSource?: (host: BinanceHost) => void;
@@ -73,6 +73,20 @@ function isTimeout(err: unknown): boolean {
   return typeof err === 'object' && err !== null && (err as { name?: string }).name === 'TimeoutError';
 }
 
+/** Fallos de red seguidos (con conexión) tras los que se vuelve a elegir host. */
+export const NET_FAILURES_TO_FORGET = 3;
+
+export const UNAVAILABLE_TEXT = 'Este mercado ya no está disponible en Binance (puede que lo hayan retirado).';
+
+/** Texto llano para quien no tiene nada que ver en pantalla (nunca la URL ni el código en crudo). */
+export function errorText(err: unknown): string {
+  if (err instanceof BinanceHttpError) {
+    if (err.rateLimited) return 'Binance pide esperar un momento por exceso de consultas. Se reintentará solo.';
+    return `Binance no responde bien ahora mismo (error ${err.status}). Se reintentará solo.`;
+  }
+  return 'No se pudo conectar con Binance. Se reintentará solo en cuanto haya conexión.';
+}
+
 /** Espera entre reintentos sin red: 2 s, 4 s, 8 s… hasta 30 s, con jitter. */
 export function retryDelay(attempt: number, random = Math.random): number {
   return Math.round(Math.min(30_000, 2000 * 2 ** attempt) * (0.5 + random() * 0.5));
@@ -102,6 +116,11 @@ export class BinanceFeed {
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private retryAttempt = 0;
   private connecting = false;
+  /** Fallos de "red" seguidos con el dispositivo conectado. */
+  private netFailures = 0;
+  /** Host del último intento y si ya se volvió a sondear por un "mercado no existe" en Binance.US. */
+  private triedHostId: string | null = null;
+  private usRechecked = false;
 
   constructor(
     private readonly symbol: string,
@@ -146,6 +165,7 @@ export class BinanceFeed {
     try {
       const host = await this.d.resolveHost();
       if (this.stopped) return;
+      this.triedHostId = host.id;
       this.h.onSource?.(host);
       // Con tope de tiempo: una petición colgada (wifi sin salida, portal cautivo) no deja el feed en "Conectando…".
       const signal = withTimeout(this.abort.signal, CONNECT_TIMEOUT_MS);
@@ -171,25 +191,55 @@ export class BinanceFeed {
         .catch(() => {});
 
       this.retryAttempt = 0;
+      this.netFailures = 0;
       this.h.onFresh?.();
       // 3) En vivo, solo con el hueco ya cerrado (si no, la vela en vivo quedaría tras un agujero).
       if (!this.socket) this.openSocket(host);
     } catch (err) {
       if (this.stopped) return;
-      // Sin red no se olvida el host (al volver la red seguirá siendo válido).
+      const http = err instanceof BinanceHttpError ? err : null;
+      // Mercado que ya no existe (p. ej. un favorito retirado): reintentar no sirve.
+      if (http?.badSymbol) {
+        // En Binance.US faltan pares de binance.com: antes de darlo por retirado, volver a elegir host una vez.
+        if (this.triedHostId === 'binance-us' && !this.usRechecked) {
+          this.usRechecked = true;
+          this.d.forgetHost();
+          this.scheduleRetry();
+          return;
+        }
+        this.h.onStatus?.('unavailable');
+        this.h.onError?.(UNAVAILABLE_TEXT);
+        return;
+      }
       const network = err instanceof TypeError || isTimeout(err) || !this.d.isOnline();
-      if (!network) this.d.forgetHost();
+      if (http?.rateLimited) {
+        // Límite de Binance: el host sirve; esperar lo que pide.
+        this.netFailures = 0;
+      } else if (!network) {
+        this.netFailures = 0;
+        this.d.forgetHost();
+      } else if (this.d.isOnline() && ++this.netFailures >= NET_FAILURES_TO_FORGET) {
+        // "Error de red" seguido con conexión: puede ser un bloqueo por país (451 llega como error CORS opaco)
+        // tras viajar o activar una VPN. Volver a elegir host.
+        this.netFailures = 0;
+        this.d.forgetHost();
+      }
       this.h.onStatus?.('offline');
-      if (!this.hasData) this.h.onError?.(err instanceof Error ? err.message : String(err));
-      this.scheduleRetry();
+      if (!this.hasData) this.h.onError?.(errorText(err));
+      // Retry-After casi nunca es legible (CORS no la expone): con límite, esperar al menos 1 min (418, 2 min)
+      // para no convertir el aviso en un bloqueo más largo.
+      const minWait = http?.rateLimited
+        ? Math.max((http.retryAfter ?? 0) * 1000, http.status === 418 ? 120_000 : 60_000)
+        : 0;
+      this.scheduleRetry(minWait);
     } finally {
       this.connecting = false;
     }
   };
 
-  private scheduleRetry() {
+  private scheduleRetry(minDelay = 0) {
     if (this.stopped || this.retryTimer) return;
-    const delay = retryDelay(this.retryAttempt++);
+    const delay = Math.max(minDelay, retryDelay(this.retryAttempt++));
     this.retryTimer = setTimeout(() => {
       this.retryTimer = null;
       void this.connect();

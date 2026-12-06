@@ -46,6 +46,8 @@ export const MAX_CANDLES = 1500;
 export const MAX_SERIES = 40;
 
 let dbPromise: Promise<IDBPDatabase<CacheSchema> | null> | null = null;
+/** Tras un fallo al abrir la base, cuándo se vuelve a intentar. */
+export const DB_RETRY_MS = 30_000;
 
 function db(): Promise<IDBPDatabase<CacheSchema> | null> {
   if (dbPromise) return dbPromise;
@@ -67,7 +69,15 @@ function db(): Promise<IDBPDatabase<CacheSchema> | null> {
     terminated() {
       dbPromise = null;
     },
-  }).catch(() => null); // modo privado antiguo, bloqueado por el usuario…
+  }).catch(() => {
+    // Modo privado antiguo, bloqueado por el usuario, fallo puntual…: sin caché por ahora, pero se
+    // vuelve a intentar pasado un rato (un fallo pasajero no debe dejarla apagada toda la sesión).
+    setTimeout(() => {
+      if (dbPromise === failed) dbPromise = null;
+    }, DB_RETRY_MS);
+    return null;
+  });
+  const failed = dbPromise;
   return dbPromise;
 }
 

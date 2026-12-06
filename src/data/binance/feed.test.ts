@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Candle } from '../../core/types';
 import type { CachedSeries } from '../cache/db';
-import { BinanceFeed, retryDelay, type FeedDeps, type FeedHandlers } from './feed';
+import { BinanceFeed, NET_FAILURES_TO_FORGET, UNAVAILABLE_TEXT, errorText, retryDelay, type FeedDeps, type FeedHandlers } from './feed';
+import { BinanceHttpError } from './rest';
 import { BINANCE_HOSTS } from './hosts';
 
 const HOST = BINANCE_HOSTS[0];
@@ -123,18 +124,92 @@ describe('BinanceFeed', () => {
     feed.stop();
   });
 
-  it('error HTTP (no de red) sí olvida el host', async () => {
+  it('error HTTP (no de red, no de límite) sí olvida el host', async () => {
     const forgetHost = vi.fn();
     const { feed } = setup({
       readCache: async () => null,
       fetchKlines: async () => {
-        throw new Error('HTTP 451');
+        throw new BinanceHttpError(403, null, null, 'HTTP 403');
       },
       forgetHost,
     });
     for (let i = 0; i < 5; i++) await flush();
     expect(forgetHost).toHaveBeenCalled();
     feed.stop();
+  });
+
+  it('mercado que ya no existe (-1121): texto llano, no reintenta ni olvida el host', async () => {
+    vi.useFakeTimers();
+    const forgetHost = vi.fn();
+    const fetchKlines = vi.fn(async () => {
+      throw new BinanceHttpError(400, -1121, null, 'Invalid symbol.');
+    });
+    const { h, feed } = setup({ readCache: async () => cached([c(60)]), fetchKlines, forgetHost });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.onError).toHaveBeenCalledWith(UNAVAILABLE_TEXT);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(fetchKlines).toHaveBeenCalledTimes(1);
+    expect(forgetHost).not.toHaveBeenCalled();
+    feed.stop();
+  });
+
+  it('"no existe" en Binance.US: vuelve a elegir host una vez antes de darlo por retirado', async () => {
+    vi.useFakeTimers();
+    const forgetHost = vi.fn();
+    const us = BINANCE_HOSTS.find((h) => h.id === 'binance-us')!;
+    const fetchKlines = vi.fn(async () => {
+      throw new BinanceHttpError(400, -1121, null, 'Invalid symbol.');
+    });
+    const { h, feed } = setup({ readCache: async () => null, resolveHost: async () => us, fetchKlines, forgetHost });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(forgetHost).toHaveBeenCalledTimes(1);
+    expect(h.onError).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(h.onError).toHaveBeenCalledWith(UNAVAILABLE_TEXT);
+    feed.stop();
+  });
+
+  it('límite de Binance (429): no olvida el host y espera al menos 1 min', async () => {
+    vi.useFakeTimers();
+    const forgetHost = vi.fn();
+    const fetchKlines = vi.fn(async () => {
+      throw new BinanceHttpError(429, -1003, 10, 'Too many requests');
+    });
+    const { feed } = setup({ readCache: async () => null, fetchKlines, forgetHost });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchKlines).toHaveBeenCalledTimes(1);
+    // Retry-After de 10 s, pero con límite se espera al menos 1 min (la cabecera casi nunca es legible por CORS).
+    await vi.advanceTimersByTimeAsync(59_000);
+    expect(fetchKlines).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1_100);
+    expect(fetchKlines).toHaveBeenCalledTimes(2);
+    expect(forgetHost).not.toHaveBeenCalled();
+    feed.stop();
+  });
+
+  it(`"error de red" ${NET_FAILURES_TO_FORGET} veces seguidas con conexión (bloqueo por país): vuelve a elegir host`, async () => {
+    vi.useFakeTimers();
+    const forgetHost = vi.fn();
+    const fetchKlines = vi.fn(async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    const { feed } = setup({ readCache: async () => cached([c(60)]), fetchKlines, forgetHost });
+    // Avanza hasta el intento n (los reintentos tienen jitter: se espera a que ocurra, no un tiempo fijo).
+    const untilAttempt = async (n: number) => {
+      while (fetchKlines.mock.calls.length < n) await vi.advanceTimersByTimeAsync(500);
+    };
+    await untilAttempt(NET_FAILURES_TO_FORGET - 1);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(forgetHost).not.toHaveBeenCalled();
+    await untilAttempt(NET_FAILURES_TO_FORGET);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(forgetHost).toHaveBeenCalledTimes(1);
+    feed.stop();
+  });
+
+  it('los errores nunca enseñan la URL ni el código en crudo', () => {
+    expect(errorText(new BinanceHttpError(503, null, null, 'HTTP 503'))).not.toMatch(/https?:/);
+    expect(errorText(new TypeError('Failed to fetch'))).toMatch(/Se reintentará/);
   });
 
   it('histórico antiguo sin conexión: lanza error (el gráfico reintenta), no lista vacía', async () => {

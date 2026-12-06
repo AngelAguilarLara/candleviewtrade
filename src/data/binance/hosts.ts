@@ -20,6 +20,8 @@ export const BINANCE_HOSTS: BinanceHost[] = [
 
 const STORAGE_KEY = 'cvt:binance-host';
 const TTL_MS = 24 * 60 * 60 * 1000;
+/** Binance.US es otro mercado (otros precios): si se eligió, se vuelve a probar antes el principal. */
+const US_TTL_MS = 60 * 60 * 1000;
 const PROBE_TIMEOUT_MS = 3000;
 
 interface Deps {
@@ -47,6 +49,22 @@ async function probe(host: BinanceHost, f: typeof fetch): Promise<boolean> {
 
 let inflight: Promise<BinanceHost> | null = null;
 
+/** Avisos de cambio de host (la watchlist lo sigue para no mezclar precios de dos exchanges). */
+const listeners = new Set<(host: BinanceHost) => void>();
+let lastHostId: string | null = null;
+
+function announce(host: BinanceHost): BinanceHost {
+  if (lastHostId !== null && lastHostId !== host.id) for (const fn of listeners) fn(host);
+  lastHostId = host.id;
+  return host;
+}
+
+/** Se llama cuando el host elegido cambia (no la primera vez). Devuelve la función para dejar de escuchar. */
+export function onBinanceHostChange(fn: (host: BinanceHost) => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
 /** Devuelve el primer host que responde; el ganador se recuerda 24 h. */
 export function resolveBinanceHost(deps: Partial<Deps> = {}): Promise<BinanceHost> {
   const d: Deps = {
@@ -64,21 +82,27 @@ export function resolveBinanceHost(deps: Partial<Deps> = {}): Promise<BinanceHos
       if (raw) {
         const saved = JSON.parse(raw) as { id: string; at: number };
         const host = BINANCE_HOSTS.find((h) => h.id === saved.id);
-        if (host && d.now() - saved.at < TTL_MS) return host;
+        if (host && d.now() - saved.at < (host.id === 'binance-us' ? US_TTL_MS : TTL_MS)) return announce(host);
       }
     } catch {
       /* caché corrupta: se ignora */
     }
-    for (const host of BINANCE_HOSTS) {
-      if (await probe(host, d.fetch)) {
-        try {
-          d.storage?.setItem(STORAGE_KEY, JSON.stringify({ id: host.id, at: d.now() }));
-        } catch {
-          /* almacenamiento bloqueado */
-        }
-        return host;
+    const remember = (host: BinanceHost) => {
+      try {
+        d.storage?.setItem(STORAGE_KEY, JSON.stringify({ id: host.id, at: d.now() }));
+      } catch {
+        /* almacenamiento bloqueado */
       }
-    }
+      return announce(host);
+    };
+    // Principal y espejo se lanzan a la vez (mismos precios): una red lenta no debe acabar en Binance.US por
+    // esperar uno tras otro. Se espera primero al principal: si responde, no hace falta esperar al espejo.
+    const main = BINANCE_HOSTS.filter((h) => h.id !== 'binance-us');
+    const probes = main.map((h) => probe(h, d.fetch));
+    for (let i = 0; i < main.length; i++) if (await probes[i]) return remember(main[i]);
+    // Solo si ninguno responde (p. ej. desde EE. UU., 451): Binance.US.
+    const us = BINANCE_HOSTS.find((h) => h.id === 'binance-us')!;
+    if (await probe(us, d.fetch)) return remember(us);
     throw new Error('No se pudo conectar con ninguna fuente de Binance');
   })();
 

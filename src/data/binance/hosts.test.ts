@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { resolveBinanceHost } from './hosts';
+import { onBinanceHostChange, resolveBinanceHost } from './hosts';
 
 function memoryStorage() {
   const m = new Map<string, string>();
@@ -18,7 +18,17 @@ describe('resolveBinanceHost', () => {
     const f = vi.fn(ok);
     const host = await resolveBinanceHost({ fetch: f as unknown as typeof fetch, storage: memoryStorage() });
     expect(host.id).toBe('binance');
-    expect(f).toHaveBeenCalledTimes(1);
+    // Principal y espejo se sondean a la vez; Binance.US no se toca.
+    expect(f).toHaveBeenCalledTimes(2);
+    expect(f.mock.calls.some((args: unknown[]) => String(args[0]).includes('binance.us'))).toBe(false);
+  });
+
+  it('prefiere binance.com aunque el espejo responda antes', async () => {
+    const f = vi.fn((url: string) =>
+      url.includes('api.binance.com') ? new Promise<Response>((r) => setTimeout(() => r(new Response('{}')), 30)) : ok(),
+    );
+    const host = await resolveBinanceHost({ fetch: f as unknown as typeof fetch, storage: memoryStorage() });
+    expect(host.id).toBe('binance');
   });
 
   it('salta al espejo si binance.com falla (CORS opaco / 451)', async () => {
@@ -44,18 +54,44 @@ describe('resolveBinanceHost', () => {
   it('recuerda el ganador 24 h sin volver a sondear', async () => {
     const storage = memoryStorage();
     let now = 1_000_000;
-    const f1 = vi.fn((url: string) => (url.includes('binance.us') ? ok() : fail()));
+    const f1 = vi.fn((url: string) => (url.includes('api.binance.com') ? fail() : ok()));
     await resolveBinanceHost({ fetch: f1 as unknown as typeof fetch, storage, now: () => now });
 
     const f2 = vi.fn(ok);
-    now += 60 * 60 * 1000;
+    now += 23 * 60 * 60 * 1000;
     const cached = await resolveBinanceHost({ fetch: f2 as unknown as typeof fetch, storage, now: () => now });
-    expect(cached.id).toBe('binance-us');
+    expect(cached.id).toBe('binance-vision');
     expect(f2).not.toHaveBeenCalled();
 
-    now += 24 * 60 * 60 * 1000;
+    now += 2 * 60 * 60 * 1000;
     const fresh = await resolveBinanceHost({ fetch: f2 as unknown as typeof fetch, storage, now: () => now });
     expect(fresh.id).toBe('binance');
+  });
+
+  it('Binance.US (otro mercado) solo se recuerda 1 h', async () => {
+    const storage = memoryStorage();
+    let now = 1_000_000;
+    const f1 = vi.fn((url: string) => (url.includes('binance.us') ? ok() : fail()));
+    await resolveBinanceHost({ fetch: f1 as unknown as typeof fetch, storage, now: () => now });
+    now += 30 * 60 * 1000;
+    const f2 = vi.fn(ok);
+    expect((await resolveBinanceHost({ fetch: f2 as unknown as typeof fetch, storage, now: () => now })).id).toBe('binance-us');
+    expect(f2).not.toHaveBeenCalled();
+    now += 31 * 60 * 1000;
+    expect((await resolveBinanceHost({ fetch: f2 as unknown as typeof fetch, storage, now: () => now })).id).toBe('binance');
+  });
+
+  it('avisa cuando cambia el host elegido (no al repetir el mismo)', async () => {
+    const seen: string[] = [];
+    const storage = memoryStorage();
+    // Punto de partida conocido (el estado del módulo puede venir de otro test) antes de escuchar.
+    await resolveBinanceHost({ fetch: vi.fn(ok) as unknown as typeof fetch, storage: memoryStorage() });
+    const off = onBinanceHostChange((h) => seen.push(h.id));
+    await resolveBinanceHost({ fetch: vi.fn(ok) as unknown as typeof fetch, storage });
+    const f = vi.fn((url: string) => (url.includes('api.binance.com') ? fail() : ok()));
+    await resolveBinanceHost({ fetch: f as unknown as typeof fetch, storage: memoryStorage() });
+    off();
+    expect(seen).toEqual(['binance-vision']);
   });
 
   it('lanza error si ninguno responde', async () => {

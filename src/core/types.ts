@@ -53,7 +53,8 @@ export interface Ticker24h {
  * - closed: el mercado está cerrado (se muestra el último cierre).
  * - paused: no se consulta para ahorrar consultas del día.
  */
-export type ConnectionStatus = 'connecting' | 'live' | 'reconnecting' | 'offline' | 'delayed' | 'closed' | 'paused';
+/** `unavailable`: el mercado no existe en la fuente (p. ej. retirado); no se reintenta. */
+export type ConnectionStatus = 'connecting' | 'live' | 'reconnecting' | 'offline' | 'delayed' | 'closed' | 'paused' | 'unavailable';
 
 export interface SymbolMeta {
   symbol: string; // p. ej. BTCUSDT

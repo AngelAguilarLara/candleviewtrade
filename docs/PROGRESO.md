@@ -570,3 +570,36 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
   - Un test dependía de la zona horaria del equipo. Ahora usa el mediodía UTC.
   - Los enlaces a las fuentes llevan `aria-label` ("Calendario oficial… (se abre en otra pestaña)").
 - 291 tests (+9); build OK.
+
+### 2026-12-06 (Revisión general, bloque A: fallos de datos y fechas, rama `fix/robustez-datos`)
+- **Revisión general** pedida por el usuario. Hallazgos y plan en 5 bloques (A–E) en `docs/investigacion/revision-general.md`.
+  - Los agentes crítico y del bloque D se colgaron (vigilante de 600 s).
+  - El bloque D dejó trabajo a medias en `.claude/worktrees/agent-a166585060bf2e7ba` (rama `perf/carga-y-seguridad`, sin commit).
+- **Binance** (`rest.ts`, `feed.ts`):
+  - Error con tipo `BinanceHttpError`.
+  - Mercado retirado (-1121): estado nuevo `unavailable` ("No disponible"), texto llano y botón "Buscar otro mercado", sin reintentos.
+  - 429/418: espera `Retry-After` sin olvidar el host.
+  - 3 "errores de red" seguidos con conexión (bloqueo 451 tras viajar o con VPN): se vuelve a elegir host.
+  - Nunca se enseña la URL.
+- **Hosts** (`hosts.ts`):
+  - Principal y espejo se sondean a la vez; Binance.US solo si fallan los dos, y se recuerda 1 h (antes 24 h).
+  - Aviso `onBinanceHostChange`: la watchlist (`markets.ts`) recrea su WS con el host nuevo, y las sparklines leen el host en cada vuelta.
+- **Caché**: un fallo al abrir IndexedDB se reintenta a los 30 s (antes, apagada toda la sesión).
+- **Twelve Data**: la consulta se reserva antes del fetch (`spend()` devuelve su marca) y `refund()` la devuelve si no hubo red. Dos peticiones a la vez ya no pasan el límite de 8/min.
+- **Horarios** (`marketHours.ts`):
+  - Festivos y cierres a las 13:00 de NYSE **calculados por regla** (Pascua con el algoritmo anónimo; reglas de sábado y domingo; Año Nuevo en sábado no cierra el 31-dic). Coinciden exactamente con el calendario oficial 2026–2027.
+  - Desaparecen la lista que caducaba y el test-recordatorio que iba a fallar en oct-2027.
+  - Cierres extraordinarios: `US_EXTRA_CLOSED`.
+  - Divisas: el día de mercado empieza a las 17:00 NY; cerrado el 25-dic y el 1-ene (regla, sin lista). `lastClose` reescrito.
+- Glosario "Estado de los datos": explica "No disponible".
+- Tests:
+  - 305 (+14): errores de `rest.ts` (nuevo), feed (-1121, 429, bloqueo), hosts (paralelo, 1 h, aviso), cuota (reserva y devolución);
+  - festivos oficiales, Pascua, Navidad y Año Nuevo en divisas.
+- Navegador: `#/grafico/BINANCE:NOPEXYZUSDT` muestra "No disponible" y "Buscar otro mercado", sin reintentar.
+- **Revisión de código** (opus). Se aplicó:
+  - `Retry-After` casi nunca es legible por CORS: con 429 se espera al menos 1 min, y con 418, 2 min.
+  - El sondeo espera primero al principal (con el espejo ya lanzado), así no frena el arranque.
+  - Carrera en la watchlist: tras esperar el host, se relee por si llegó un cambio.
+  - "No existe" en Binance.US: se vuelve a elegir host una vez antes de darlo por retirado.
+  - El test del aviso de host ya no depende del test anterior.
+- 306 tests; build OK.

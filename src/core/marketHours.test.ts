@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lastClose, marketStatus, nyTime, US_HOLIDAYS_UNTIL, usCandleCloseAt, usSession } from './marketHours';
+import { easter, lastClose, marketStatus, nyTime, usCandleCloseAt, usHolidays, usSession } from './marketHours';
 
 const utc = (s: string) => Date.parse(s);
 
@@ -40,9 +40,37 @@ describe('bolsa de EE. UU.', () => {
     expect(usCandleCloseAt(utc('2026-12-02T22:00:00Z') / 1000, 3600)).toBeNull();
   });
 
-  it(`festivos cargados hasta ${US_HOLIDAYS_UNTIL}: renovar la lista a tiempo`, () => {
-    // Recordatorio: este test falla desde octubre de 2027 para añadir los festivos de 2028.
-    expect(Date.now() < Date.UTC(US_HOLIDAYS_UNTIL, 9, 1)).toBe(true);
+  it('festivos calculados = calendario oficial de NYSE 2026 y 2027 (sin lista que caduque)', () => {
+    const official = {
+      2026: ['2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25', '2026-06-19', '2026-07-03', '2026-09-07', '2026-11-26', '2026-12-25'],
+      2027: ['2027-01-01', '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31', '2027-06-18', '2027-07-05', '2027-09-06', '2027-11-25', '2027-12-24'],
+    };
+    expect([...usHolidays(2026).closed].sort()).toEqual(official[2026]);
+    expect([...usHolidays(2027).closed].sort()).toEqual(official[2027]);
+    expect([...usHolidays(2026).early].sort()).toEqual(['2026-11-27', '2026-12-24']);
+    expect([...usHolidays(2027).early].sort()).toEqual(['2027-11-26']);
+  });
+
+  it('reglas en otros años: Año Nuevo en sábado no cierra el 31-dic; 3-jul a las 13:00', () => {
+    // 2022-01-01 fue sábado: NYSE abrió el viernes 31-dic-2021.
+    expect(usHolidays(2021).closed.has('2021-12-31')).toBe(false);
+    expect(usHolidays(2022).closed.has('2021-12-31')).toBe(false);
+    // 2025: 3-jul jueves a las 13:00, Viernes Santo 18-abr, Juneteenth jueves.
+    const y25 = usHolidays(2025);
+    expect(y25.early.has('2025-07-03')).toBe(true);
+    expect(y25.closed.has('2025-04-18')).toBe(true);
+    expect(y25.closed.has('2025-06-19')).toBe(true);
+    // 2028: Navidad en lunes; Viernes Santo 14-abr.
+    const y28 = usHolidays(2028);
+    expect(y28.closed.has('2028-12-25')).toBe(true);
+    expect(y28.closed.has('2028-04-14')).toBe(true);
+  });
+
+  it('Domingo de Pascua', () => {
+    expect(easter(2024)).toEqual([3, 31]);
+    expect(easter(2026)).toEqual([4, 5]);
+    expect(easter(2027)).toEqual([3, 28]);
+    expect(easter(2038)).toEqual([4, 25]);
   });
 });
 
@@ -55,6 +83,17 @@ describe('divisas', () => {
     // Domingo por la mañana → cerrado; domingo 18:00 NY → abierto.
     expect(marketStatus('fx', utc('2026-12-06T15:00:00Z')).open).toBe(false);
     expect(marketStatus('fx', utc('2026-12-06T23:00:00Z')).open).toBe(true);
+  });
+
+  it('Navidad y Año Nuevo: cerrado del día anterior a las 17:00 NY hasta que abre el siguiente día de mercado', () => {
+    // 25-dic-2026 es viernes: cierra el jueves 24 a las 17:00 NY (22:00 UTC) y abre el domingo 27 a las 17:00.
+    expect(marketStatus('fx', utc('2026-12-24T15:00:00Z'))).toEqual({ open: true, next: utc('2026-12-24T22:00:00Z') });
+    expect(marketStatus('fx', utc('2026-12-25T12:00:00Z'))).toEqual({ open: false, next: utc('2026-12-27T22:00:00Z'), holiday: true });
+    // 1-ene-2027 también es viernes.
+    expect(marketStatus('fx', utc('2027-01-01T12:00:00Z'))).toEqual({ open: false, next: utc('2027-01-03T22:00:00Z'), holiday: true });
+    expect(lastClose('fx', utc('2026-12-26T12:00:00Z'))).toBe(utc('2026-12-24T22:00:00Z'));
+    // 1-ene-2030 es martes: cierra el lunes 31 a las 17:00 NY y abre el martes 1 a las 17:00.
+    expect(marketStatus('fx', utc('2030-01-01T12:00:00Z'))).toEqual({ open: false, next: utc('2030-01-01T22:00:00Z'), holiday: true });
   });
 
   it('último cierre', () => {

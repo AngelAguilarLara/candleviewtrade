@@ -11,6 +11,7 @@ const LABEL: Record<ConnectionStatus, string> = {
   delayed: 'Actualizado',
   closed: 'Cerrado',
   paused: 'En pausa',
+  unavailable: 'No disponible',
 };
 
 const DOT: Record<ConnectionStatus, string> = {
@@ -21,6 +22,7 @@ const DOT: Record<ConnectionStatus, string> = {
   delayed: 'bg-warn',
   closed: 'bg-muted',
   paused: 'bg-muted',
+  unavailable: 'bg-muted',
 };
 
 /** Estado de los datos en palabras llanas. "En vivo" solo cuando de verdad llegan al momento. */

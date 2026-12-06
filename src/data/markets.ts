@@ -4,7 +4,7 @@ import { retryDelay } from './binance/feed';
 import { buildWatchCache, loadWatchCache, saveWatchCache, type WatchCacheEntry } from './watchCache';
 import { marketBoard } from '../state/marketBoard';
 import { loadCatalog } from './binance/catalog';
-import { knownBinanceHostId, resolveBinanceHost, type BinanceHost } from './binance/hosts';
+import { knownBinanceHostId, onBinanceHostChange, resolveBinanceHost, type BinanceHost } from './binance/hosts';
 import { fetchMarketVolumes, fetchSparkline, fetchTickers } from './binance/rest';
 import { WatchFeed } from './binance/watchFeed';
 
@@ -51,6 +51,19 @@ function host() {
   });
   return hostPromise;
 }
+
+/** Host con el que se abrió el WS de la watchlist. */
+let feedHostId: string | null = null;
+
+// Si el gráfico cambia de host (bloqueo, VPN, viaje), la watchlist lo sigue: nunca precios de dos exchanges.
+onBinanceHostChange((h) => {
+  hostPromise = Promise.resolve(h);
+  if (!feed || feedHostId === h.id) return;
+  feed.stop();
+  feed = null;
+  for (const s of watched) pendingAdded.add(s);
+  void ensureWatchFeed();
+});
 
 // ---------- Catálogo y volúmenes ----------
 
@@ -319,6 +332,9 @@ async function ensureWatchFeed() {
   let h: BinanceHost;
   try {
     h = await host();
+    // Si mientras se esperaba llegó un cambio de host, el aviso ya cambió `hostPromise`: usar el nuevo.
+    const latest = await host();
+    if (latest.id !== h.id) h = latest;
   } catch {
     set({ watchStatus: 'offline' });
     scheduleWatchRetry();
@@ -338,7 +354,12 @@ async function ensureWatchFeed() {
     if (meta) marketBoard.patch(s, { meta });
   }
 
+  if (feed && feedHostId !== h.id) {
+    feed.stop();
+    feed = null;
+  }
   if (!feed) {
+    feedHostId = h.id;
     feed = new WatchFeed(h, {
       onTicker: (s, t) => {
         if (watched.has(s)) applyTicker(s, t);
@@ -354,6 +375,11 @@ async function ensureWatchFeed() {
 
   void refreshTickers(h, added);
   queueSparks(h, added);
-  refreshTimer ??= setInterval(() => queueSparks(h, watched), SPARK_TTL_MS);
+  // El host se lee en cada vuelta (puede haber cambiado).
+  refreshTimer ??= setInterval(() => {
+    void host()
+      .then((cur) => queueSparks(cur, watched))
+      .catch(() => {});
+  }, SPARK_TTL_MS);
   set({ source: h.label });
 }

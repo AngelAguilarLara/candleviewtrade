@@ -11,17 +11,96 @@ import type { MarketKind } from './market';
 
 const NY = 'America/New_York';
 
-/** Festivos de NYSE (fuente: calendario oficial de NYSE). Revisar antes de 2028. */
-export const US_HOLIDAYS = new Set([
-  '2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25', '2026-06-19', '2026-07-03', '2026-09-07',
-  '2026-11-26', '2026-12-25',
-  '2027-01-01', '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31', '2027-06-18', '2027-07-05', '2027-09-06',
-  '2027-11-25', '2027-12-24',
-]);
-/** Días con cierre a las 13:00. */
-export const US_EARLY_CLOSES = new Set(['2026-11-27', '2026-12-24', '2027-11-26']);
-/** Último año con festivos cargados (después solo se aplica la regla de lunes a viernes). */
-export const US_HOLIDAYS_UNTIL = 2027;
+/**
+ * Festivos y cierres a las 13:00 de NYSE CALCULADOS con sus reglas (no hay lista que caduque).
+ * Comprobado contra el calendario oficial de 2026 y 2027 en los tests.
+ *  - Fijos: Año Nuevo, Juneteenth (19-jun), Independencia (4-jul), Navidad. En sábado se cierra el viernes
+ *    anterior (salvo Año Nuevo: NYSE no cierra el 31-dic); en domingo, el lunes siguiente.
+ *  - Lunes: Martin Luther King (3.er lunes de enero), Presidentes (3.º de febrero), Memorial Day (último de
+ *    mayo), Labor Day (1.er lunes de septiembre). Acción de Gracias: 4.º jueves de noviembre.
+ *  - Viernes Santo (dos días antes del Domingo de Pascua).
+ *  - 13:00: el 3-jul y el 24-dic si caen de lunes a jueves, y el día después de Acción de Gracias.
+ * Cierres extraordinarios (lutos nacionales…) no se pueden prever: se añadirían a `US_EXTRA_CLOSED`.
+ */
+export const US_EXTRA_CLOSED = new Set<string>();
+
+const iso = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+const weekdayOf = (y: number, m: number, d: number) => new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+
+/** n-ésimo día de la semana `wd` del mes (n = -1: el último). */
+function nthWeekday(y: number, m: number, wd: number, n: number): number {
+  if (n > 0) {
+    const first = weekdayOf(y, m, 1);
+    return 1 + ((wd - first + 7) % 7) + (n - 1) * 7;
+  }
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return last - ((weekdayOf(y, m, last) - wd + 7) % 7);
+}
+
+/** Domingo de Pascua (calendario gregoriano, algoritmo anónimo): [mes, día]. */
+export function easter(y: number): [number, number] {
+  const a = y % 19;
+  const b = Math.floor(y / 100);
+  const c = y % 100;
+  const d = Math.floor(b / 4);
+  const e = b % 4;
+  const f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4);
+  const k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31);
+  const day = ((h + l - 7 * m + 114) % 31) + 1;
+  return [month, day];
+}
+
+const holidayCache = new Map<number, { closed: Set<string>; early: Set<string> }>();
+
+/** Festivos y cierres a las 13:00 de un año (AAAA-MM-DD). */
+export function usHolidays(y: number): { closed: Set<string>; early: Set<string> } {
+  const hit = holidayCache.get(y);
+  if (hit) return hit;
+  const closed = new Set<string>();
+  const early = new Set<string>();
+  const add = (yy: number, m: number, d: number) => {
+    const t = new Date(Date.UTC(yy, m - 1, d));
+    // Solo cuenta si cae en el año pedido (Navidad en sábado → viernes 24, mismo año).
+    if (t.getUTCFullYear() === y) closed.add(iso(y, t.getUTCMonth() + 1, t.getUTCDate()));
+  };
+  const fixed = (m: number, d: number, allowFriday = true) => {
+    const wd = weekdayOf(y, m, d);
+    if (wd === 6) {
+      if (allowFriday) add(y, m, d - 1);
+    } else if (wd === 0) add(y, m, d + 1);
+    else add(y, m, d);
+  };
+  fixed(1, 1, false);
+  fixed(6, 19);
+  fixed(7, 4);
+  fixed(12, 25);
+  add(y, 1, nthWeekday(y, 1, 1, 3));
+  add(y, 2, nthWeekday(y, 2, 1, 3));
+  add(y, 5, nthWeekday(y, 5, 1, -1));
+  add(y, 9, nthWeekday(y, 9, 1, 1));
+  const thanks = nthWeekday(y, 11, 4, 4);
+  add(y, 11, thanks);
+  const [em, ed] = easter(y);
+  add(y, em, ed - 2);
+  for (const d of US_EXTRA_CLOSED) if (d.startsWith(`${y}-`)) closed.add(d);
+
+  const earlyIf = (m: number, d: number) => {
+    const wd = weekdayOf(y, m, d);
+    if (wd >= 1 && wd <= 4 && !closed.has(iso(y, m, d))) early.add(iso(y, m, d));
+  };
+  earlyIf(7, 3);
+  earlyIf(12, 24);
+  early.add(iso(y, 11, thanks + 1));
+  const out = { closed, early };
+  holidayCache.set(y, out);
+  return out;
+}
 
 const dtf = new Intl.DateTimeFormat('en-US', {
   timeZone: NY,
@@ -74,11 +153,9 @@ function addDays(y: number, m: number, d: number, n: number) {
   return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate(), weekday: t.getUTCDay() };
 }
 
-const iso = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-
 export function isUsTradingDay(y: number, m: number, d: number): boolean {
   const wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
-  return wd >= 1 && wd <= 5 && !US_HOLIDAYS.has(iso(y, m, d));
+  return wd >= 1 && wd <= 5 && !usHolidays(y).closed.has(iso(y, m, d));
 }
 
 const OPEN_MIN = 9 * 60 + 30;
@@ -88,7 +165,7 @@ const EARLY_CLOSE_MIN = 13 * 60;
 /** Sesión de un día de bolsa (ms UTC), o null si ese día no abre. */
 export function usSession(y: number, m: number, d: number): { open: number; close: number } | null {
   if (!isUsTradingDay(y, m, d)) return null;
-  const close = US_EARLY_CLOSES.has(iso(y, m, d)) ? EARLY_CLOSE_MIN : CLOSE_MIN;
+  const close = usHolidays(y).early.has(iso(y, m, d)) ? EARLY_CLOSE_MIN : CLOSE_MIN;
   return { open: nyTime(y, m, d, OPEN_MIN), close: nyTime(y, m, d, close) };
 }
 
@@ -96,7 +173,7 @@ export interface MarketStatus {
   open: boolean;
   /** Próxima apertura (si está cerrado) o próximo cierre (si está abierto), en ms. null = siempre abierto. */
   next: number | null;
-  /** Hoy es festivo (solo bolsa). */
+  /** Hoy es festivo (bolsa; en divisas, 25-dic y 1-ene). */
   holiday?: boolean;
 }
 
@@ -113,19 +190,45 @@ function usStatus(now: number): MarketStatus {
   return { open: false, next: null };
 }
 
+/**
+ * Divisas: el "día de mercado" empieza a las 17:00 de Nueva York del día anterior (el lunes abre el domingo
+ * a las 17:00). Cerrados: los días de mercado de sábado y domingo, y el 25 de diciembre y el 1 de enero
+ * (no hay mercado interbancario). Es una regla, sin listas que caduquen.
+ */
+const FX_ROLL_MIN = 17 * 60;
+
+/** Día de mercado de divisas al que pertenece un instante. */
+function fxDay(ms: number) {
+  const p = nyParts(ms);
+  return p.minutes >= FX_ROLL_MIN ? addDays(p.y, p.m, p.d, 1) : { y: p.y, m: p.m, d: p.d, weekday: p.weekday };
+}
+
+function fxHoliday(m: number, d: number) {
+  return (m === 12 && d === 25) || (m === 1 && d === 1);
+}
+
+function fxClosedDay(y: number, m: number, d: number): boolean {
+  const wd = weekdayOf(y, m, d);
+  return wd === 0 || wd === 6 || fxHoliday(m, d);
+}
+
+/** Instante en que empieza un día de mercado de divisas: las 17:00 NY del día anterior. */
+function fxDayStart(y: number, m: number, d: number): number {
+  const prev = addDays(y, m, d, -1);
+  return nyTime(prev.y, prev.m, prev.d, FX_ROLL_MIN);
+}
+
 function fxStatus(now: number): MarketStatus {
-  const p = nyParts(now);
-  const FIVE_PM = 17 * 60;
-  // Cerrado: viernes desde las 17:00, todo el sábado y el domingo hasta las 17:00.
-  const closed = (p.weekday === 5 && p.minutes >= FIVE_PM) || p.weekday === 6 || (p.weekday === 0 && p.minutes < FIVE_PM);
-  if (closed) {
-    const toSunday = (7 - p.weekday) % 7; // viernes → 2, sábado → 1, domingo → 0
-    const s = addDays(p.y, p.m, p.d, toSunday);
-    return { open: false, next: nyTime(s.y, s.m, s.d, FIVE_PM) };
+  const t = fxDay(now);
+  const closed = fxClosedDay(t.y, t.m, t.d);
+  for (let i = 1; i <= 14; i++) {
+    const n = addDays(t.y, t.m, t.d, i);
+    if (fxClosedDay(n.y, n.m, n.d) !== closed) {
+      const next = fxDayStart(n.y, n.m, n.d);
+      return closed ? { open: false, next, ...(fxHoliday(t.m, t.d) ? { holiday: true } : {}) } : { open: true, next };
+    }
   }
-  const toFriday = (5 - p.weekday + 7) % 7;
-  const f = addDays(p.y, p.m, p.d, toFriday);
-  return { open: true, next: nyTime(f.y, f.m, f.d, FIVE_PM) };
+  return { open: !closed, next: null };
 }
 
 /** Último cierre del mercado antes de `now` (ms). Cripto: no cierra (null). */
@@ -133,13 +236,17 @@ export function lastClose(kind: MarketKind, now = Date.now()): number | null {
   if (kind === 'crypto') return null;
   const p = nyParts(now);
   if (kind === 'fx') {
-    const back = (p.weekday - 5 + 7) % 7; // días desde el último viernes
-    const f = addDays(p.y, p.m, p.d, -back);
-    const t = nyTime(f.y, f.m, f.d, 17 * 60);
-    return t <= now ? t : (() => {
-      const g = addDays(f.y, f.m, f.d, -7);
-      return nyTime(g.y, g.m, g.d, 17 * 60);
-    })();
+    // El último paso de "abierto" a "cerrado" que ya haya ocurrido.
+    const t = fxDay(now);
+    for (let i = 0; i <= 14; i++) {
+      const n = addDays(t.y, t.m, t.d, -i);
+      const prev = addDays(n.y, n.m, n.d, -1);
+      if (fxClosedDay(n.y, n.m, n.d) && !fxClosedDay(prev.y, prev.m, prev.d)) {
+        const at = fxDayStart(n.y, n.m, n.d);
+        if (at <= now) return at;
+      }
+    }
+    return null;
   }
   for (let i = 0; i <= 10; i++) {
     const n = addDays(p.y, p.m, p.d, -i);

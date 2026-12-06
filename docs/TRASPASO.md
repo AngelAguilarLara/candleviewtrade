@@ -8,7 +8,7 @@
 
 ## 1. Estado en una frase
 
-**Al 2026-12-06**: todo lo hecho está fusionado en `main`, hasta **Próximos anuncios de la Fed y del BCE** (PR #15): 291 tests, sin ramas a medias. Lo siguiente: una **revisión general de la app** que pidió el usuario y, después, la **Noticias 2b** (relevancia). Ver la sección 2. El párrafo y la tabla de abajo son históricos.
+**Al 2026-12-06**: `main` tiene hasta **Próximos anuncios** (PR #15). En curso: la **revisión general** que pidió el usuario ("haz todo lo posible para que mejore y no haya errores"), en 5 bloques A–E. El plan está en `docs/investigacion/revision-general.md` y el estado de cada bloque, en `PROGRESO.md`. Después, Noticias 2b. El párrafo y la tabla de abajo son históricos.
 
 PR1–PR6b están **fusionadas en `main`** (siguiente: PR5b, ver 2): cripto en vivo, PWA sin conexión, estadísticas, y **acciones de EE. UU. y divisas con Twelve Data** (clave gratuita del usuario; 147 tests). Lo siguiente es la **PR6 "Explicado para todos"** (pedida por el usuario) y después la **PR5b** (precio al segundo con Finnhub).
 
@@ -89,7 +89,7 @@ Investigadas y criticadas el 2026-12-04. El plan completo, en orden, está en [`
   - histórico hacia atrás de bolsa (arrastrar a la izquierda en acciones; gasta consultas de Twelve Data);
   - cambio 7 d para bolsa y divisas.
 - Probar los gestos en un móvil real (necesita HTTPS o la misma wifi).
-- **Renovar los festivos de NYSE antes de oct 2027** (un test lo recuerda).
+- Festivos de NYSE: ya **no hay que renovarlos**, se calculan por regla desde el bloque A. Solo habría que añadir cierres extraordinarios (lutos nacionales) a `US_EXTRA_CLOSED`.
 - **Renovar las fechas de la Fed** en `src/core/centralBanks.ts` antes de **sep 2027**: solo están hasta el 17-nov-2027. Las del BCE llegan a dic 2028. En desarrollo hay un aviso por consola cuando faltan 60 días; cuando se acaban, la sección se oculta sola.
 
 ### Después de la PR6
@@ -106,7 +106,7 @@ Investigadas y criticadas el 2026-12-04. El plan completo, en orden, está en [`
 ### Qué aportó la PR5
 - Ids por mercado: `BINANCE:BTCUSDT`, `US:AAPL`, `FX:EUR/USD` (ruta con la `/` codificada: `#/grafico/FX:EUR%2FUSD`). `appStore` v2 recuerda también el mercado.
 - `src/data/stocks/`: `twelveData.ts` (cliente; la clave solo va a `api.twelvedata.com`; búsqueda sin clave), `quota.ts` (8/min, 800/día en localStorage, intervalo de sondeo según lo que queda), `stockFeed.ts` (caché → carga desde la última vela → sondeo de la vela actual; estados `delayed`/`closed`/`paused`; nunca "En vivo").
-- `src/core/marketHours.ts`: horario de NYSE con festivos 2026–2027 (**renovar antes de oct 2027**: un test lo recuerda) y divisas 24×5.
+- `src/core/marketHours.ts`: horario de NYSE con festivos calculados por regla (sin caducidad) y divisas 24×5, cerradas el 25-dic y el 1-ene.
 - `src/features/keys/ConnectKeyCard.tsx`: alta de la clave en 3 pasos (en el gráfico y en Ajustes).
 - Búsqueda con chips Todo/Cripto/Acciones/Divisas.
 
