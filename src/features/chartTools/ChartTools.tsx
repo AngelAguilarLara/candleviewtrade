@@ -76,9 +76,12 @@ export function ChartToolButtons({
         aria-label={`Indicadores${active ? `, ${active} activos` : ''}`}
         className="relative flex h-9 items-center gap-1 rounded-lg bg-surface px-2.5 text-sm font-medium text-muted hover:bg-surface-2 hover:text-text"
       >
-        <span className="font-serif italic" aria-hidden>
-          ƒx
-        </span>
+        {/* Línea ondulada sobre el gráfico: "líneas que se dibujan encima" (antes "ƒx", que no decía nada). */}
+        <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M3 20h18" />
+          <path d="M3 15c3 0 3-7 6-7s3 6 6 6 3-8 6-8" />
+        </svg>
+        <span className="hidden lg:inline">Indicadores</span>
         {active ? (
           <span className="num grid size-4 place-items-center rounded-full bg-accent text-[10px] text-white">{active}</span>
         ) : null}
@@ -98,6 +101,7 @@ export function ChartToolButtons({
           <path d="M9 18h6M10 21h4" />
           <path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3Z" />
         </svg>
+        {/* En el móvil no cabe junto a las temporalidades: allí la franja de datos de debajo dice "Ver lectura". */}
         <span className="hidden sm:inline">Lectura</span>
       </button>
     </div>

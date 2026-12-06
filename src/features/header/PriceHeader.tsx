@@ -7,6 +7,8 @@ import { formatPercent, formatPrice, formatPriceCompact, formatVolume } from '..
 import { formatCandleTime } from '../../core/format/date';
 import { isDailyOrMore, type Timeframe } from '../../core/types';
 import { StatusPill } from './StatusPill';
+import { kindOfExchange } from '../../core/market';
+import { marketDescription } from '../../core/marketNames';
 import { HelpLabel } from '../help/HelpLabel';
 import { change24h } from '../../core/stats';
 import { boardKey, useBoardEntry } from '../../state/marketBoard';
@@ -61,6 +63,16 @@ export function PriceHeader({
 
   // Acciones: solo el código (AAPL); cripto y divisas: el par.
   const pair = exchange === 'US' ? symbol : meta && meta.symbol === symbol ? `${meta.base}/${meta.quote}` : symbol;
+
+  const kind = kindOfExchange(exchange);
+  const desc =
+    kind === 'crypto'
+      ? meta && meta.symbol === symbol
+        ? marketDescription('crypto', meta.base, meta.quote)
+        : { name: null, priceIn: null, quoteIsDigitalDollar: false }
+      : kind === 'fx'
+        ? marketDescription('fx', symbol.split('/')[0] ?? '', symbol.split('/')[1] ?? '')
+        : marketDescription('us', symbol, '');
 
   // Título de la pestaña con el precio: como mucho una vez por segundo, pero SIN atascarse cuando el
   // precio cambia más a menudo (antes cada cambio reiniciaba la espera y el título no se actualizaba nunca).
@@ -118,6 +130,21 @@ export function PriceHeader({
         </div>
       </div>
 
+      {desc.name || desc.priceIn ? (
+        // Qué se está mirando, en palabras (quien empieza no sabe qué es "BTC/USDT").
+        <p className="-mt-1 truncate text-xs text-muted">
+          {desc.name}
+          {desc.name && desc.priceIn ? ' · precio ' : desc.priceIn ? 'Precio ' : null}
+          {desc.quoteIsDigitalDollar ? (
+            <HelpLabel id="usdt" className="text-muted">
+              {desc.priceIn}
+            </HelpLabel>
+          ) : (
+            desc.priceIn
+          )}
+        </p>
+      ) : null}
+
       <div className="flex min-h-[3.25rem] flex-wrap items-end gap-x-3 gap-y-0.5">
         {price === null ? (
           <div className="skeleton h-9 w-44 rounded-md" aria-label="Cargando precio" />
@@ -156,10 +183,11 @@ export function PriceHeader({
     return (
       <div className="num flex flex-wrap items-baseline gap-x-2.5 pb-1.5 text-xs">
         <span className="text-muted">{formatCandleTime(c.time, isDailyOrMore(timeframe))}</span>
-        {item('Ap', formatPrice(c.open, precision))}
+        {item('Abrió', formatPrice(c.open, precision))}
         {item('Máx', formatPrice(c.high, precision))}
         {item('Mín', formatPrice(c.low, precision))}
-        {item('Cie', formatPrice(c.close, precision))}
+        {/* La vela en curso aún no ha cerrado: su último precio es el de ahora. */}
+        {item(last && c.time === last.time ? 'Ahora' : 'Cerró', formatPrice(c.close, precision))}
         {item('Vol', formatVolume(c.volume))}
       </div>
     );

@@ -1,7 +1,7 @@
 import { glossary, whatIs } from '../../core/glossary';
 import { formatCandleTime } from '../../core/format/date';
 import type { Lean, Reading, SignalReport, SummaryLean } from '../../core/signals';
-import { isDailyOrMore, type Timeframe } from '../../core/types';
+import { isDailyOrMore, timeframeText, type Timeframe } from '../../core/types';
 import { useLiveMarket } from '../../state/liveMarket';
 import { useSettings } from '../../state/settingsStore';
 import { HelpButton, HelpText, useHelp } from '../../ui/Help';
@@ -11,15 +11,6 @@ import { HelpButton, HelpText, useHelp } from '../../ui/Help';
  * Describe y explica; nunca aconseja. El aviso va siempre visible, no escondido en una ayuda.
  */
 
-const TF_TEXT: Record<Timeframe, string> = {
-  '1m': '1 minuto',
-  '5m': '5 minutos',
-  '15m': '15 minutos',
-  '1h': '1 hora',
-  '4h': '4 horas',
-  '1d': '1 día',
-  '1w': '1 semana',
-};
 
 export const READING_DISCLAIMER =
   'Información educativa y genérica: no es asesoramiento ni una recomendación de inversión, y no tiene en cuenta tu situación. ' +
@@ -76,7 +67,7 @@ export function MarketReading({ timeframe }: { timeframe: Timeframe }) {
     // Mercado recién listado: aún no ha cerrado ninguna vela de esta temporalidad.
     body = (
       <p className="text-sm text-muted">
-        Todavía no ha terminado ninguna vela de {TF_TEXT[timeframe]}: este mercado es muy reciente. Prueba con una
+        Todavía no ha terminado ninguna vela de {timeframeText(timeframe)}: este mercado es muy reciente. Prueba con una
         temporalidad más corta para ver su lectura.
       </p>
     );
@@ -95,7 +86,7 @@ export function MarketReading({ timeframe }: { timeframe: Timeframe }) {
         <div className="rounded-xl border border-accent/40 bg-accent/10 p-3 text-xs leading-relaxed">
           <p className="mb-1 text-sm font-semibold">Cómo leer esto</p>
           <p>
-            La app mira los indicadores más conocidos en las velas de {TF_TEXT[timeframe]} y te explica en palabras qué se suele
+            La app mira los indicadores más conocidos en las velas de {timeframeText(timeframe)} y te explica en palabras qué se suele
             interpretar de cada uno y por qué. Sirve para aprender a leer el gráfico.
           </p>
           <p className="mt-1.5">
@@ -123,7 +114,7 @@ export function MarketReading({ timeframe }: { timeframe: Timeframe }) {
 
 function ReadingBody({ report }: { report: SignalReport }) {
   const { summary } = report;
-  const tf = TF_TEXT[report.timeframe];
+  const tf = timeframeText(report.timeframe);
   return (
     <>
       <div className="rounded-xl border border-border bg-surface-2/60 p-3" role="status">

@@ -18,7 +18,8 @@ interface Props {
 
 const SORTS: { id: WatchSort; label: string }[] = [
   { id: 'manual', label: 'Mi orden' },
-  { id: 'change', label: '% 24 h' },
+  // Antes "% 24 h": en bolsa el cambio es el de hoy, y "%" a secas no dice qué se ordena.
+  { id: 'change', label: 'Por cambio' },
 ];
 
 /** Lista de favoritos con precio en vivo. En escritorio, ↑/↓ cambia de mercado. */
@@ -75,9 +76,9 @@ export function Watchlist({ activeId, onSelect, onPrefetch, onOpenSearch, compac
   }, [activeId]);
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col" aria-label="Favoritos">
+    <section className="flex min-h-0 flex-1 flex-col" aria-label="Mis mercados">
       <div className={`flex items-center gap-2 px-4 ${compact ? 'pt-3 pb-2 md:px-3' : 'pt-[max(env(safe-area-inset-top),0.75rem)] pb-2'}`}>
-        <h2 className={`${compact ? 'text-sm' : 'text-lg'} flex-1 font-semibold tracking-tight`}>Favoritos</h2>
+        <h2 className={`${compact ? 'text-sm' : 'text-lg'} flex-1 font-semibold tracking-tight`}>Mis mercados</h2>
         <div className="flex rounded-lg bg-surface p-0.5 text-xs" role="group" aria-label="Ordenar">
           {SORTS.map((s) => (
             <button
@@ -102,7 +103,7 @@ export function Watchlist({ activeId, onSelect, onPrefetch, onOpenSearch, compac
           <circle cx="11" cy="11" r="7" />
           <path d="m20 20-3.5-3.5" strokeLinecap="round" />
         </svg>
-        <span className="flex-1">Buscar mercado…</span>
+        <span className="min-w-0 flex-1 truncate">Buscar: bitcoin, Apple, oro, euro…</span>
         <kbd className="hidden rounded border border-border px-1.5 text-xs md:inline">/</kbd>
       </button>
 

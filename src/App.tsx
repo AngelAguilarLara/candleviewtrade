@@ -20,6 +20,7 @@ import { HelpSheet, SearchOverlay, SettingsView } from './app/lazyViews';
 import { LazyLayer } from './ui/LazyLayer';
 import { isGlossaryId } from './core/glossary';
 import { PwaUpdater } from './app/pwa';
+import { WelcomeCard } from './features/help/WelcomeCard';
 import { StatsContent, StatsPanel, StatsStrip } from './features/stats/StatsPanel';
 import { useSettings } from './state/settingsStore';
 
@@ -87,8 +88,10 @@ export default function App() {
   const setHelpHintSeen = useSettings((s) => s.setHelpHintSeen);
   const showToast = useToast((s) => s.show);
   const covered = !!overlay || !!help;
+  const welcomeSeen = useSettings((s) => s.welcomeSeen);
   useEffect(() => {
-    if (helpHintSeen) return;
+    // Con la bienvenida a la vista, su texto ya lo dice.
+    if (helpHintSeen || !welcomeSeen) return;
     if (covered || tab !== 'chart') {
       if (useToast.getState().toast?.message === HELP_HINT) useToast.getState().dismiss();
       return;
@@ -102,7 +105,7 @@ export default function App() {
       2500,
     );
     return () => clearTimeout(t);
-  }, [helpHintSeen, tab, covered, showToast, setHelpHintSeen]);
+  }, [helpHintSeen, welcomeSeen, tab, covered, showToast, setHelpHintSeen]);
 
   // Precios en vivo de los favoritos (el gráfico ya trae los suyos: no reconectar al cambiar de mercado).
   const favorites = useWatchlist((s) => s.favorites);
@@ -126,6 +129,11 @@ export default function App() {
       const s = useSettings.getState();
       s.setStatsPanel(!s.statsPanel);
     } else openOverlay('stats');
+  }, []);
+  // Solo abrir (la bienvenida): con el panel ya abierto en escritorio ancho, alternar lo cerraría.
+  const openReading = useCallback(() => {
+    if (window.matchMedia('(min-width: 1200px)').matches) useSettings.getState().setStatsPanel(true);
+    else openOverlay('stats');
   }, []);
   // Al plegar con el botón del propio panel, ese botón desaparece: el foco pasa al de la barra.
   const collapseStatsPanel = useCallback(() => {
@@ -254,7 +262,11 @@ export default function App() {
           <ChartToolButtons onOpen={(w) => openOverlay(w)} onStats={toggleStats} statsShown={showStatsPanel} />
         </div>
         {!xwide ? <StatsStrip exchange={exchange} symbol={symbol} onOpen={toggleStats} /> : null}
-        <ChartView exchange={exchange} symbol={symbol} timeframe={timeframe} active={!chartHidden} />
+        {/* La bienvenida va encima del gráfico (no lo empuja: en un móvil pequeño lo dejaba sin sitio). */}
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          <ChartView exchange={exchange} symbol={symbol} timeframe={timeframe} active={!chartHidden} />
+          <WelcomeCard exchange={exchange} symbol={symbol} timeframe={timeframe} onOpenReading={openReading} />
+        </div>
       </main>
 
       {showStatsPanel ? <StatsPanel exchange={exchange} symbol={symbol} timeframe={timeframe} onCollapse={collapseStatsPanel} /> : null}

@@ -27,13 +27,18 @@ describe('formatPrice (es-ES)', () => {
 });
 
 describe('formatPriceCompact', () => {
-  it('comprime ceros de precios diminutos', () => {
-    expect(formatPriceCompact(0.000012345, 8)).toBe('0,0₄1234');
+  it('precios diminutos: enteros (sin subíndices) y con 4 cifras significativas', () => {
+    expect(formatPriceCompact(0.000012346, 8)).toBe('0,00001235');
+    // Redondeo de verdad, no el binario cortado (0,00007 no es "0,00006999").
+    expect(formatPriceCompact(0.00007, 8)).toBe('0,00007');
+    expect(formatPriceCompact(0.0000999999, 10)).toBe('0,0001000000');
+    expect(formatPriceCompact(-0.000012346, 8)).toBe('-0,00001235');
+    expect(formatPriceCompact(0.00000352, 10)).toBe('0,00000352');
   });
   it('quita ceros finales de la parte significativa', () => {
-    expect(formatPriceCompact(0.0000125, 8)).toBe('0,0₄125');
+    expect(formatPriceCompact(0.0000125, 8)).toBe('0,0000125');
   });
-  it('no comprime con menos de 4 ceros', () => {
+  it('con menos de 4 ceros, los decimales del mercado', () => {
     expect(formatPriceCompact(0.000512, 6)).toBe('0,000512');
   });
   it('precios normales igual que formatPrice', () => {

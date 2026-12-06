@@ -10,6 +10,7 @@ import type { GlossaryId } from '../../core/glossary';
 import { HelpButton, HelpText, useHelp } from '../../ui/Help';
 import { MarketReading } from '../reading/MarketReading';
 import { useOpen7d } from '../../data/binance/weekChange';
+import { upcomingEvents } from '../../core/centralBanks';
 
 // Noticias y calendario: secundarios, se descargan al abrir el panel o la hoja.
 const NewsSection = lazy(() => import('../news/NewsSection').then((m) => ({ default: m.NewsSection })));
@@ -60,8 +61,9 @@ export function StatsContent({ exchange, symbol, timeframe }: { exchange: string
   const { ticker, savedAt, stale, fromSaved } = useStatsTicker(boardKey(exchange, symbol));
   return (
     <div className="flex flex-col gap-6 px-4 pt-1 pb-4">
+      <SectionIndex />
       <MarketReading timeframe={timeframe} />
-      <div className={`flex flex-col gap-5 transition-opacity ${stale ? 'opacity-70' : ''}`}>
+      <div id="stats-data" className={`flex scroll-mt-2 flex-col gap-5 transition-opacity ${stale ? 'opacity-70' : ''}`}>
       <h3 className="-mb-2 text-sm font-semibold tracking-tight">{crypto ? 'Datos de las últimas 24 h' : 'Datos de hoy'}</h3>
       {stale ? (
         <p className="flex items-center gap-1.5 text-xs text-muted" role="status">
@@ -75,10 +77,50 @@ export function StatsContent({ exchange, symbol, timeframe }: { exchange: string
       <CandleGroup timeframe={timeframe} stale={stale} exchange={exchange} />
       </div>
       <Suspense fallback={null}>
-        <EventsSection />
-        <NewsSection exchange={exchange} symbol={symbol} />
+        <div id="stats-events" className="scroll-mt-2 empty:hidden">
+          <EventsSection />
+        </div>
+        <div id="stats-news" className="scroll-mt-2">
+          <NewsSection exchange={exchange} symbol={symbol} />
+        </div>
       </Suspense>
     </div>
+  );
+}
+
+/** Índice para saltar a cada parte (la hoja ocupa varias pantallas en el móvil). */
+const INDEX: { id: string; label: string }[] = [
+  { id: 'reading-title', label: 'Lectura' },
+  { id: 'stats-data', label: 'Datos' },
+  { id: 'stats-events', label: 'Anuncios' },
+  { id: 'stats-news', label: 'Noticias' },
+];
+
+function SectionIndex() {
+  // Sin fechas de bancos centrales la sección no se pinta: tampoco su botón.
+  const items = upcomingEvents().length ? INDEX : INDEX.filter((x) => x.id !== 'stats-events');
+  return (
+    <nav aria-label="Partes de esta sección" className="-mx-1 flex flex-wrap gap-1.5">
+      {items.map((x) => (
+        <button
+          key={x.id}
+          type="button"
+          onClick={() => {
+            const el = document.getElementById(x.id);
+            if (!el) return;
+            // El contenedor que hace scroll (hoja o panel).
+            let sc: HTMLElement | null = el.parentElement;
+            while (sc && !/(auto|scroll)/.test(getComputedStyle(sc).overflowY)) sc = sc.parentElement;
+            if (!sc) return;
+            // Salto directo (sin animación): fiable en todos los navegadores y sin mareos.
+            sc.scrollTop = el.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop - 8;
+          }}
+          className="min-h-9 rounded-full border border-border px-3 text-xs font-medium text-muted hover:bg-surface-2 hover:text-text"
+        >
+          {x.label}
+        </button>
+      ))}
+    </nav>
   );
 }
 
@@ -125,9 +167,13 @@ export function StatsStrip({ exchange, symbol, onOpen }: { exchange: string; sym
       ) : (
         <span className="text-muted">Lectura y datos</span>
       )}
-      <svg viewBox="0 0 24 24" className="ml-auto size-4 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-        <path d="m9 6 6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
+      {/* Que se vea que lleva a la lectura explicada, no solo a más cifras. */}
+      <span className="ml-auto flex shrink-0 items-center gap-0.5 font-medium text-accent" aria-hidden>
+        {ticker ? 'Ver lectura' : null}
+        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="m9 6 6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </span>
     </button>
   );
 }
