@@ -634,3 +634,57 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
   - sin errores de CSP en consola.
 - Detectado, previo a esto: al cerrar la búsqueda el foco va a `body`, no al botón. Pasa al bloque C.
 - 306 tests; build OK.
+
+### 2026-12-06 (Revisión general, bloque B: claridad para principiantes, rama `feat/claridad-principiantes`)
+- **Bienvenida del primer uso** (`features/help/WelcomeCard.tsx`), encima del gráfico:
+  - Contenido:
+    - qué se está viendo ("el precio de Bitcoin, en dólares digitales");
+    - qué es una vela y cuánto resume;
+    - los colores de **la paleta elegida** (con las de daltonismo no son verde y rojo);
+    - el subrayado con ⓘ;
+    - qué hace "Lectura", con el aviso de que no es consejo.
+  - Botones: "Ver la lectura" y "Entendido".
+  - Ajuste nuevo `welcomeSeen`. "Volver a ver la bienvenida" (Aprende) ahora también la vuelve a enseñar, antes prometía algo que no existía.
+  - El aviso suelto de las ayudas ya no sale si se ha visto la bienvenida.
+- **Qué se está mirando**: línea bajo el nombre del mercado (`core/marketNames.ts`):
+  - cripto: "Bitcoin · precio en dólares digitales (USDT) ⓘ";
+  - divisas: "Cuántos dólares vale 1 euro";
+  - acciones: "Acción o fondo de EE. UU. · precio en dólares".
+- **Glosario**:
+  - Entrada nueva "USDT (dólar digital)".
+  - La de divisas menciona el cierre del 25-dic y el 1-ene.
+  - La de medias dice cómo se llaman en otras apps (EMA 20, SMA 50).
+- **Nombres de cripto** ("Bitcoin", "Ethereum"…) en la lista de favoritos y en la búsqueda, en vez de "USDT".
+- **Búsqueda**: sección "Quizá buscas" que lleva palabras comunes a lo que la app puede enseñar:
+  - oro, plata, petróleo, S&P, Nasdaq, Dow, Ibex, Europa → fondos de EE. UU.;
+  - euro, libra, yen → divisas.
+  - El texto de ejemplo dice "bitcoin, Apple, oro, euro…".
+- **Precios diminutos** escritos enteros ("0,00000352") en vez de "0,0₅352".
+- **Indicadores con nombres llanos**:
+  - "Media rápida (20 velas)", "Media lenta (50 velas)", "Bandas de Bollinger", "RSI (fuerza del movimiento)", "MACD (impulso)";
+  - leyenda: "Media 20", "Media 50", "Bollinger"…;
+  - los mismos nombres en las lecturas.
+- **Temporalidades**:
+  - "1S" pasa a "1 sem" (se leía "1 segundo");
+  - `aria-label` "Velas de 1 minuto"… (antes "1m" se leía "1 metro"), con el nombre largo en `TIMEFRAMES[].long` / `timeframeText()`;
+  - "?" de temporalidad al final de la fila;
+  - la temporalidad elegida se desplaza a la vista.
+- **Tira del cursor**: "Abrió / Cerró" en vez de "Ap / Cie".
+- **Indicadores**: icono de línea en vez de "ƒx", con texto "Indicadores" en pantallas grandes.
+- **"Ver lectura"** en color al final de la franja de datos. En el móvil el botón "Lectura" sigue con icono solo: con texto, las temporalidades no cabían y la elegida quedaba tapada (visto en el navegador).
+- **Índice** en "Lectura y datos" (Lectura · Datos · Anuncios · Noticias). Salto directo: el desplazamiento suave no avanzaba dentro de la hoja.
+- **"Mis mercados"** (antes "Favoritos" bajo la pestaña "Mercados"); orden "Por cambio" (antes "% 24 h").
+- Navegador a 375 px y en escritorio:
+  - bienvenida, descripción, nombres, "1 sem" a la vista;
+  - "Quizá buscas" con oro;
+  - índice de la hoja;
+  - EUR/USD sin clave.
+- 313 tests (+7: `marketNames`, precios enteros).
+- **Revisión de código (opus) y arreglos**:
+  - precios diminutos redondeados a 4 cifras antes de escribirlos (0,00007 ya no sale "0,00006999"); con 3 ceros o menos se usan los decimales del mercado, ya redondeados;
+  - la bienvenida va **encima** del gráfico (antes lo empujaba hacia abajo en el móvil) y "Ver la lectura" abre la hoja en el móvil o el panel lateral en escritorio;
+  - para acciones: "el precio de AAPL (una acción o fondo de EE. UU.), en dólares"; "resume una hora / un día" con el artículo bien puesto;
+  - "Quizá buscas" va después de Cripto y sin la palabra "sp" (saltaba con "spy", "spain"…);
+  - el botón "Anuncios" del índice se oculta si no hay anuncios próximos;
+  - "Ahora" en la tira del cursor solo para la vela en curso; en las cerradas, "Cerró".
+- Comprobado otra vez a 375 px: bienvenida encima, "Ver la lectura" abre la hoja y la bienvenida queda vista.

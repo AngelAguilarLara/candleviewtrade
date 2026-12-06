@@ -18,11 +18,11 @@ export const CHART_TYPES: { id: ChartType; label: string }[] = [
 
 export const INDICATORS: { id: IndicatorId; label: string; short: string; pane: 'main' | 'sub' }[] = [
   { id: 'volume', label: 'Volumen', short: 'Vol', pane: 'main' },
-  { id: 'ema', label: 'Media exponencial (EMA 20)', short: 'EMA 20', pane: 'main' },
-  { id: 'sma', label: 'Media simple (SMA 50)', short: 'SMA 50', pane: 'main' },
-  { id: 'bb', label: 'Bandas de Bollinger (20, 2)', short: 'BB 20', pane: 'main' },
-  { id: 'rsi', label: 'RSI (14)', short: 'RSI 14', pane: 'sub' },
-  { id: 'macd', label: 'MACD (12, 26, 9)', short: 'MACD', pane: 'sub' },
+  { id: 'ema', label: 'Media rápida (20 velas)', short: 'Media 20', pane: 'main' },
+  { id: 'sma', label: 'Media lenta (50 velas)', short: 'Media 50', pane: 'main' },
+  { id: 'bb', label: 'Bandas de Bollinger', short: 'Bollinger', pane: 'main' },
+  { id: 'rsi', label: 'RSI (fuerza del movimiento)', short: 'RSI', pane: 'sub' },
+  { id: 'macd', label: 'MACD (impulso)', short: 'MACD', pane: 'sub' },
 ];
 
 export const PALETTES: { id: Palette; label: string; hint: string }[] = [
@@ -43,6 +43,9 @@ interface SettingsState {
   readingIntroSeen: boolean;
   /** Ya se aceptó el aviso "toca lo subrayado para saber qué es". */
   helpHintSeen: boolean;
+  /** Ya se cerró la tarjeta de bienvenida del primer uso. */
+  welcomeSeen: boolean;
+  setWelcomeSeen: (v: boolean) => void;
   setHelpHintSeen: (v: boolean) => void;
   setReadingIntroSeen: (v: boolean) => void;
   setTheme: (t: ThemePref) => void;
@@ -64,6 +67,8 @@ export const useSettings = create<SettingsState>()(
       statsPanel: true,
       readingIntroSeen: false,
       helpHintSeen: false,
+      welcomeSeen: false,
+      setWelcomeSeen: (welcomeSeen) => set({ welcomeSeen }),
       setHelpHintSeen: (helpHintSeen) => set({ helpHintSeen }),
       setReadingIntroSeen: (readingIntroSeen) => set({ readingIntroSeen }),
       setTheme: (theme) => set({ theme }),
@@ -76,8 +81,9 @@ export const useSettings = create<SettingsState>()(
     {
       name: 'cvt:settings',
       version: 1,
-      partialize: ({ theme, palette, chartType, indicators, flashes, statsPanel, readingIntroSeen, helpHintSeen }) => ({
+      partialize: ({ theme, palette, chartType, indicators, flashes, statsPanel, readingIntroSeen, helpHintSeen, welcomeSeen }) => ({
         helpHintSeen,
+        welcomeSeen,
         theme,
         palette,
         chartType,

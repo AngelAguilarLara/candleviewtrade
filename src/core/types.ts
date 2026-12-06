@@ -10,15 +10,22 @@ export interface Candle {
 
 export type Timeframe = '1m' | '5m' | '15m' | '1h' | '4h' | '1d' | '1w';
 
-export const TIMEFRAMES: { id: Timeframe; label: string; seconds: number }[] = [
-  { id: '1m', label: '1m', seconds: 60 },
-  { id: '5m', label: '5m', seconds: 300 },
-  { id: '15m', label: '15m', seconds: 900 },
-  { id: '1h', label: '1h', seconds: 3600 },
-  { id: '4h', label: '4h', seconds: 14400 },
-  { id: '1d', label: '1D', seconds: 86400 },
-  { id: '1w', label: '1S', seconds: 604800 },
+/** `label`: el chip (corto); `long`: en palabras ("1 minuto"), para lectores de pantalla y textos. */
+export const TIMEFRAMES: { id: Timeframe; label: string; long: string; seconds: number }[] = [
+  { id: '1m', label: '1m', long: '1 minuto', seconds: 60 },
+  { id: '5m', label: '5m', long: '5 minutos', seconds: 300 },
+  { id: '15m', label: '15m', long: '15 minutos', seconds: 900 },
+  { id: '1h', label: '1h', long: '1 hora', seconds: 3600 },
+  { id: '4h', label: '4h', long: '4 horas', seconds: 14400 },
+  { id: '1d', label: '1D', long: '1 día', seconds: 86400 },
+  // "1S" se confundía con "1 segundo".
+  { id: '1w', label: '1 sem', long: '1 semana', seconds: 604800 },
 ];
+
+/** "1 minuto", "1 semana"… */
+export function timeframeText(tf: Timeframe): string {
+  return TIMEFRAMES.find((t) => t.id === tf)!.long;
+}
 
 export function timeframeSeconds(tf: Timeframe): number {
   return TIMEFRAMES.find((t) => t.id === tf)!.seconds;

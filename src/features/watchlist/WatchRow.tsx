@@ -1,3 +1,4 @@
+import { cryptoName, DIGITAL_DOLLARS } from '../../core/marketNames';
 import { formatDataTime } from '../../core/format/date';
 import { formatPercent, formatPriceCompact } from '../../core/format/price';
 import { change24h } from '../../core/stats';
@@ -34,6 +35,9 @@ export function WatchRow({ id, exchange, symbol, active, available, source, onSe
       : [symbol, 'Bolsa EE. UU.'];
   const quoteText = crypto ? quote || symbol.slice(base.length) : quote;
   const label = crypto ? `${base}/${quoteText}` : symbol;
+  // Cripto: el nombre ("Bitcoin") dice más que "USDT" a quien empieza; la moneda solo si no es el dólar digital.
+  const name = crypto ? cryptoName(base) : null;
+  const subtitle = name ? (DIGITAL_DOLLARS.has(quoteText) ? name : `${name} · ${quoteText}`) : quoteText;
   const savedTxt = stale ? formatDataTime(savedAt) : null;
   // Bolsa/divisas no tienen metadatos en la lista: 2 decimales en acciones; 5 en divisas (3 si el precio es alto, p. ej. USD/JPY).
   const precision = meta?.precision ?? (exchange === 'FX' ? (price !== null && price > 20 ? 3 : 5) : 2);
@@ -66,7 +70,7 @@ export function WatchRow({ id, exchange, symbol, active, available, source, onSe
             <span className="num truncate">{savedTxt}</span>
           </div>
         ) : (
-          <div className="truncate text-xs text-muted">{quoteText}</div>
+          <div className="truncate text-xs text-muted">{subtitle}</div>
         )}
       </div>
 

@@ -80,9 +80,9 @@ export const MIN_BARS: Record<ReadingId, number> = { trend: 61, average: 60, mom
 
 const INDICATOR: Record<ReadingId, string> = {
   trend: 'Tendencia · media de 50 velas',
-  average: 'Medias de 20 y 50 velas (EMA 20 · SMA 50)',
-  momentum: 'Impulso · MACD (12, 26, 9)',
-  rsi: 'Fuerza relativa · RSI 14',
+  average: 'Media rápida y media lenta (20 y 50 velas)',
+  momentum: 'Impulso · MACD',
+  rsi: 'Fuerza del movimiento · RSI',
   bands: 'Rango habitual · Bandas de Bollinger',
   volume: 'Volumen',
 };
@@ -202,7 +202,7 @@ function readAverage(x: Calc): Reading {
   if (diff > band)
     return {
       ...base,
-      indicator: 'Media de 20 velas (EMA 20)',
+      indicator: 'Media rápida (20 velas)',
       glossary: 'media-movil',
       lean: 'up',
       headline: 'El precio va por encima de su media reciente',
@@ -212,7 +212,7 @@ function readAverage(x: Calc): Reading {
   if (diff < -band)
     return {
       ...base,
-      indicator: 'Media de 20 velas (EMA 20)',
+      indicator: 'Media rápida (20 velas)',
       glossary: 'media-movil',
       lean: 'down',
       headline: 'El precio va por debajo de su media reciente',
@@ -221,7 +221,7 @@ function readAverage(x: Calc): Reading {
     };
   return {
     ...base,
-    indicator: 'Media de 20 velas (EMA 20)',
+    indicator: 'Media rápida (20 velas)',
     glossary: 'media-movil',
     lean: 'neutral',
     headline: 'El precio está pegado a su media reciente',

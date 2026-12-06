@@ -39,7 +39,8 @@ export type GlossaryId =
   | 'horario'
   | 'noticias'
   | 'banco-central'
-  | 'tipos-interes';
+  | 'tipos-interes'
+  | 'usdt';
 
 export const GLOSSARY: readonly GlossaryEntry[] = [
   {
@@ -99,7 +100,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     term: 'Media móvil',
     short: 'Una línea con el precio medio de las últimas velas. Suaviza los saltos y siempre va con retraso.',
     long:
-      'La media de 20 (EMA 20) usa las últimas 20 velas y reacciona rápido; la de 50 (SMA 50) usa 50 y es más lenta. ' +
+      'La media rápida usa las últimas 20 velas y reacciona antes; la lenta usa 50 y se mueve menos. (En otras apps las verás como «EMA 20» y «SMA 50».) ' +
       'Si el precio va por encima de su media, ha estado subiendo últimamente; si va por debajo, bajando. Como mira hacia atrás, siempre llega tarde a los cambios.',
   },
   {
@@ -184,12 +185,20 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     long: 'Cada vez que alguien compra y otro vende cuenta como una operación. Muchas operaciones indican un mercado con mucha actividad.',
   },
   {
+    id: 'usdt',
+    term: 'USDT (dólar digital)',
+    short: 'Una criptomoneda que intenta valer siempre 1 dólar. Los precios de cripto se suelen dar en USDT: en la práctica, en dólares.',
+    long:
+      'La emite una empresa (Tether) que dice guardar un dólar de respaldo por cada USDT. No es exactamente un dólar: en momentos de pánico ' +
+      'ha llegado a valer algo menos durante un tiempo. USDC es otra parecida. Si ves BTC/USDT, es el precio de 1 bitcoin en estos dólares digitales.',
+  },
+  {
     id: 'divisas',
     term: 'Par de divisas',
     short: 'EUR/USD es cuántos dólares cuesta un euro. Si sube, el euro vale más frente al dólar.',
     long:
       'En divisas siempre se compara una moneda con otra. En EUR/USD, un precio de 1,08 quiere decir que 1 euro cuesta 1,08 dólares. ' +
-      'El mercado de divisas abre de domingo por la noche a viernes por la noche (hora de España), sin parar entre semana.',
+      'El mercado de divisas abre de domingo por la noche a viernes por la noche (hora de España), sin parar entre semana, salvo el 25 de diciembre y el 1 de enero.',
   },
   {
     id: 'retraso',
@@ -273,7 +282,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
 /** Secciones de Ajustes › Aprende. */
 export const GLOSSARY_SECTIONS: { title: string; ids: GlossaryId[] }[] = [
   { title: 'El gráfico', ids: ['vela', 'mecha', 'apertura-cierre', 'maximo-minimo', 'temporalidad', 'tipos-grafico', 'heikin-ashi', 'velas-huecas'] },
-  { title: 'Los datos', ids: ['volumen', 'cambio', 'rango', 'cierre-anterior', 'precio-medio', 'operaciones', 'estado', 'retraso', 'horario', 'divisas', 'noticias'] },
+  { title: 'Los datos', ids: ['volumen', 'cambio', 'rango', 'cierre-anterior', 'precio-medio', 'operaciones', 'estado', 'retraso', 'horario', 'divisas', 'usdt', 'noticias'] },
   { title: 'Indicadores', ids: ['tendencia', 'media-movil', 'cruce-medias', 'rsi', 'sobrecompra', 'macd', 'bollinger', 'senales'] },
   { title: 'Economía', ids: ['banco-central', 'tipos-interes'] },
 ];
@@ -304,6 +313,7 @@ const QUESTION_OVERRIDES: Record<string, string> = {
   'Tipos de gráfico': '¿Qué tipos de gráfico hay?',
   'Banco central': '¿Qué es un banco central?',
   'Tipos de interés': '¿Qué son los tipos de interés?',
+  'USDT (dólar digital)': '¿Qué es USDT?',
 };
 
 /**

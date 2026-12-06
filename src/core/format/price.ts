@@ -26,28 +26,23 @@ export function formatPrice(value: number, precision: number): string {
   return nf(precision).format(value);
 }
 
-const SUBSCRIPT = '₀₁₂₃₄₅₆₇₈₉';
-function toSubscript(n: number): string {
-  return String(n)
-    .split('')
-    .map((d) => SUBSCRIPT[Number(d)])
-    .join('');
-}
-
 /**
- * Precio para cabecera y listas. Si hay 4 o más ceros tras la coma,
- * los comprime: 0.000012345 → "0,0₄1234".
+ * Precio para cabecera y listas. Los precios diminutos (menos de 0,001) se escriben enteros pero con solo
+ * 4 cifras significativas: 0.000012345 → "0,00001234". (Antes se comprimían los ceros con un subíndice,
+ * "0,0₄1234", que quien no conoce esa notación no sabe leer.)
  */
 export function formatPriceCompact(value: number, precision: number): string {
-  const abs = Math.abs(value);
+  // Redondeo a 4 cifras significativas ANTES de escribirlo (toFixed(20) enseña el binario: 0,00007 → "0,00006999").
+  const abs = Number(Math.abs(value).toPrecision(4));
   if (abs > 0 && abs < 0.001) {
-    const fixed = abs.toFixed(Math.max(precision, 12));
-    const decimals = fixed.split('.')[1] ?? '';
-    const zeros = decimals.match(/^0*/)![0].length;
+    const exp = Math.floor(Math.log10(abs));
+    const zeros = -exp - 1;
     if (zeros >= 4) {
-      const significant = decimals.slice(zeros, zeros + 4).replace(/0+$/, '') || '0';
-      return `${value < 0 ? '-' : ''}0,0${toSubscript(zeros)}${significant}`;
+      const significant = String(Math.round(abs * 10 ** (3 - exp))).replace(/0+$/, '') || '0';
+      return `${value < 0 ? '-' : ''}0,${'0'.repeat(zeros)}${significant}`;
     }
+    // Con 3 ceros o menos se escribe normal, pero ya redondeado (0,0000999999 → 0,0001).
+    return formatPrice(value < 0 ? -abs : abs, precision);
   }
   return formatPrice(value, precision);
 }

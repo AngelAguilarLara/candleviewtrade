@@ -66,7 +66,8 @@ export function LearnSection() {
         onClick={() => {
           setIntroSeen(false);
           setHintSeen(false);
-          show('Listo: verás de nuevo la bienvenida de «Lectura y datos» y el aviso de las ayudas.');
+          useSettings.getState().setWelcomeSeen(false);
+          show('Listo: al volver al gráfico verás de nuevo la bienvenida.');
         }}
         className="min-h-10 self-start rounded-lg border border-border px-3 text-sm hover:bg-surface-2"
       >

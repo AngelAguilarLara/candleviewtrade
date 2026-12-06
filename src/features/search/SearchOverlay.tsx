@@ -1,3 +1,4 @@
+import { cryptoName, topicSuggestions } from '../../core/marketNames';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { kindOfExchange, type MarketKind } from '../../core/market';
 import type { SymbolMeta } from '../../core/types';
@@ -50,7 +51,14 @@ const STOCK_SUGGESTIONS: Item[] = [
 ];
 
 function cryptoItem(s: SymbolMeta, source: string | null): Item {
-  return { id: marketId('BINANCE', s.symbol), kind: 'crypto', title: `${s.base}/${s.quote}`, badge: `Cripto · ${source ?? 'Binance'}` };
+  const name = cryptoName(s.base);
+  return {
+    id: marketId('BINANCE', s.symbol),
+    kind: 'crypto',
+    title: `${s.base}/${s.quote}`,
+    ...(name ? { sub: name } : {}),
+    badge: `Cripto · ${source ?? 'Binance'}`,
+  };
 }
 
 function stockItem(r: StockResult): Item {
@@ -145,11 +153,20 @@ export function SearchOverlay({ symbols, error, onRetry, source, volume, onSelec
     [filter, recents],
   );
 
+  // Palabras comunes ("oro", "S&P", "ibex", "euro") → el mercado que sí se puede ver.
+  const topics = useMemo(
+    () => (hasQuery && wantStocks ? topicSuggestions(q).filter((t) => filter === 'all' || t.kind === filter) : []),
+    [q, hasQuery, wantStocks, filter],
+  );
+  const topicIds = new Set(topics.map((t) => t.id));
+
   // Lista plana (para ↑/↓) por secciones.
   const sections: { title: string; items: Item[]; action?: { label: string; onClick: () => void } }[] = hasQuery
     ? [
+        // Después de Cripto: "eur" o "sol" no deben llevar con Enter a un atajo si se buscaba un par cripto.
         ...(wantCrypto ? [{ title: 'Cripto', items: cryptoResults }] : []),
-        ...(wantStocks ? [{ title: 'Acciones y divisas', items: stockItems }] : []),
+        ...(topics.length ? [{ title: 'Quizá buscas', items: topics }] : []),
+        ...(wantStocks ? [{ title: 'Acciones y divisas', items: stockItems.filter((i) => !topicIds.has(i.id)) }] : []),
       ]
     : [
         { title: 'Recientes', items: recentItems, action: { label: 'Borrar', onClick: clearRecents } },
@@ -249,7 +266,7 @@ export function SearchOverlay({ symbols, error, onRetry, source, volume, onSelec
             aria-controls={listId}
             aria-autocomplete="list"
             aria-activedescendant={items.length ? optionId(active) : undefined}
-            placeholder="Buscar: bitcoin, apple, eur/usd…"
+            placeholder="Buscar: bitcoin, Apple, oro, euro…"
             autoComplete="off"
             autoCorrect="off"
             autoCapitalize="characters"
