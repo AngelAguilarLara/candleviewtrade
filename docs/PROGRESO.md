@@ -822,3 +822,17 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
 - `data/compare.ts`: velas de Binance (peso 2 por moneda, sin caché).
 - **Solo cripto**: comparar acciones gastaría consultas de la clave gratuita.
 - 343 tests (+5). Navegador a 375 px: Solana y Bitcoin en 30 días; al añadir Ethereum y pasar a 1 año: Bitcoin −48 %, Ethereum −53 %, Solana −54 %.
+
+### 2026-12-07 · Micro-lecciones (rama `feat/micro-lecciones`)
+
+- **Ajustes › Aprende** empieza con "Lecciones de 2 minutos": 6 lecciones (leer una vela, temporalidades, tendencia y medias, RSI y sobreventa, volumen, y "Por qué nadie acierta siempre"). Las terminadas llevan ✓. Debajo, el glosario con su propio título.
+- **Cada lección** se abre en una hoja (capa `lesson-<id>`, carga por partes):
+  - 3 pasos cortos con dibujo propio (SVG en `features/lessons/LessonArt.tsx`) y "Saber más", que abre la ficha del glosario encima;
+  - barra de progreso;
+  - una pregunta final: al responder se marca ✓ o ✗ y se explica el porqué de **cada** opción;
+  - "Terminar" o "Siguiente lección" (con el título debajo), que la abre en la misma hoja.
+- **Contenido** en `core/lessons.ts`. Los tests comprueban que cada pregunta tiene exactamente una respuesta correcta, que todas las opciones explican el porqué, que los ids son únicos y que existen las fichas del glosario enlazadas.
+- Las lecciones hechas se guardan en `settingsStore` (`lessonsDone`, persistido y saneado al cargar).
+- En **Lectura**, antes del aviso legal: "🎓 Aprende a leer esto: lecciones de 2 minutos" abre "Tendencia y medias".
+- 348 tests (+5). Navegador a 375 px: las 6 lecciones de principio a fin, ninguna etiqueta de los dibujos se sale, la lista marca las 6 con ✓ y el enlace de Lectura abre la lección.
+- Arreglado al probar: el botón "Siguiente: <título>" ocupaba 3 líneas; ahora es "Siguiente lección" con el título pequeño debajo.

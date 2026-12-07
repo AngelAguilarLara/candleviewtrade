@@ -11,6 +11,7 @@ const loadHelp = () => import('../features/help/HelpSheet');
 const loadHeatmap = () => import('../features/heatmap/HeatmapSheet');
 const loadAlerts = () => import('../features/alerts/AlertsSheet');
 const loadCompare = () => import('../features/compare/CompareSheet');
+const loadLesson = () => import('../features/lessons/LessonSheet');
 
 export const SettingsView = lazy(() => loadSettings().then((m) => ({ default: m.SettingsView })));
 export const SearchOverlay = lazy(() => loadSearch().then((m) => ({ default: m.SearchOverlay })));
@@ -18,6 +19,7 @@ export const HelpSheet = lazy(() => loadHelp().then((m) => ({ default: m.HelpShe
 export const HeatmapSheet = lazy(() => loadHeatmap().then((m) => ({ default: m.HeatmapSheet })));
 export const AlertsSheet = lazy(() => loadAlerts().then((m) => ({ default: m.AlertsSheet })));
 export const CompareSheet = lazy(() => loadCompare().then((m) => ({ default: m.CompareSheet })));
+export const LessonSheet = lazy(() => loadLesson().then((m) => ({ default: m.LessonSheet })));
 
 /** Margen tras la carga para no competir con el histórico y el WebSocket del gráfico. */
 const PRELOAD_DELAY_MS = 3000;

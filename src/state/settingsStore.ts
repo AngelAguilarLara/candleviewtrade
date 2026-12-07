@@ -45,6 +45,9 @@ interface SettingsState {
   helpHintSeen: boolean;
   /** Ya se cerró la tarjeta de bienvenida del primer uso. */
   welcomeSeen: boolean;
+  /** Micro-lecciones terminadas (ids). */
+  lessonsDone: string[];
+  markLessonDone: (id: string) => void;
   setWelcomeSeen: (v: boolean) => void;
   setHelpHintSeen: (v: boolean) => void;
   setReadingIntroSeen: (v: boolean) => void;
@@ -68,6 +71,8 @@ export const useSettings = create<SettingsState>()(
       readingIntroSeen: false,
       helpHintSeen: false,
       welcomeSeen: false,
+      lessonsDone: [],
+      markLessonDone: (id) => set((s) => (s.lessonsDone.includes(id) ? {} : { lessonsDone: [...s.lessonsDone, id] })),
       setWelcomeSeen: (welcomeSeen) => set({ welcomeSeen }),
       setHelpHintSeen: (helpHintSeen) => set({ helpHintSeen }),
       setReadingIntroSeen: (readingIntroSeen) => set({ readingIntroSeen }),
@@ -81,7 +86,8 @@ export const useSettings = create<SettingsState>()(
     {
       name: 'cvt:settings',
       version: 1,
-      partialize: ({ theme, palette, chartType, indicators, flashes, statsPanel, readingIntroSeen, helpHintSeen, welcomeSeen }) => ({
+      partialize: ({ theme, palette, chartType, indicators, flashes, statsPanel, readingIntroSeen, helpHintSeen, welcomeSeen, lessonsDone }) => ({
+        lessonsDone,
         helpHintSeen,
         welcomeSeen,
         theme,
@@ -106,6 +112,7 @@ export const useSettings = create<SettingsState>()(
           palette,
           theme,
           indicators: { ...current.indicators, ...(p.indicators ?? {}) },
+          lessonsDone: Array.isArray(p.lessonsDone) ? p.lessonsDone.filter((x): x is string => typeof x === 'string') : [],
         };
       },
     },

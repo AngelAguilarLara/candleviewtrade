@@ -4,6 +4,7 @@ import type { Lean, Reading, SignalReport, SummaryLean } from '../../core/signal
 import { isDailyOrMore, timeframeText, type Timeframe } from '../../core/types';
 import { useLiveMarket } from '../../state/liveMarket';
 import { useSettings } from '../../state/settingsStore';
+import { openOverlay } from '../../app/router';
 import { HelpButton, HelpText, useHelp } from '../../ui/Help';
 import { MoveCard } from './MoveCard';
 
@@ -106,6 +107,13 @@ export function MarketReading({ timeframe }: { timeframe: Timeframe }) {
 
       {body}
 
+      <button
+        type="button"
+        onClick={() => openOverlay('lesson-tendencia')}
+        className="flex min-h-10 items-center gap-1.5 self-start text-sm font-medium text-accent hover:underline"
+      >
+        <span aria-hidden>🎓</span> Aprende a leer esto: lecciones de 2 minutos
+      </button>
       <p className="border-t border-border pt-2.5 text-xs leading-snug text-muted" role="note">
         {READING_DISCLAIMER}
       </p>
