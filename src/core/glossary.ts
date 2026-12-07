@@ -41,7 +41,19 @@ export type GlossaryId =
   | 'banco-central'
   | 'tipos-interes'
   | 'usdt'
-  | 'volatilidad';
+  | 'volatilidad'
+  | 'fed'
+  | 'bce'
+  | 'ipc'
+  | 'pib'
+  | 'aranceles'
+  | 'opep'
+  | 'recesion'
+  | 'prima-riesgo'
+  | 'opa'
+  | 'salida-bolsa'
+  | 'wall-street'
+  | 'ibex';
 
 export const GLOSSARY: readonly GlossaryEntry[] = [
   {
@@ -266,7 +278,9 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     short: 'Titulares de economía de medios españoles, para tener contexto. No dicen si el precio va a subir o bajar.',
     long:
       'Son los titulares de los últimos 3 días de Cinco Días (su portada y su sección de mercados). Si alguno habla del mercado que estás viendo, sale arriba con una etiqueta ("Menciona Apple"). ' +
-      'Una noticia puede influir en el precio, o no; y muchas veces el precio ya se había movido antes de que saliera. Leerla ayuda a entender el contexto, no a acertar. ' +
+      'A veces una noticia cambia lo que la gente cree que valdrá algo, y entonces compra o vende más. Pero muchas veces el precio ya se había movido antes de que la leyeras, porque otros se enteraron antes. ' +
+      'Además, una misma noticia puede subir un precio un día y bajarlo otro: que el precio se mueva a la vez que una noticia no prueba que sea la causa. ' +
+      'Si un titular usa una palabra difícil (la Fed, el IPC, una opa…), debajo sale «¿Qué es…?» para explicarla. ' +
       'Al tocar un titular se abre la noticia en la web del medio. En las acciones de EE. UU., con la clave opcional de Finnhub, hay además noticias de esa empresa en inglés.',
   },
   {
@@ -287,6 +301,102 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
       'Por eso cambian lo que la gente está dispuesta a pagar por acciones, divisas o criptomonedas. ' +
       'Lo que mueve el precio no es tanto la decisión como la sorpresa: si era lo esperado, a veces apenas pasa nada.',
   },
+  {
+    id: 'fed',
+    term: 'Reserva Federal (Fed)',
+    short: 'El banco central de Estados Unidos: decide los tipos de interés del dólar.',
+    long:
+      'Su presidente es la cara más conocida de la economía mundial. Cuando la Fed sube o baja los tipos, o solo da a entender que lo hará, ' +
+      'se suelen mover el dólar, la Bolsa de EE. UU. y también las criptomonedas. Se reúne unas ocho veces al año (ver "Próximos anuncios").',
+  },
+  {
+    id: 'bce',
+    term: 'BCE (Banco Central Europeo)',
+    short: 'El banco central de los países del euro: decide los tipos de interés del euro.',
+    long:
+      'Tiene su sede en Fráncfort. Su objetivo principal es que los precios no suban demasiado (una inflación cercana al 2 % al año). ' +
+      'Sus decisiones mueven el euro frente a otras monedas y las hipotecas a tipo variable en España.',
+  },
+  {
+    id: 'ipc',
+    term: 'IPC (inflación)',
+    short: 'Cuánto han subido los precios de lo que compra una familia normal en un año. Es la cifra de la inflación.',
+    long:
+      'Se calcula con una "cesta" de cosas habituales: comida, luz, gasolina, alquiler… Si el IPC sale más alto de lo esperado, ' +
+      'la gente piensa que el banco central subirá (o no bajará) los tipos de interés, y eso puede mover la Bolsa y las divisas.',
+  },
+  {
+    id: 'pib',
+    term: 'PIB',
+    short: 'El valor de todo lo que produce un país en un periodo. Si crece, la economía va a más; si cae, a menos.',
+    long:
+      'Se publica cada trimestre. Dos trimestres seguidos cayendo se suele llamar recesión. ' +
+      'Como el resto de datos, mueve los precios sobre todo cuando sorprende: si sale como se esperaba, a veces pasa poco.',
+  },
+  {
+    id: 'aranceles',
+    term: 'Aranceles',
+    short: 'Impuestos que pone un país a lo que compra de fuera. Encarecen esos productos.',
+    long:
+      'Se usan para proteger a las empresas propias o para presionar a otro país. Cuando se anuncian, suelen bajar las acciones de las empresas que ' +
+      'venden mucho fuera y moverse las monedas de los países afectados, porque cambian lo que se espera que ganen.',
+  },
+  {
+    id: 'opep',
+    term: 'OPEP',
+    short: 'El grupo de grandes países productores de petróleo (Arabia Saudí, entre otros). Pactan cuánto petróleo sacan.',
+    long:
+      'Si deciden producir menos, suele subir el precio del petróleo, y con él la gasolina y los costes de muchas empresas. ' +
+      'A veces se habla de "OPEP+", que incluye además a otros países como Rusia.',
+  },
+  {
+    id: 'recesion',
+    term: 'Recesión',
+    short: 'Cuando la economía de un país se hace más pequeña durante un tiempo: se produce y se vende menos.',
+    long:
+      'Una regla habitual es hablar de recesión tras dos trimestres seguidos con el PIB cayendo. ' +
+      'El miedo a una recesión suele hacer bajar la Bolsa, pero también puede llevar a los bancos centrales a bajar los tipos de interés.',
+  },
+  {
+    id: 'prima-riesgo',
+    term: 'Prima de riesgo',
+    short: 'Cuánto más interés paga un país que Alemania por pedir prestado a 10 años. Mide la confianza en su deuda.',
+    long:
+      'Se da en "puntos básicos": 100 puntos = un 1 % más de interés que Alemania. Si sube, los inversores ven más riesgo en ese país ' +
+      'y le sale más caro financiarse; si baja, al revés.',
+  },
+  {
+    id: 'opa',
+    term: 'Opa',
+    short: 'Oferta para comprar la mayoría (o todas) las acciones de una empresa, a un precio fijado, a todos sus accionistas.',
+    long:
+      'Las siglas son de "oferta pública de adquisición". Suele ofrecer un precio por encima del de la Bolsa, así que la acción de la empresa ' +
+      'comprada tiende a acercarse a ese precio en cuanto se anuncia. No siempre sale adelante.',
+  },
+  {
+    id: 'salida-bolsa',
+    term: 'Salida a Bolsa (OPV)',
+    short: 'Cuando una empresa empieza a vender sus acciones en Bolsa por primera vez.',
+    long:
+      'También se llama OPV ("oferta pública de venta") o, en inglés, IPO. Los primeros días el precio suele moverse mucho, ' +
+      'porque aún no hay historia y mucha gente compra o vende a la vez.',
+  },
+  {
+    id: 'wall-street',
+    term: 'Wall Street',
+    short: 'La forma de llamar a la Bolsa de Nueva York y, en general, a la Bolsa de Estados Unidos.',
+    long:
+      'Es el nombre de la calle de Nueva York donde está la Bolsa. Cuando un titular dice que "Wall Street sube", ' +
+      'suele referirse a sus índices principales: el S&P 500, el Nasdaq y el Dow Jones.',
+  },
+  {
+    id: 'ibex',
+    term: 'Ibex 35',
+    short: 'El índice de la Bolsa española: resume cómo van las 35 empresas con más peso (Santander, Inditex, Iberdrola…).',
+    long:
+      'Un índice es una media de muchas acciones: si el Ibex sube un 1 %, esas empresas, en conjunto, valen un 1 % más que el día anterior. ' +
+      'Que suba el índice no quiere decir que suban todas.',
+  },
 ];
 
 /** Secciones de Ajustes › Aprende. */
@@ -294,7 +404,8 @@ export const GLOSSARY_SECTIONS: { title: string; ids: GlossaryId[] }[] = [
   { title: 'El gráfico', ids: ['vela', 'mecha', 'apertura-cierre', 'maximo-minimo', 'temporalidad', 'tipos-grafico', 'heikin-ashi', 'velas-huecas'] },
   { title: 'Los datos', ids: ['volumen', 'cambio', 'volatilidad', 'rango', 'cierre-anterior', 'precio-medio', 'operaciones', 'estado', 'retraso', 'horario', 'divisas', 'usdt', 'noticias'] },
   { title: 'Indicadores', ids: ['tendencia', 'media-movil', 'cruce-medias', 'rsi', 'sobrecompra', 'macd', 'bollinger', 'senales'] },
-  { title: 'Economía', ids: ['banco-central', 'tipos-interes'] },
+  { title: 'Economía', ids: ['banco-central', 'fed', 'bce', 'tipos-interes', 'ipc', 'pib', 'recesion', 'prima-riesgo', 'aranceles', 'opep'] },
+  { title: 'La Bolsa', ids: ['wall-street', 'ibex', 'opa', 'salida-bolsa'] },
 ];
 
 const BY_ID = new Map(GLOSSARY.map((e) => [e.id, e]));
@@ -324,6 +435,19 @@ const QUESTION_OVERRIDES: Record<string, string> = {
   'Banco central': '¿Qué es un banco central?',
   'Tipos de interés': '¿Qué son los tipos de interés?',
   'USDT (dólar digital)': '¿Qué es USDT?',
+  'Reserva Federal (Fed)': '¿Qué es la Fed?',
+  'BCE (Banco Central Europeo)': '¿Qué es el BCE?',
+  'IPC (inflación)': '¿Qué es el IPC?',
+  'Aranceles': '¿Qué son los aranceles?',
+  'OPEP': '¿Qué es la OPEP?',
+  'Recesión': '¿Qué es una recesión?',
+  'Prima de riesgo': '¿Qué es la prima de riesgo?',
+  'Opa': '¿Qué es una opa?',
+  'Salida a Bolsa (OPV)': '¿Qué es salir a Bolsa?',
+  'Wall Street': '¿Qué es Wall Street?',
+  'Ibex 35': '¿Qué es el Ibex 35?',
+  PIB: '¿Qué es el PIB?',
+  'Movimiento normal (volatilidad)': '¿Qué es un movimiento normal?',
 };
 
 /**

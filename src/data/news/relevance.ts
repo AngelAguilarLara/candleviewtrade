@@ -133,7 +133,7 @@ export function topicFor(exchange: string, symbol: string): Topic | null {
 }
 
 /** Busca palabras enteras ("ether" no casa con "etherna", "yen" no casa con "yendo"). */
-function hasTerm(text: string, term: string): boolean {
+export function hasTerm(text: string, term: string): boolean {
   let i = text.indexOf(term);
   while (i !== -1) {
     const before = i === 0 ? ' ' : text[i - 1];

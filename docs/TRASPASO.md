@@ -19,7 +19,7 @@
 - E3: mapa del día de cripto (#22).
 
 326 tests. **Lo siguiente**:
-- **Noticias 2c**: chips de glosario en los titulares (sección 2). La 2b (relevancia) ya está en `main`.
+- Noticias 2b (relevancia) y 2c («¿Qué es…?» en titulares) ya están en `main`. Lo que queda de noticias necesita la cuenta de Cloudflare (proxy para más medios) o está aplazado (sección 2).
 - Probar en un móvil real el menú de compartir (no se puede en el panel del navegador).
 - Aplazadas en la revisión: alertas de precio con la app abierta, comparar activos y micro-lecciones.
 - Descartadas por acercarse a empujar a invertir: cartera de práctica y "¿y si hubiera invertido…?".
@@ -82,7 +82,7 @@ Investigadas y criticadas el 2026-12-04. El plan completo, en orden, está en [`
    - Etiquetas por igualdad exacta, con una lista de etiquetas que nunca cuentan (índices…).
    - Diccionario ampliado solo con fixtures reales de 3 a 5 días.
    - Antes de empezar: guardar esos fixtures.
-3. **Noticias 2c: chips de glosario** en los titulares ("¿Qué es la Fed?"):
+3. ✅ **Noticias 2c: chips de glosario** (2026-12-07; ver `PROGRESO.md`). Plan original, en los titulares ("¿Qué es la Fed?"):
    - Unos 12–15 términos inequívocos, como mucho un chip por titular, fuera del `<a>`.
    - Sección nueva "Economía" en el glosario.
 4. ✅ **Próximos eventos (Fed y BCE)** (2026-12-06; ver `PROGRESO.md`). Lo que sigue es el plan original:

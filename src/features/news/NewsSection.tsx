@@ -3,6 +3,9 @@ import { formatDataTime } from '../../core/format/date';
 import { loadCompanyNews, loadSpanishNews, useNews, type NewsResult } from '../../data/news/newsFeed';
 import type { NewsItem } from '../../data/news/parse';
 import { mentions, topicFor } from '../../data/news/relevance';
+import { glossaryChip } from '../../data/news/newsTerms';
+import { glossary, whatIs } from '../../core/glossary';
+import { openHelp } from '../../app/router';
 import { useKeys } from '../../state/keysStore';
 import { HelpButton, HelpText, useHelp } from '../../ui/Help';
 
@@ -241,7 +244,10 @@ function Saved({ at }: { at: number }) {
 function NewsList({ items, now }: { items: NewsItem[]; now: number }) {
   return (
     <ul className="flex flex-col">
-      {items.map((n) => (
+      {items.map((n) => {
+        // Solo en titulares en español (los de Finnhub van en inglés).
+        const chip = n.lang === 'es' ? glossaryChip(n.title) : null;
+        return (
         <li key={n.id}>
           <a
             href={n.url}
@@ -259,8 +265,22 @@ function NewsList({ items, now }: { items: NewsItem[]; now: number }) {
               <span className="sr-only"> (se abre en otra pestaña)</span>
             </span>
           </a>
+          {/* Fuera del enlace: un control dentro de otro no se puede usar bien con teclado ni lector de pantalla. */}
+          {chip ? (
+            <button
+              type="button"
+              onClick={() => openHelp(chip)}
+              className="-mt-1 mb-1 flex min-h-10 items-center gap-1 text-xs font-medium text-accent hover:underline"
+            >
+              <span aria-hidden className="grid size-[18px] place-items-center rounded-full border border-current text-xs leading-none font-semibold">
+                ?
+              </span>
+              {whatIs(glossary(chip).term)}
+            </button>
+          ) : null}
         </li>
-      ))}
+        );
+      })}
     </ul>
   );
 }
