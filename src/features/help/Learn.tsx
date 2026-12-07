@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { openHelp } from '../../app/router';
+import { openHelp, openOverlay } from '../../app/router';
+import { LessonList } from '../lessons/LessonSheet';
 import { GLOSSARY_SECTIONS, glossary, searchGlossary } from '../../core/glossary';
 import { useSettings } from '../../state/settingsStore';
 import { useToast } from '../../ui/toast';
@@ -28,6 +29,9 @@ export function LearnSection() {
 
   return (
     <div className="flex flex-col gap-3">
+      <p className="text-sm font-medium">Lecciones de 2 minutos</p>
+      <LessonList onOpen={(id) => openOverlay(`lesson-${id}`)} />
+      <p className="mt-2 text-sm font-medium">Glosario</p>
       <p className="text-sm text-muted">
         Qué es cada cosa, en palabras sencillas. En la app también puedes tocar los textos subrayados con ⓘ o los «?».
       </p>
