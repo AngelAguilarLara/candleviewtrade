@@ -5,6 +5,7 @@ import { isDailyOrMore, timeframeText, type Timeframe } from '../../core/types';
 import { useLiveMarket } from '../../state/liveMarket';
 import { useSettings } from '../../state/settingsStore';
 import { HelpButton, HelpText, useHelp } from '../../ui/Help';
+import { MoveCard } from './MoveCard';
 
 /**
  * "¿Qué dicen los indicadores?": lectura educativa de las velas cerradas (ver core/signals.ts).
@@ -134,6 +135,8 @@ function ReadingBody({ report }: { report: SignalReport }) {
           {n}
         </p>
       ))}
+
+      {report.move ? <MoveCard move={report.move} timeframe={report.timeframe} /> : null}
 
       <ul className="flex flex-col gap-2" aria-label="Lecturas de cada indicador">
         {report.readings.map((r) => (

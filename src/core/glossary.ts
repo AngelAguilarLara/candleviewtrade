@@ -40,7 +40,8 @@ export type GlossaryId =
   | 'noticias'
   | 'banco-central'
   | 'tipos-interes'
-  | 'usdt';
+  | 'usdt'
+  | 'volatilidad';
 
 export const GLOSSARY: readonly GlossaryEntry[] = [
   {
@@ -193,6 +194,15 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
       'ha llegado a valer algo menos durante un tiempo. USDC es otra parecida. Si ves BTC/USDT, es el precio de 1 bitcoin en estos dólares digitales.',
   },
   {
+    id: 'volatilidad',
+    term: 'Movimiento normal (volatilidad)',
+    short: 'Cuánto suele moverse el precio de una vela a otra en este mercado. Sirve para saber si un movimiento es grande o del día a día.',
+    long:
+      'Cada mercado tiene su ritmo: una criptomoneda pequeña puede moverse un 5 % en una hora sin que pase nada raro, y una divisa casi nunca se mueve tanto. ' +
+      'La app mira las últimas velas (unas 200) y compara el tamaño de la última con el de las anteriores. Solo compara tamaños: ' +
+      'no sabe por qué se ha movido el precio ni si seguirá moviéndose en esa dirección.',
+  },
+  {
     id: 'divisas',
     term: 'Par de divisas',
     short: 'EUR/USD es cuántos dólares cuesta un euro. Si sube, el euro vale más frente al dólar.',
@@ -282,7 +292,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
 /** Secciones de Ajustes › Aprende. */
 export const GLOSSARY_SECTIONS: { title: string; ids: GlossaryId[] }[] = [
   { title: 'El gráfico', ids: ['vela', 'mecha', 'apertura-cierre', 'maximo-minimo', 'temporalidad', 'tipos-grafico', 'heikin-ashi', 'velas-huecas'] },
-  { title: 'Los datos', ids: ['volumen', 'cambio', 'rango', 'cierre-anterior', 'precio-medio', 'operaciones', 'estado', 'retraso', 'horario', 'divisas', 'usdt', 'noticias'] },
+  { title: 'Los datos', ids: ['volumen', 'cambio', 'volatilidad', 'rango', 'cierre-anterior', 'precio-medio', 'operaciones', 'estado', 'retraso', 'horario', 'divisas', 'usdt', 'noticias'] },
   { title: 'Indicadores', ids: ['tendencia', 'media-movil', 'cruce-medias', 'rsi', 'sobrecompra', 'macd', 'bollinger', 'senales'] },
   { title: 'Economía', ids: ['banco-central', 'tipos-interes'] },
 ];
