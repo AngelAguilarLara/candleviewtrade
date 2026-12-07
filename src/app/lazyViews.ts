@@ -8,10 +8,12 @@ import { lazy } from 'react';
 const loadSettings = () => import('../features/settings/SettingsView');
 const loadSearch = () => import('../features/search/SearchOverlay');
 const loadHelp = () => import('../features/help/HelpSheet');
+const loadHeatmap = () => import('../features/heatmap/HeatmapSheet');
 
 export const SettingsView = lazy(() => loadSettings().then((m) => ({ default: m.SettingsView })));
 export const SearchOverlay = lazy(() => loadSearch().then((m) => ({ default: m.SearchOverlay })));
 export const HelpSheet = lazy(() => loadHelp().then((m) => ({ default: m.HelpSheet })));
+export const HeatmapSheet = lazy(() => loadHeatmap().then((m) => ({ default: m.HeatmapSheet })));
 
 /** Margen tras la carga para no competir con el histórico y el WebSocket del gráfico. */
 const PRELOAD_DELAY_MS = 3000;
