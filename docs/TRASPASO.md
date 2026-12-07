@@ -2,13 +2,29 @@
 
 > **Léelo primero** si retomas el proyecto en otra sesión u otro ordenador. Resume el estado, lo que iba a hacer a continuación, cómo trabajo y las trampas conocidas. El detalle cronológico está en [`PROGRESO.md`](PROGRESO.md) y el plan general en [`PLAN.md`](PLAN.md).
 >
-> Última actualización: 2026-12-06.
+> Última actualización: 2026-12-07.
 
 ---
 
 ## 1. Estado en una frase
 
-**Al 2026-12-06**: `main` tiene hasta **Próximos anuncios** (PR #15). En curso: la **revisión general** que pidió el usuario ("haz todo lo posible para que mejore y no haya errores"), en 5 bloques A–E. El plan está en `docs/investigacion/revision-general.md` y el estado de cada bloque, en `PROGRESO.md`. Después, Noticias 2b. El párrafo y la tabla de abajo son históricos.
+**Al 2026-12-07**: la **revisión general** que pidió el usuario ("haz todo lo posible para que mejore y no haya errores") está **terminada y fusionada en `main`**. El plan está en `docs/investigacion/revision-general.md` y el detalle de cada bloque, en `PROGRESO.md`.
+
+- A: fallos de datos y fechas (#16).
+- D: carga por partes, CSP y actualizaciones de la PWA (#17).
+- B: claridad para principiantes, con bienvenida, nombres llanos y "Quizá buscas" (#18).
+- C: legibilidad y accesibilidad (#19).
+- E1: "¿Es normal este movimiento?" (#20).
+- E2: compartir el gráfico (#21).
+- E3: mapa del día de cripto (#22).
+
+326 tests. **Lo siguiente**:
+- **Noticias 2b** (sección 2).
+- Probar en un móvil real el menú de compartir (no se puede en el panel del navegador).
+- Aplazadas en la revisión: alertas de precio con la app abierta, comparar activos y micro-lecciones.
+- Descartadas por acercarse a empujar a invertir: cartera de práctica y "¿y si hubiera invertido…?".
+
+El párrafo y la tabla de abajo son históricos.
 
 PR1–PR6b están **fusionadas en `main`** (siguiente: PR5b, ver 2): cripto en vivo, PWA sin conexión, estadísticas, y **acciones de EE. UU. y divisas con Twelve Data** (clave gratuita del usuario; 147 tests). Lo siguiente es la **PR6 "Explicado para todos"** (pedida por el usuario) y después la **PR5b** (precio al segundo con Finnhub).
 
