@@ -47,6 +47,15 @@ export function closedCandles<T extends { time: number }>(
   return isCandleClosed(kind, intervalSec, last.time, nowSec, marginSec) ? candles : candles.slice(0, -1);
 }
 
+/**
+ * Corta en la primera vela provisional (relleno plano sin operaciones): la lectura de indicadores se queda
+ * en la última vela confirmada por la fuente en vez de tomar el relleno por un precio quieto de verdad.
+ */
+export function untilProvisional<T extends { provisional?: true }>(candles: readonly T[]): readonly T[] {
+  const i = candles.findIndex((c) => c.provisional);
+  return i < 0 ? candles : candles.slice(0, i);
+}
+
 /** Lunes 00:00 UTC de la semana de `t` (el 1-1-1970 fue jueves). */
 function weekStartUtc(t: number): number {
   const DAY = 86400;

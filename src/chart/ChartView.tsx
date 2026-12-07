@@ -16,7 +16,7 @@ import { useSettings } from '../state/settingsStore';
 import { TIMEFRAMES } from '../core/types';
 import { ChartLegend } from './ChartLegend';
 import { ChartController } from './chartController';
-import { candleEndsAt, closedCandles } from '../core/candleClosed';
+import { candleEndsAt, closedCandles, untilProvisional } from '../core/candleClosed';
 import { readSignals, signalsKey } from '../core/signals';
 import { timeframeSeconds } from '../core/types';
 
@@ -182,7 +182,7 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
         return;
       }
       const nowSec = Date.now() / 1000;
-      const closed = closedCandles(lastTail, kind, intervalSec, nowSec, closeMargin);
+      const closed = untilProvisional(closedCandles(lastTail, kind, intervalSec, nowSec, closeMargin));
       const last = lastTail[lastTail.length - 1];
       if (last && closed.length < lastTail.length) {
         const wait = candleEndsAt(kind, intervalSec, last.time) + closeMargin - nowSec;

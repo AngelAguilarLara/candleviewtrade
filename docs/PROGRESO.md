@@ -836,3 +836,12 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
 - En **Lectura**, antes del aviso legal: "🎓 Aprende a leer esto: lecciones de 2 minutos" abre "Tendencia y medias".
 - 348 tests (+5). Navegador a 375 px: las 6 lecciones de principio a fin, ninguna etiqueta de los dibujos se sale, la lista marca las 6 con ✓ y el enlace de Lectura abre la lección.
 - Arreglado al probar: el botón "Siguiente: <título>" ocupaba 3 líneas; ahora es "Siguiente lección" con el título pequeño debajo.
+
+### 2026-12-07 · Lectura sin velas provisionales (rama `fix/lectura-velas-provisionales`)
+
+- **Problema**: en bolsa y divisas con precio al segundo (Finnhub), si Twelve Data va por detrás se rellenan hasta 5 velas planas sin operaciones para poder abrir la vela actual. La lectura de indicadores las contaba como cerradas, como si el precio se hubiera quedado quieto, y podía decir "sin tendencia" o "volumen bajo" por error.
+- **Arreglo**:
+  - Esas velas llevan ahora la marca `provisional` (`Candle.provisional`, puesta en `liveMerge.applyTrade`).
+  - La lectura corta en la primera provisional con `untilProvisional` (`core/candleClosed.ts`), así que se queda en la última vela confirmada.
+  - `mergeCandles` sustituye el relleno aunque la vela oficial sea idéntica (compara también la marca), para que la marca no se quede pegada.
+- 351 tests (+3). No probado en el navegador: necesita la bolsa abierta y las claves (es lógica interna y está cubierta por tests).

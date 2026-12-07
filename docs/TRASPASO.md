@@ -100,7 +100,7 @@ Investigadas y criticadas el 2026-12-04. El plan completo, en orden, está en [`
   - hosting HTTPS para la PWA en el móvil;
   - un proxy para Expansión, La Vanguardia, 20minutos, medios cripto en español y Google News.
   - **Preguntar antes de crear nada.** El Worker está esbozado en el documento de mejoras.
-- Opcional de la PR5c: que la lectura de indicadores no cuente las velas provisionales (rellenos planos) como cerradas.
+- ✅ (2026-12-07) La lectura ya no cuenta las velas provisionales (rellenos planos) como cerradas.
 - Queda de los menores:
   - histórico hacia atrás de bolsa (arrastrar a la izquierda en acciones; gasta consultas de Twelve Data);
   - cambio 7 d para bolsa y divisas.
