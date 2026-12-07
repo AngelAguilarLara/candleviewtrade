@@ -16,7 +16,7 @@ import { useMediaQuery } from './ui/hooks';
 import { ToastHost, useToast } from './ui/toast';
 import { useKeys } from './state/keysStore';
 import { finnhubLiveIfLoaded, loadFinnhubLive } from './data/stocks/load';
-import { AlertsSheet, HeatmapSheet, HelpSheet, SearchOverlay, SettingsView } from './app/lazyViews';
+import { AlertsSheet, CompareSheet, HeatmapSheet, HelpSheet, SearchOverlay, SettingsView } from './app/lazyViews';
 import { AlertWatcher } from './features/alerts/AlertWatcher';
 import { useAlerts } from './state/alertsStore';
 import { LazyLayer } from './ui/LazyLayer';
@@ -239,6 +239,7 @@ export default function App() {
             onSelect={(id) => goChart(id, wide ? { replace: true } : { fromMarkets: true })}
             onOpenSearch={openSearch}
             onOpenHeatmap={() => openOverlay('heatmap')}
+            onOpenCompare={() => openOverlay('compare')}
           />
         </aside>
       ) : null}
@@ -308,6 +309,11 @@ export default function App() {
       {overlay === 'alerts' ? (
         <LazyLayer>
           <AlertsSheet exchange={exchange} symbol={symbol} onClose={closeOverlay} onOpen={(id) => goChart(id)} />
+        </LazyLayer>
+      ) : null}
+      {overlay === 'compare' ? (
+        <LazyLayer>
+          <CompareSheet initial={exchange === 'BINANCE' ? symbol : null} onClose={closeOverlay} />
         </LazyLayer>
       ) : null}
       {overlay === 'heatmap' ? (

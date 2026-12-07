@@ -46,7 +46,7 @@ App multiplataforma (móvil + PC) para ver **gráficos de velas en tiempo real**
 
 - `src/core/` tipos y formato es-ES (precios, fechas). Sin React.
 - `src/data/` proveedores de datos. `binance/feed.ts` = histórico REST + WS (kline, aggTrade, miniTicker); `socket/ReconnectingSocket.ts` = reconexión, vigilante y relleno de huecos. Sin React.
-- `src/chart/chartController.ts` es el **único** módulo que toca lightweight-charts. Colores desde tokens CSS (`src/styles/tokens.css`).
+- `src/chart/chartController.ts` (gráfico principal) y `src/chart/compareChart.ts` ("Comparar") son los **únicos** módulos que tocan lightweight-charts. Colores desde tokens CSS (`src/styles/tokens.css`).
 - `src/state/appStore.ts` (Zustand persistido: símbolo, temporalidad); `src/state/liveMarket.ts` (precios en vivo fuera de React, notifica una vez por fotograma).
 - `src/features/` componentes de UI.
 - Licencia de lightweight-charts: mantener `attributionLogo: true` y el aviso de TradingView.

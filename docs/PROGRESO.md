@@ -803,3 +803,22 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
 - **Cabecera**: el grupo izquierdo pasa de 60 % a 76 % de ancho. Con tres iconos se cortaba "BTC/US…"; la píldora de estado ya se acorta sola.
 - 338 tests (+5). Navegador a 375 px: dos avisos a ±3 $ de BTC; el de bajada saltó al segundo ("🔔 BTC/USDT ha bajado a 46.914,48 (ahora 46.912,79) · Ver"). Pasó a "Ya saltaron", la campana marcó 1 y la lista se actualizó.
 - No probado: la notificación del sistema con la app en segundo plano, y un móvil real.
+
+### 2026-12-07 · Comparar criptomonedas (rama `feat/comparar`)
+
+- "Comparar criptomonedas" en "Mis mercados" (bajo el mapa del día) abre una hoja (capa `compare`, carga por partes).
+- **Contenido de la hoja**:
+  - de 1 a 4 criptomonedas en USDT, todas desde **0 %** para comparar precios muy distintos;
+  - empieza con la del gráfico abierto y bitcoin (o bitcoin y ether);
+  - se añaden desde favoritos y las más conocidas;
+  - periodo de 1 día (velas de 15 min), 7 días (1 h), 30 días (4 h) o 1 año (1 d);
+  - resumen ordenado ("En 30 días: Solana −31 %, Bitcoin −38 %");
+  - aviso: "cuenta lo que ya pasó… no es una recomendación".
+- `core/compare.ts` (con tests): `normalize`, `totalChange`, `alignStarts`. Recorta al tramo común: una moneda listada hace 3 días no se compara con 30 días de otra.
+- `chart/compareChart.ts`: segundo módulo con lightweight-charts (anotado en CLAUDE.md).
+  - Líneas con colores Okabe-Ito de los indicadores y línea discontinua del 0 %; escala en % es-ES.
+  - Sin arrastrar ni hacer zoom: en el móvil movería la hoja.
+  - Conserva el logo de TradingView.
+- `data/compare.ts`: velas de Binance (peso 2 por moneda, sin caché).
+- **Solo cripto**: comparar acciones gastaría consultas de la clave gratuita.
+- 343 tests (+5). Navegador a 375 px: Solana y Bitcoin en 30 días; al añadir Ethereum y pasar a 1 año: Bitcoin −48 %, Ethereum −53 %, Solana −54 %.
