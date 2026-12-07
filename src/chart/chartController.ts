@@ -20,7 +20,8 @@ import {
   type UTCTimestamp,
 } from 'lightweight-charts';
 import type { Candle, SymbolMeta, Timeframe } from '../core/types';
-import { isDailyOrMore } from '../core/types';
+import { isDailyOrMore, OLDER_PAGE } from '../core/types';
+export { OLDER_PAGE };
 import { formatPrice } from '../core/format/price';
 import { formatChartTime, formatTickMark } from '../core/format/date';
 import { fromChartTime, toChartTime } from '../core/time';
@@ -55,8 +56,6 @@ const TAIL = 1001;
 
 /** Con menos de estas velas ocultas a la izquierda se pide más histórico. */
 const OLDER_THRESHOLD = 50;
-/** Velas por petición de histórico (si llegan menos, es el principio del listado). */
-export const OLDER_PAGE = 1000;
 /** Tope de velas en memoria (móviles). */
 const MAX_BARS = 20_000;
 /** A partir de tantas velas nuevas de golpe, se repinta con setData en vez de update(). */

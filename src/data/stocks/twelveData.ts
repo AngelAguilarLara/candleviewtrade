@@ -180,7 +180,7 @@ export async function fetchTdSeries(
   symbol: string,
   kind: MarketKind,
   tf: Timeframe,
-  opts: { outputsize: number; startDate?: number; signal?: AbortSignal },
+  opts: { outputsize: number; startDate?: number; endDate?: number; signal?: AbortSignal },
 ): Promise<TdSeries> {
   const params: Record<string, string> = {
     symbol,
@@ -188,6 +188,7 @@ export async function fetchTdSeries(
     outputsize: String(opts.outputsize),
     timezone: 'UTC',
   };
+  if (opts.endDate !== undefined) params.end_date = new Date(opts.endDate * 1000).toISOString().slice(0, 19).replace('T', ' ');
   if (opts.startDate !== undefined) params.start_date = new Date(opts.startDate * 1000).toISOString().slice(0, 19).replace('T', ' ');
   let json: TdSeriesJson;
   try {
@@ -195,7 +196,7 @@ export async function fetchTdSeries(
   } catch (e) {
     // Desde una fecha sin velas todavía (p. ej. la caché guardó una vela abierta con el precio al
     // segundo que Twelve Data aún no tiene), Twelve Data responde con error, no con lista vacía.
-    if (opts.startDate !== undefined && isNoDataError(e)) return { candles: [], precision: tdPrecision(kind, 0, 0), hasVolume: false, currency: null, exchange: null, type: null };
+    if ((opts.startDate !== undefined || opts.endDate !== undefined) && isNoDataError(e)) return { candles: [], precision: tdPrecision(kind, 0, 0), hasVolume: false, currency: null, exchange: null, type: null };
     throw e;
   }
   return parseTdSeries(json, kind);

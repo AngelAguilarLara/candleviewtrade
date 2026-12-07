@@ -102,7 +102,7 @@ Investigadas y criticadas el 2026-12-04. El plan completo, en orden, está en [`
   - **Preguntar antes de crear nada.** El Worker está esbozado en el documento de mejoras.
 - ✅ (2026-12-07) La lectura ya no cuenta las velas provisionales (rellenos planos) como cerradas.
 - Queda de los menores:
-  - histórico hacia atrás de bolsa (arrastrar a la izquierda en acciones; gasta consultas de Twelve Data);
+  - ✅ (2026-12-07) histórico hacia atrás de bolsa y divisas (1 consulta cada 1000 velas, sin tocar la reserva). Falta probarlo con la clave real.
   - cambio 7 d para bolsa y divisas.
 - Probar los gestos en un móvil real (necesita HTTPS o la misma wifi).
 - Festivos de NYSE: ya **no hay que renovarlos**, se calculan por regla desde el bloque A. Solo habría que añadir cierres extraordinarios (lutos nacionales) a `US_EXTRA_CLOSED`.

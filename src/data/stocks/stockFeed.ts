@@ -1,10 +1,10 @@
 import { MARKET_PREFIX, type MarketKind } from '../../core/market';
 import { lastClose, marketStatus } from '../../core/marketHours';
-import { timeframeSeconds, type Candle, type SymbolMeta, type Ticker24h, type Timeframe } from '../../core/types';
+import { OLDER_PAGE, timeframeSeconds, type Candle, type SymbolMeta, type Ticker24h, type Timeframe } from '../../core/types';
 import { readSeries, seriesKey, type CachedSeries } from '../cache/db';
 import { retryDelay, type FeedHandlers } from '../binance/feed';
 import { validCandles } from '../binance/catchUp';
-import { tdQuota } from './quota';
+import { RESERVE, tdQuota } from './quota';
 import { fetchTdQuote, fetchTdSeries, TdError, tdErrorText, tdPrecision, type TdSeries } from './twelveData';
 import { finnhubSymbol, type FinnhubTrade } from './finnhub';
 import { applyTd, applyTrade, emptyLive, type LiveState } from './liveMerge';
@@ -20,6 +20,8 @@ import { applyTd, applyTrade, emptyLive, type LiveState } from './liveMerge';
 
 export const TD_HOST_ID = 'twelvedata';
 const FULL_LOAD = 1500;
+/** Consultas por encima de la reserva que se dejan siempre libres para sondear. */
+const OLDER_MARGIN = 20;
 /** Sin tocar la app en este tiempo, se deja de consultar (se reanuda al tocar la app o la píldora). */
 export const IDLE_PAUSE_MS = 10 * 60_000;
 /** Tras el cierre del mercado, una última consulta para traer la vela final. */
@@ -39,7 +41,7 @@ export interface StockFeedDeps {
   fetchSeries: typeof fetchTdSeries;
   fetchQuote: typeof fetchTdQuote;
   now: () => number;
-  quota: Pick<typeof tdQuota, 'pollIntervalMs'>;
+  quota: Pick<typeof tdQuota, 'pollIntervalMs' | 'remaining'>;
   isVisible: () => boolean;
   /**
    * Precio al segundo (Finnhub, clave opcional): acciones de EE. UU. y divisas (OANDA).
@@ -498,9 +500,21 @@ export class StockFeed {
     }
   }
 
-  /** El histórico hacia atrás de bolsa queda para otra PR: lista vacía = no hay más. */
-  async loadOlder(): Promise<Candle[]> {
-    return [];
+  /**
+   * Velas anteriores a `beforeUtc` al arrastrar hacia la izquierda: 1 consulta por página de OLDER_PAGE.
+   * Nunca toca la reserva para abrir gráficos: sin consultas de sobra falla (el gráfico reintenta más tarde).
+   * Lista vacía = principio del histórico.
+   */
+  async loadOlder(beforeUtc: number): Promise<Candle[]> {
+    if (this.stopped) return [];
+    if (this.d.quota.remaining() <= RESERVE + OLDER_MARGIN) throw new TdError('day', 'Sin consultas de sobra para más historia');
+    // Una de más: si Twelve Data incluye la vela de `end_date`, se descarta y la página sigue llena.
+    const s = await this.d.fetchSeries(this.key, this.symbol, this.kind, this.tf, {
+      outputsize: OLDER_PAGE + 1,
+      endDate: beforeUtc,
+      signal: this.abort.signal,
+    });
+    return s.candles.filter((c) => c.time < beforeUtc).slice(-OLDER_PAGE);
   }
 
   get hostId(): string {
