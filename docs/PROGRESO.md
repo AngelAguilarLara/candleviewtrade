@@ -710,3 +710,15 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
 - El foco ya volvía al botón del par al cerrar la búsqueda (comprobado; lo apuntado como pendiente era de antes de `LazyLayer`).
 - Navegador a 375 px (oscuro y claro): la fila de temporalidades cabe con 40 px, la píldora mide 42 px y anuncia "En vivo", y el foco vuelve al cerrar la búsqueda. 313 tests.
 - Revisión propia del diff (el agente revisor se colgó): la muestra de paleta de Ajustes usaba aún los colores claros viejos; la estrella oculta al lector ya no se queda con el foco al hacer clic; temporalidades a 36 px en escritorio, como las herramientas.
+
+### 2026-12-07 · Revisión E1: "¿Es normal este movimiento?" (rama `feat/movimiento-normal`)
+
+- `src/core/moveContext.ts`: compara el cambio de la última vela cerrada con el de las anteriores (hasta 200, mínimo 30) del mismo mercado y temporalidad:
+  - movimiento típico = mediana del tamaño de los cambios;
+  - `rank` = parte de las velas anteriores que se movieron menos;
+  - tramos: tranquilo (< 50 %), normal, grande (≥ 80 %), muy poco habitual (≥ 95 %).
+  - Sin red: usa las velas que ya tiene el gráfico; vale para cripto, bolsa y divisas.
+- Va en `SignalReport.move` (se calcula en `readSignals`).
+- `MoveCard` en la lectura, tras el resumen: veredicto en palabras, "subió/bajó un X %; lo habitual es moverse un Y % por vela", barra de tranquilo a muy poco habitual, y "solo compara tamaños: no dice por qué se movió ni si seguirá".
+- Glosario: "Movimiento normal (volatilidad)" en "Los datos".
+- 320 tests (+7 en `moveContext.test.ts`). Navegador a 375 px: BTC 1 h, "Un movimiento normal… bajó un 1,00 %; lo habitual… 0,50 %… mayor que el 74 % de las 200 velas anteriores".

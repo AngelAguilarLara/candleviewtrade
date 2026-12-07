@@ -2,6 +2,7 @@ import type { Candle, Timeframe } from './types';
 import { timeframeSeconds } from './types';
 import { MacdCalc, RsiCalc, fillAtr, fillBollinger, fillEma, fillSma, type BollingerOut, type Series } from './indicators';
 import type { GlossaryId } from './glossary';
+import { moveContext, type MoveContext } from './moveContext';
 
 /**
  * Lectura educativa de los indicadores (requisito "Público" de CLAUDE.md). Pura y sin React.
@@ -47,6 +48,8 @@ export interface SignalReport {
   unavailable: { id: ReadingId; indicator: string; reason: 'bars' | 'novolume' }[];
   /** Avisos de contexto: ruido en 1m/5m, poca historia… */
   notes: string[];
+  /** ¿Es normal el movimiento de la última vela? (null con poca historia). */
+  move: MoveContext | null;
 }
 
 /** Umbrales (exportados para los tests y para documentarlos en un solo sitio). */
@@ -649,7 +652,7 @@ export function readSignals(
     notes.push(`En velas de ${ctx.timeframe === '1m' ? '1 minuto' : '5 minutos'} hay mucho ruido: estas lecturas fallan todavía más.`);
   if (n < T.fewBars) notes.push(`Hay poca historia (${n} velas): las lecturas son menos fiables.`);
 
-  return { asOf: candles[k].time, timeframe: ctx.timeframe, bars: n, summary, readings, unavailable, notes };
+  return { asOf: candles[k].time, timeframe: ctx.timeframe, bars: n, summary, readings, unavailable, notes, move: moveContext(candles) };
 }
 
 /** Clave para no recalcular si la última vela cerrada no ha cambiado. */
