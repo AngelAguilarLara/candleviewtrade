@@ -782,3 +782,24 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
 - Sobre 84 titulares reales (6 y 7 de diciembre), 8 llevan «¿Qué es…?», todos correctos: Wall Street, BCE, Ibex, PIB, salida a Bolsa.
 - Tests de falsos positivos: "bono social", "resultados electorales", "fedatario", "tipos de interesados"…
 - 333 tests. Navegador a 375 px: "El Ibex se decanta por las subidas…" → "¿Qué es el Ibex 35?" abre su explicación.
+
+### 2026-12-07 · Avisos de precio con la app abierta (rama `feat/avisos-precio`)
+
+- **Campana** en la cabecera, junto a compartir, con el número de avisos de este mercado. Abre la hoja "Avisos de precio" (capa `alerts`, carga por partes).
+- **Hoja**:
+  - "Avísame cuando llegue a" con un solo número: la dirección sale del precio actual, sin preguntar "¿por encima o por debajo?";
+  - atajos −5 %, −2 %, +2 % y +5 %, y una vista previa ("Te avisaremos si sube hasta X (+0,01 % desde ahora)");
+  - lista de avisos de este mercado (con lo que falta) y de otros (tocar abre su gráfico);
+  - "Ya saltaron" (los 10 últimos);
+  - un botón opcional para las notificaciones del sistema; el permiso lo da la persona en su navegador.
+  - Dice claramente que **solo funciona con la app abierta** (o en segundo plano en el mismo aparato) y, en acciones y divisas, solo con su gráfico abierto. Un aviso no es una señal de compra ni de venta.
+- **Lógica pura** `core/alerts.ts` (con tests): dirección, cuándo salta, distancia y `parseUserPrice`, que lee "50.000", "1.234,5", "0,00001234" o "1.08".
+- **Almacén** `state/alertsStore.ts` (persistido como `cvt:alerts`): máximo 20 avisos.
+- **`AlertWatcher`** comprueba en cada tick, como mucho una vez por fotograma:
+  - usa el precio del gráfico abierto si llega en vivo, y los precios en vivo de la lista;
+  - **nunca los guardados en caché**;
+  - al saltar: aviso en pantalla durante 15 s con "Ver", vibración, y notificación del sistema si hay permiso y la app está en segundo plano.
+- Los mercados con aviso se añaden al WebSocket de la lista: un aviso de cripto se vigila aunque no sea favorito.
+- **Cabecera**: el grupo izquierdo pasa de 60 % a 76 % de ancho. Con tres iconos se cortaba "BTC/US…"; la píldora de estado ya se acorta sola.
+- 338 tests (+5). Navegador a 375 px: dos avisos a ±3 $ de BTC; el de bajada saltó al segundo ("🔔 BTC/USDT ha bajado a 46.914,48 (ahora 46.912,79) · Ver"). Pasó a "Ya saltaron", la campana marcó 1 y la lista se actualizó.
+- No probado: la notificación del sistema con la app en segundo plano, y un móvil real.

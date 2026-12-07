@@ -76,7 +76,7 @@ export function ShareButton({ text }: { text: Omit<ShareText, 'footer'> & { sour
       disabled={busy}
       title="Compartir el gráfico"
       aria-label="Compartir el gráfico"
-      className="grid size-11 shrink-0 place-items-center rounded-lg text-muted hover:text-text disabled:opacity-50 md:size-9"
+      className="grid size-10 shrink-0 place-items-center rounded-lg text-muted hover:text-text disabled:opacity-50 md:size-9"
     >
       <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <path d="M12 3v12M7.5 7.5 12 3l4.5 4.5" />
