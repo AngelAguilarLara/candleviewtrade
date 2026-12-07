@@ -734,3 +734,20 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
 - `chart/activeChart.ts`: registro del gráfico visible, para pedir la imagen sin tocar lightweight-charts fuera de `chartController`.
 - Navegador a 375 px: imagen de 876×1568 (pantalla ×2), pie completo. No he probado el menú de compartir real: el panel del navegador no lo tiene.
 - 321 tests (+1, nombre del archivo).
+
+### 2026-12-07 · Revisión E3: mapa del día de cripto (rama `feat/mapa-cripto`)
+
+- "Mapa del día: qué se mueve hoy en cripto" bajo el buscador de "Mis mercados" abre una hoja (capa `heatmap`, carga por partes).
+- Contenido: las 30 criptomonedas en USDT con más volumen en 24 h, en cuadrícula (3 columnas en el móvil, 5 en pantallas grandes):
+  - color por cambio en 24 h, en 3 intensidades con cortes 0,5 %, 2 % y 5 %;
+  - "N suben, M bajan y K casi no se mueven";
+  - las palabras de color siguen la paleta elegida.
+  - Tocar abre su gráfico.
+  - Aviso: "es una foto, no una recomendación".
+- `core/heatmap.ts` (con tests) deja fuera:
+  - dólares digitales, de la lista y por forma: ~1 $ y menos de un 1 % de rango en el día (RWUSD, U…);
+  - apalancados;
+  - acciones tokenizadas (NVDAB, MSTRB…: 5+ letras acabadas en B).
+- Datos: `fetchAllTickers` (`ticker/24hr?type=MINI` de todo el mercado, peso 80) con caché de 1 minuto en `loadAllTickers`.
+- Nombres nuevos en `marketNames` (Hyperliquid, Zcash, Hedera, oro digital…).
+- 326 tests (+5). Navegador a 375 px: mapa con 30 monedas, sin dólares digitales ni acciones; Ethereum abre su gráfico y la hoja se cierra.

@@ -16,7 +16,7 @@ import { useMediaQuery } from './ui/hooks';
 import { ToastHost, useToast } from './ui/toast';
 import { useKeys } from './state/keysStore';
 import { finnhubLiveIfLoaded, loadFinnhubLive } from './data/stocks/load';
-import { HelpSheet, SearchOverlay, SettingsView } from './app/lazyViews';
+import { HeatmapSheet, HelpSheet, SearchOverlay, SettingsView } from './app/lazyViews';
 import { LazyLayer } from './ui/LazyLayer';
 import { isGlossaryId } from './core/glossary';
 import { PwaUpdater } from './app/pwa';
@@ -228,6 +228,7 @@ export default function App() {
             // Escritorio: cambiar de mercado sin llenar el historial. Móvil: "atrás" vuelve a Mercados.
             onSelect={(id) => goChart(id, wide ? { replace: true } : { fromMarkets: true })}
             onOpenSearch={openSearch}
+            onOpenHeatmap={() => openOverlay('heatmap')}
           />
         </aside>
       ) : null}
@@ -293,6 +294,17 @@ export default function App() {
         </LazyLayer>
       ) : null}
 
+      {overlay === 'heatmap' ? (
+        <LazyLayer>
+          <HeatmapSheet
+            onClose={closeOverlay}
+            onSelect={(id) => {
+              addRecent(id);
+              goChart(id); // sustituye la entrada del mapa, como la búsqueda
+            }}
+          />
+        </LazyLayer>
+      ) : null}
       {overlay === 'chartType' ? <ChartTypeSheet onClose={closeOverlay} /> : null}
       {overlay === 'indicators' ? <IndicatorsSheet onClose={closeOverlay} /> : null}
       {overlay === 'stats' && !xwide ? (

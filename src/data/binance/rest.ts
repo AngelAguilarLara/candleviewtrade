@@ -119,6 +119,12 @@ export async function fetchTickers(
   return out;
 }
 
+/** Ticker 24 h de TODO el mercado (precio, apertura, volumen). Peso 80: usar con caché. */
+export async function fetchAllTickers(host: BinanceHost, signal?: AbortSignal): Promise<Map<string, Ticker24h>> {
+  const rows = await getJson<MiniTickerRow[]>(`${host.rest}/api/v3/ticker/24hr?type=MINI`, signal);
+  return new Map(rows.map((r) => [r.symbol, miniToTicker(r)]));
+}
+
 /** Volumen 24 h (en la moneda de cotización) de todo el mercado. Peso 80: usar con caché. */
 export async function fetchMarketVolumes(host: BinanceHost, signal?: AbortSignal): Promise<Map<string, number>> {
   const rows = await getJson<MiniTickerRow[]>(`${host.rest}/api/v3/ticker/24hr?type=MINI`, signal);

@@ -5,7 +5,7 @@ import { buildWatchCache, loadWatchCache, saveWatchCache, type WatchCacheEntry }
 import { marketBoard } from '../state/marketBoard';
 import { loadCatalog } from './binance/catalog';
 import { knownBinanceHostId, onBinanceHostChange, resolveBinanceHost, type BinanceHost } from './binance/hosts';
-import { fetchMarketVolumes, fetchSparkline, fetchTickers } from './binance/rest';
+import { fetchAllTickers, fetchMarketVolumes, fetchSparkline, fetchTickers } from './binance/rest';
 import { WatchFeed } from './binance/watchFeed';
 
 /**
@@ -103,6 +103,25 @@ export async function ensureVolumes() {
   } finally {
     volumesLoading = false;
   }
+}
+
+/** Mapa del día: todo el mercado (peso 80), como mucho una vez por minuto. */
+const ALL_TICKERS_TTL_MS = 60_000;
+let allTickers: { at: number; data: Map<string, Ticker24h> } | null = null;
+let allTickersLoading: Promise<Map<string, Ticker24h>> | null = null;
+
+export function loadAllTickers(): Promise<Map<string, Ticker24h>> {
+  if (allTickers && Date.now() - allTickers.at < ALL_TICKERS_TTL_MS) return Promise.resolve(allTickers.data);
+  allTickersLoading ??= host()
+    .then((h) => fetchAllTickers(h))
+    .then((data) => {
+      allTickers = { at: Date.now(), data };
+      return data;
+    })
+    .finally(() => {
+      allTickersLoading = null;
+    });
+  return allTickersLoading;
 }
 
 let catalogIndex = new Map<string, SymbolMeta>();

@@ -4,7 +4,7 @@ import { timeframeText, type Timeframe } from '../../core/types';
 import { useLiveMarket } from '../../state/liveMarket';
 import { useSettings, type Palette } from '../../state/settingsStore';
 
-const COLOR_WORDS: Record<Palette, [string, string]> = {
+export const COLOR_WORDS: Record<Palette, [string, string]> = {
   'verde-rojo': ['Verde', 'roja'],
   'azul-naranja': ['Azul', 'naranja'],
   'turquesa-magenta': ['Turquesa', 'magenta'],
