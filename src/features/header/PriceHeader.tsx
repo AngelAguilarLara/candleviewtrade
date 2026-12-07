@@ -3,9 +3,10 @@ import { useLiveMarket } from '../../state/liveMarket';
 import { marketId } from '../../state/watchlistStore';
 import { usePriceFlash } from '../../ui/hooks';
 import { StarButton } from '../watchlist/StarButton';
+import { ShareButton } from '../share/ShareButton';
 import { formatPercent, formatPrice, formatPriceCompact, formatVolume } from '../../core/format/price';
 import { formatCandleTime } from '../../core/format/date';
-import { isDailyOrMore, type Timeframe } from '../../core/types';
+import { isDailyOrMore, timeframeText, type Timeframe } from '../../core/types';
 import { StatusPill } from './StatusPill';
 import { kindOfExchange } from '../../core/market';
 import { marketDescription } from '../../core/marketNames';
@@ -109,6 +110,16 @@ export function PriceHeader({
             <span className="sr-only">Cambiar de mercado</span>
           </button>
           <StarButton symbol={marketId(exchange, symbol)} label={pair} focusable />
+          <ShareButton
+            text={{
+              title: desc.name ? `${pair} · ${desc.name}` : pair,
+              price: price !== null ? formatPriceCompact(price, precision) : '—',
+              change: changePct !== null ? formatPercent(changePct) : null,
+              up,
+              subtitle: `Velas de ${timeframeText(timeframe)}`,
+              source,
+            }}
+          />
           {source ? <span className="hidden truncate text-xs text-muted sm:inline">{source}</span> : null}
         </div>
         <div className="flex min-w-0 items-center gap-1">

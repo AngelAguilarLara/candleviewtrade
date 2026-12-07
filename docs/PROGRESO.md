@@ -722,3 +722,15 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
 - `MoveCard` en la lectura, tras el resumen: veredicto en palabras, "subió/bajó un X %; lo habitual es moverse un Y % por vela", barra de tranquilo a muy poco habitual, y "solo compara tamaños: no dice por qué se movió ni si seguirá".
 - Glosario: "Movimiento normal (volatilidad)" en "Los datos".
 - 320 tests (+7 en `moveContext.test.ts`). Navegador a 375 px: BTC 1 h, "Un movimiento normal… bajó un 1,00 %; lo habitual… 0,50 %… mayor que el 74 % de las 200 velas anteriores".
+
+### 2026-12-07 · Revisión E2: compartir el gráfico (rama `feat/compartir-grafico`)
+
+- Botón **Compartir** (flecha hacia arriba) junto a la estrella en la cabecera.
+- Imagen PNG compuesta en `features/share/shareImage.ts`:
+  - cabecera con mercado y nombre, precio, cambio con su color y "Velas de 1 hora · fecha y hora";
+  - el gráfico tal como se ve (`ChartController.screenshot()` → `takeScreenshot()` de lightweight-charts);
+  - pie con la fuente, el crédito de TradingView Lightweight Charts™ y "no es asesoramiento financiero". Su alto se calcula según las líneas: en el móvil eran 3 y se cortaban.
+- En el móvil abre el menú de compartir del sistema (`navigator.share` con el archivo y el enlace a este mismo gráfico). Donde no se puede compartir un archivo (escritorio), descarga la imagen y copia el enlace. Cancelar el menú no cuenta como error.
+- `chart/activeChart.ts`: registro del gráfico visible, para pedir la imagen sin tocar lightweight-charts fuera de `chartController`.
+- Navegador a 375 px: imagen de 876×1568 (pantalla ×2), pie completo. No he probado el menú de compartir real: el panel del navegador no lo tiene.
+- 321 tests (+1, nombre del archivo).

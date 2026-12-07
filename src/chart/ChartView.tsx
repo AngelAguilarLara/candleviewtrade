@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { setActiveChart } from './activeChart';
 import type { Candle, Timeframe } from '../core/types';
 import { kindOfExchange } from '../core/market';
 import { BinanceFeed } from '../data/binance/feed';
@@ -77,12 +78,14 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
       },
     });
     controllerRef.current = ctrl;
+    setActiveChart(ctrl);
     if (import.meta.env.DEV) (window as unknown as { __cvt: ChartController }).__cvt = ctrl;
     // Tema/paleta (ajustes o sistema): app/theme.ts emite THEME_EVENT tras cambiar los tokens.
     const onTheme = () => ctrl.refreshTheme();
     window.addEventListener(THEME_EVENT, onTheme);
     return () => {
       window.removeEventListener(THEME_EVENT, onTheme);
+      setActiveChart(null);
       ctrl.destroy();
       controllerRef.current = null;
     };
