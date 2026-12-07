@@ -6,6 +6,8 @@ export interface Candle {
   low: number;
   close: number;
   volume: number;
+  /** Relleno provisional (sin operaciones) a la espera de que la fuente traiga la vela de verdad. */
+  provisional?: true;
 }
 
 export type Timeframe = '1m' | '5m' | '15m' | '1h' | '4h' | '1d' | '1w';

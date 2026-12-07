@@ -110,7 +110,7 @@ export function mergeCandles(data: Candle[], incoming: readonly Candle[]): numbe
 }
 
 function sameCandle(a: Candle, b: Candle): boolean {
-  return a.open === b.open && a.high === b.high && a.low === b.low && a.close === b.close && a.volume === b.volume;
+  return a.open === b.open && a.high === b.high && a.low === b.low && a.close === b.close && a.volume === b.volume && a.provisional === b.provisional;
 }
 
 /** Búsqueda binaria por tiempo (data ordenado). -1 si no está. */

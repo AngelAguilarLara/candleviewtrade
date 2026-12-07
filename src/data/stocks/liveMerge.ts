@@ -146,7 +146,7 @@ export function applyTrade(
   // (pestaña oculta mucho rato, noche), se espera a que las traiga Twelve Data.
   const gap = start === c.time ? [] : gapStarts(c.time, start, ctx);
   if (gap === null) return none;
-  const filled = gap.map((t) => ({ time: t, open: c.close, high: c.close, low: c.close, close: c.close, volume: 0 }));
+  const filled = gap.map((t) => ({ time: t, open: c.close, high: c.close, low: c.close, close: c.close, volume: 0, provisional: true as const }));
   const recent = [...recentBase, p].slice(-RECENT);
   const opening = start !== c.time;
   const candle: Candle = opening

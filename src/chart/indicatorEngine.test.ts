@@ -111,3 +111,12 @@ describe('layoutPanes', () => {
     expect(layoutPanes({ ...NONE, rsi: true, macd: true })).toEqual({ rsi: 1, macd: 2, count: 2 });
   });
 });
+
+describe('mergeCandles con rellenos provisionales', () => {
+  it('la vela oficial idéntica al relleno lo sustituye (quita la marca)', () => {
+    const base = { open: 10, high: 10, low: 10, close: 10, volume: 0 };
+    const data: Candle[] = [{ time: 1, ...base, provisional: true }, { time: 2, ...base, close: 11, high: 11 }];
+    expect(mergeCandles(data, [{ time: 1, ...base }])).toBe(0);
+    expect(data[0].provisional).toBeUndefined();
+  });
+});

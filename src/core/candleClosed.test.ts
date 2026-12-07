@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { candleEndsAt, candleStartAt, closedCandles, isCandleClosed } from './candleClosed';
+import { candleEndsAt, candleStartAt, closedCandles, isCandleClosed, untilProvisional } from './candleClosed';
 
 const s = (iso: string) => Date.parse(iso) / 1000;
 const H = 3600;
@@ -87,5 +87,16 @@ describe('candleStartAt (en qué vela cae una operación)', () => {
 
   it('divisas intradía: múltiplos del intervalo', () => {
     expect(candleStartAt('fx', 15 * 60, s('2026-12-02T10:07:30Z'))).toBe(s('2026-12-02T10:00:00Z'));
+  });
+});
+
+describe('untilProvisional (rellenos sin operaciones)', () => {
+  const v = (time: number, provisional?: true) => ({ time, provisional });
+  it('sin rellenos devuelve lo mismo', () => {
+    const xs = [v(1), v(2), v(3)];
+    expect(untilProvisional(xs)).toBe(xs);
+  });
+  it('corta en el primer relleno, aunque haya velas reales detrás', () => {
+    expect(untilProvisional([v(1), v(2), v(3, true), v(4)]).map((c) => c.time)).toEqual([1, 2]);
   });
 });
