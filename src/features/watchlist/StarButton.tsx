@@ -11,7 +11,7 @@ export function StarButton({
   symbol: string;
   label: string;
   className?: string;
-  /** En listas (listbox) no es tabulable: allí se usa la tecla F. */
+  /** En listas (listbox) no es tabulable ni se anuncia: la opción dice si es favorito. */
   focusable?: boolean;
 }) {
   const fav = useWatchlist((s) => s.favorites.includes(symbol));
@@ -22,7 +22,12 @@ export function StarButton({
     <button
       type="button"
       tabIndex={focusable ? undefined : -1}
+      // Dentro de una opción de lista no puede haber otro control para el lector de pantalla: allí la opción
+      // ya dice si está en favoritos (y en "Mis mercados" la tecla F lo quita).
+      aria-hidden={focusable ? undefined : true}
       onPointerDown={(e) => e.stopPropagation()}
+      // Oculta al lector de pantalla: que tampoco se quede con el foco al hacer clic.
+      onMouseDown={focusable ? undefined : (e) => e.preventDefault()}
       onClick={(e) => {
         e.stopPropagation();
         const ok = toggle(symbol);

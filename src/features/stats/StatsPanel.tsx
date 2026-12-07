@@ -183,7 +183,7 @@ function Group({ title, help: entry, children }: { title: string; help?: Glossar
   return (
     <section aria-label={title}>
       <div className="mb-2 flex items-center gap-1">
-        <h4 className="text-[11px] font-semibold tracking-wider text-muted uppercase">{title}</h4>
+        <h4 className="text-xs font-semibold tracking-wide text-muted uppercase">{title}</h4>
         {entry ? <HelpButton {...help} entry={entry} /> : null}
       </div>
       {entry ? <HelpText {...help} entry={entry} className="mb-2" /> : null}
@@ -391,7 +391,7 @@ export function StatsPanel({
       <div className="flex items-center gap-2 px-4 pt-3 pb-2">
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-semibold tracking-tight">Lectura y datos</h2>
-          <p className="text-[11px] text-muted">Qué dicen los indicadores, explicado</p>
+          <p className="text-xs text-muted">Qué dicen los indicadores, explicado</p>
         </div>
         <button
           type="button"
@@ -400,7 +400,7 @@ export function StatsPanel({
           aria-controls="stats-panel"
           title="Ocultar lectura y datos (S)"
           aria-label="Ocultar lectura y datos"
-          className="grid size-8 place-items-center rounded-lg text-muted hover:bg-surface hover:text-text"
+          className="grid size-10 place-items-center rounded-lg text-muted hover:bg-surface hover:text-text"
         >
           <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
             <path d="m9 6 6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />

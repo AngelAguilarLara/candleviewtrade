@@ -63,9 +63,16 @@ export function StatusPill() {
     text = LABEL[status] + (time !== null ? ` · datos de ${dataAt !== null ? formatDataTime(time) : formatClock(time)}` : '');
   }
 
-  const cls = 'flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-xs text-muted';
+  // Lo que se anuncia al lector de pantalla: solo el cambio de estado, sin la hora (que cambia en cada dato
+  // y haría que se repitiera sin parar).
+  const announce =
+    status === 'closed' || status === 'paused' ? (short ?? text) : status === 'delayed' ? 'Precio actualizado cada cierto tiempo' : LABEL[status];
+
+  // La píldora se ve pequeña, pero la zona que se puede tocar es más alta (márgenes negativos).
+  const hit = 'group -my-2 flex min-w-0 items-center py-2';
+  const cls = 'flex min-w-0 items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-xs text-muted group-hover:text-text';
   const body = (
-    <>
+    <span className={cls}>
       <span className={`size-2 shrink-0 rounded-full ${DOT[status]}`} aria-hidden />
       {short ? (
         <>
@@ -75,11 +82,11 @@ export function StatusPill() {
       ) : (
         <span className="num truncate">{text}</span>
       )}
-    </>
+    </span>
   );
   if (status === 'paused' && resume) {
     return (
-      <button type="button" onClick={resume} title={title} className={`${cls} hover:text-text`}>
+      <button type="button" onClick={resume} title={title} className={hit}>
         {body}
       </button>
     );
@@ -90,11 +97,10 @@ export function StatusPill() {
   return (
     <div className="min-w-0">
       <span className="sr-only" role="status" aria-live="polite">
-        {text}
+        {announce}
       </span>
-      <button type="button" onClick={() => openHelp(helpId)} title={title} className={`${cls} min-w-0 hover:text-text`}>
+      <button type="button" onClick={() => openHelp(helpId)} title={title} aria-label={`${text}. ¿Qué significa?`} className={hit}>
         {body}
-        <span className="sr-only">. ¿Qué significa?</span>
       </button>
     </div>
   );

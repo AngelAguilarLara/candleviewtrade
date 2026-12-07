@@ -52,9 +52,9 @@ export function TimeframeChips({ value, onChange }: Props) {
             // "1m" se leería "1 metro": el nombre accesible va en palabras.
             aria-label={`Velas de ${tf.long}`}
             title={`Cada vela = ${tf.long} (tecla ${i + 1})`}
-            className={`num min-h-9 min-w-11 shrink-0 rounded-lg px-3 text-sm font-medium transition-colors sm:min-h-8 ${
+            className={`num min-h-10 min-w-11 shrink-0 rounded-lg px-3 text-sm font-medium transition-colors sm:min-h-9 ${
               active
-                ? 'bg-accent text-white shadow-sm'
+                ? 'bg-accent-solid text-white shadow-sm'
                 : 'bg-surface text-muted hover:bg-surface-2 hover:text-text'
             }`}
           >

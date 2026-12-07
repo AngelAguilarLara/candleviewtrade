@@ -50,7 +50,7 @@ export function EventsSection() {
   return (
     <section aria-label="Próximos anuncios de los bancos centrales">
       <div className="mb-2 flex items-center gap-1">
-        <h4 className="text-[11px] font-semibold tracking-wider text-muted uppercase">Próximos anuncios</h4>
+        <h4 className="text-xs font-semibold tracking-wide text-muted uppercase">Próximos anuncios</h4>
         <HelpButton {...bankHelp} entry="banco-central" />
       </div>
       <HelpText {...bankHelp} entry="banco-central" className="mb-2" />

@@ -18,6 +18,8 @@
   --text-muted: #8b96a5;
   --accent: #8b7cf6; /* violeta propio */
   --accent-2: #2dd4bf; /* turquesa propio */
+  /* Relleno de botones con texto blanco: el violeta claro solo daba 3,3:1; este da 4,8:1 (WCAG AA). */
+  --accent-solid: #6d5ce8;
   --up: #2ebd85;
   --down: #f0616d;
   --up-muted: rgba(46, 189, 133, 0.35);
@@ -37,7 +39,8 @@
   --accent-fill: rgba(139, 124, 246, 0.28);
 }
 
-/* Tema claro: por preferencia del sistema (sin forzar oscuro) o forzado. */
+/* Tema claro: por preferencia del sistema (sin forzar oscuro) o forzado.
+   Subida, bajada y aviso oscurecidos para que como texto lleguen a 4,5:1 también sobre --surface-2. */
 @media (prefers-color-scheme: light) {
   :root:not([data-theme='dark']) {
     color-scheme: light;
@@ -49,14 +52,15 @@
     --text: #141a21;
     --text-muted: #5f6b7a;
     --accent: #6d5ce8;
+    --accent-solid: #6d5ce8;
     --accent-2: #0d9488;
-    --up: #089981;
-    --down: #e0424f;
-    --up-muted: rgba(8, 153, 129, 0.3);
-    --down-muted: rgba(224, 66, 79, 0.3);
-    --up-flash: rgba(8, 153, 129, 0.14);
-    --down-flash: rgba(224, 66, 79, 0.14);
-    --warn: #c27c0e;
+    --up: #047a68;
+    --down: #c62f3c;
+    --up-muted: rgba(4, 122, 104, 0.3);
+    --down-muted: rgba(198, 47, 60, 0.3);
+    --up-flash: rgba(4, 122, 104, 0.14);
+    --down-flash: rgba(198, 47, 60, 0.14);
+    --warn: #946000;
     --crosshair: rgba(60, 72, 88, 0.45);
     --focus: #6d5ce8;
     --ind-sma: #b45309;
@@ -79,14 +83,15 @@
   --text: #141a21;
   --text-muted: #5f6b7a;
   --accent: #6d5ce8;
+  --accent-solid: #6d5ce8;
   --accent-2: #0d9488;
-  --up: #089981;
-  --down: #e0424f;
-  --up-muted: rgba(8, 153, 129, 0.3);
-  --down-muted: rgba(224, 66, 79, 0.3);
-  --up-flash: rgba(8, 153, 129, 0.14);
-  --down-flash: rgba(224, 66, 79, 0.14);
-  --warn: #c27c0e;
+  --up: #047a68;
+  --down: #c62f3c;
+  --up-muted: rgba(4, 122, 104, 0.3);
+  --down-muted: rgba(198, 47, 60, 0.3);
+  --up-flash: rgba(4, 122, 104, 0.14);
+  --down-flash: rgba(198, 47, 60, 0.14);
+  --warn: #946000;
   --crosshair: rgba(60, 72, 88, 0.45);
   --focus: #6d5ce8;
   --ind-sma: #b45309;

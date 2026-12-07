@@ -85,7 +85,7 @@ export function WatchRow({ id, exchange, symbol, active, available, source, onSe
               crypto ? (
                 <div className="skeleton h-4 w-16 rounded" />
               ) : (
-                <span className="text-right text-[11px] leading-tight text-muted" title="Los precios de bolsa se consultan al abrir su gráfico (plan gratuito)">
+                <span className="text-right text-xs leading-tight text-muted" title="Los precios de bolsa se consultan al abrir su gráfico (plan gratuito)">
                   Ábrelo para ver el precio
                 </span>
               )

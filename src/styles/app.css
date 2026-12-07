@@ -11,6 +11,7 @@
   --color-muted: var(--text-muted);
   --color-accent: var(--accent);
   --color-accent-2: var(--accent-2);
+  --color-accent-solid: var(--accent-solid);
   --color-up: var(--up);
   --color-down: var(--down);
   --color-warn: var(--warn);
