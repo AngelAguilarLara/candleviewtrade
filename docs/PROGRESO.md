@@ -766,3 +766,19 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
 - Fondos de "Quizá buscas", **solo por titular**: SPY (S&P 500, Wall Street), QQQ, DIA, EWP (Ibex), VGK, GLD ("precio del oro", nunca "oro" a secas), SLV y USO (petróleo, Brent, OPEP).
 - Tests de falsos positivos (Visa, Target, Block, "bodas de oro", "30 euros", "Apple Music") y uno sobre los feeds guardados: ningún mercado concreto casa con más del 30 % de las noticias, y las etiquetas ignoradas existen de verdad.
 - 329 tests. Navegador: BTC enseña solo "La IA amenaza los cimientos de bitcoin…" como suya; el resto queda en "Economía hoy".
+
+### 2026-12-07 · Noticias 2c: "¿Qué es…?" en los titulares (rama `feat/noticias-glosario`)
+
+- 12 entradas nuevas en el glosario:
+  - sección **Economía**: Fed, BCE, IPC, PIB, recesión, prima de riesgo, aranceles, OPEP (junto a banco central y tipos de interés);
+  - sección nueva **La Bolsa**: Wall Street, Ibex 35, opa, salida a Bolsa (OPV).
+- Preguntas concordadas ("¿Qué es la Fed?", "¿Qué son los aranceles?", "¿Qué es una opa?").
+- `data/news/newsTerms.ts`: frases inequívocas por palabra entera.
+  - Fuera quedan "resultados", "bonos", "dividendo" e "inflación" a secas.
+  - **Como mucho un «¿Qué es…?» por titular**: el término que aparece antes.
+  - Solo en titulares en español.
+- `NewsList`: el botón va **debajo del enlace, fuera de él** (un control dentro de otro no se puede usar bien con teclado ni lector de pantalla), con 40 px de alto, y abre la ayuda encima de la hoja.
+- Texto largo de la ayuda "noticias" con la propuesta de UX: una noticia no prueba que sea la causa del movimiento.
+- Sobre 84 titulares reales (6 y 7 de diciembre), 8 llevan «¿Qué es…?», todos correctos: Wall Street, BCE, Ibex, PIB, salida a Bolsa.
+- Tests de falsos positivos: "bono social", "resultados electorales", "fedatario", "tipos de interesados"…
+- 333 tests. Navegador a 375 px: "El Ibex se decanta por las subidas…" → "¿Qué es el Ibex 35?" abre su explicación.
