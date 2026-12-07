@@ -16,7 +16,9 @@ import { useMediaQuery } from './ui/hooks';
 import { ToastHost, useToast } from './ui/toast';
 import { useKeys } from './state/keysStore';
 import { finnhubLiveIfLoaded, loadFinnhubLive } from './data/stocks/load';
-import { HeatmapSheet, HelpSheet, SearchOverlay, SettingsView } from './app/lazyViews';
+import { AlertsSheet, HeatmapSheet, HelpSheet, SearchOverlay, SettingsView } from './app/lazyViews';
+import { AlertWatcher } from './features/alerts/AlertWatcher';
+import { useAlerts } from './state/alertsStore';
 import { LazyLayer } from './ui/LazyLayer';
 import { isGlossaryId } from './core/glossary';
 import { PwaUpdater } from './app/pwa';
@@ -111,7 +113,12 @@ export default function App() {
   const favorites = useWatchlist((s) => s.favorites);
   const addRecent = useWatchlist((s) => s.addRecent);
   // Solo los de Binance van al WebSocket de Binance; los de bolsa guardan su último precio conocido.
-  useEffect(() => setWatchedMarkets(favorites), [favorites]);
+  // Más los mercados con avisos de precio: así un aviso de cripto se vigila aunque no sea favorito.
+  const alertMarkets = useAlerts((s) => s.alerts.map((a) => a.market).join(' '));
+  useEffect(() => {
+    const extra = alertMarkets ? alertMarkets.split(' ') : [];
+    setWatchedMarkets([...new Set([...favorites, ...extra])]);
+  }, [favorites, alertMarkets]);
 
   useEffect(() => {
     const t = setTimeout(() => void ensureCatalog(), CATALOG_PRELOAD_MS);
@@ -191,6 +198,9 @@ export default function App() {
     [timeframe],
   );
 
+  // Desde el aviso: abrir el gráfico de ese mercado (en el móvil, "atrás" vuelve a donde estaba).
+  const openAlertMarket = useCallback((id: string) => goChart(id, { fromMarkets: false }), [goChart]);
+
   const setTimeframe = useCallback(
     (tf: Timeframe) => navigate({ view: 'chart', exchange, symbol, tf }, { replace: true }),
     [exchange, symbol],
@@ -254,6 +264,7 @@ export default function App() {
           symbol={symbol}
           timeframe={timeframe}
           onOpenSearch={openSearch}
+          onOpenAlerts={() => openOverlay('alerts')}
           onOpenSettings={wide ? () => openOverlay('settings') : undefined}
         />
         <div className="flex items-center">
@@ -294,6 +305,11 @@ export default function App() {
         </LazyLayer>
       ) : null}
 
+      {overlay === 'alerts' ? (
+        <LazyLayer>
+          <AlertsSheet exchange={exchange} symbol={symbol} onClose={closeOverlay} onOpen={(id) => goChart(id)} />
+        </LazyLayer>
+      ) : null}
       {overlay === 'heatmap' ? (
         <LazyLayer>
           <HeatmapSheet
@@ -328,6 +344,7 @@ export default function App() {
         </LazyLayer>
       ) : null}
 
+      <AlertWatcher market={market} onOpen={openAlertMarket} />
       <ToastHost />
       <PwaUpdater />
     </>

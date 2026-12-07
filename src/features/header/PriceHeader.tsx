@@ -4,6 +4,7 @@ import { marketId } from '../../state/watchlistStore';
 import { usePriceFlash } from '../../ui/hooks';
 import { StarButton } from '../watchlist/StarButton';
 import { ShareButton } from '../share/ShareButton';
+import { AlertsButton } from '../alerts/AlertsButton';
 import { formatPercent, formatPrice, formatPriceCompact, formatVolume } from '../../core/format/price';
 import { formatCandleTime } from '../../core/format/date';
 import { isDailyOrMore, timeframeText, type Timeframe } from '../../core/types';
@@ -24,12 +25,14 @@ export function PriceHeader({
   symbol,
   timeframe,
   onOpenSearch,
+  onOpenAlerts,
   onOpenSettings,
 }: {
   exchange: string;
   symbol: string;
   timeframe: Timeframe;
   onOpenSearch: () => void;
+  onOpenAlerts: () => void;
   /** Solo en escritorio (en móvil, Ajustes es una pestaña). */
   onOpenSettings?: () => void;
 }) {
@@ -95,7 +98,7 @@ export function PriceHeader({
   return (
     <header className="flex flex-col gap-1 px-4 pt-[max(env(safe-area-inset-top),0.75rem)]">
       <div className="flex items-center justify-between gap-3">
-        <div className="-ml-2 flex max-w-[60%] shrink-0 items-center">
+        <div className="-ml-2 flex max-w-[76%] min-w-0 shrink-0 items-center">
           <button
             type="button"
             data-pair-button
@@ -120,6 +123,7 @@ export function PriceHeader({
               source,
             }}
           />
+          <AlertsButton market={marketId(exchange, symbol)} onOpen={onOpenAlerts} />
           {source ? <span className="hidden truncate text-xs text-muted sm:inline">{source}</span> : null}
         </div>
         <div className="flex min-w-0 items-center gap-1">
