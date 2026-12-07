@@ -845,3 +845,13 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
   - La lectura corta en la primera provisional con `untilProvisional` (`core/candleClosed.ts`), así que se queda en la última vela confirmada.
   - `mergeCandles` sustituye el relleno aunque la vela oficial sea idéntica (compara también la marca), para que la marca no se quede pegada.
 - 351 tests (+3). No probado en el navegador: necesita la bolsa abierta y las claves (es lógica interna y está cubierta por tests).
+
+### 2026-12-07 · Historia más antigua en acciones y divisas (rama `feat/historia-acciones`)
+
+- Al arrastrar el gráfico hacia la izquierda en bolsa o divisas se cargan **1000 velas más** con Twelve Data. Antes, `StockFeed.loadOlder` devolvía una lista vacía y el gráfico se quedaba en las 1500 velas iniciales.
+- **Coste**: 1 consulta por página (`time_series` con `end_date` = primera vela que se ve, en UTC). Se piden 1001 y se descarta la de `end_date` si viene incluida, para que una página llena no parezca el principio del listado.
+- **Nunca toca la reserva** de consultas para abrir gráficos: si quedan `RESERVE + 20` o menos, no consulta y falla. El gráfico reintenta con espera creciente (máximo 30 s) sin avisar.
+- "No data is available" antes del primer dato equivale al principio del histórico.
+- `OLDER_PAGE` pasa a `core/types.ts` y lo comparten `chartController` y `stockFeed`.
+- 353 tests (+2: la petición con `end_date` y la página llena; sin consultas de sobra no se consulta).
+- **No probado con datos reales**: este navegador no tiene la clave de Twelve Data. Pendiente de comprobar que `end_date` se respeta en 1m, 1h y 1D.

@@ -4,6 +4,8 @@ import type { Candle } from '../../core/types';
 import type { CachedSeries } from '../cache/db';
 import { IDLE_PAUSE_MS, noteInteraction, StockFeed, type StockFeedDeps, type StockFeedHandlers } from './stockFeed';
 import { TdError, type TdSeries } from './twelveData';
+import { OLDER_PAGE } from '../../core/types';
+import { RESERVE } from './quota';
 
 const c = (t: number, close = 1): Candle => ({ time: t, open: 1, high: 2, low: 0.5, close, volume: 10 });
 const series = (candles: Candle[]): TdSeries => ({ candles, precision: 2, hasVolume: true, currency: 'USD', exchange: 'NASDAQ', type: 'Common Stock' });
@@ -42,7 +44,7 @@ function setup(now: number, deps: Partial<StockFeedDeps>, market: { kind: 'us' |
   const full: Partial<StockFeedDeps> = {
     readCache: async () => null,
     fetchQuote: async () => ({ last: 5, open: 4, high: 6, low: 3 }),
-    quota: { pollIntervalMs: () => 60_000 },
+    quota: { pollIntervalMs: () => 60_000, remaining: () => 800 },
     isVisible: () => true,
     now: () => Date.now(),
     ...deps,
@@ -129,7 +131,7 @@ describe('StockFeed', () => {
 
   it('sin tocar la app 10 min: pausa; al tocar, sigue', async () => {
     const fetchSeries = vi.fn(async () => series([c(C1430)]));
-    const { feed, calls } = setup(OPEN, { fetchSeries, quota: { pollIntervalMs: () => IDLE_PAUSE_MS + 1000 } });
+    const { feed, calls } = setup(OPEN, { fetchSeries, quota: { pollIntervalMs: () => IDLE_PAUSE_MS + 1000, remaining: () => 800 } });
     await vi.advanceTimersByTimeAsync(IDLE_PAUSE_MS + 1000);
     expect(calls.at(-1)).toBe('status:paused');
     const n = fetchSeries.mock.calls.length;
@@ -142,7 +144,7 @@ describe('StockFeed', () => {
 
   it('pocas consultas de sobra: no sondea, y volver a la pestaña no gasta', async () => {
     const fetchSeries = vi.fn(async () => series([c(C1430)]));
-    const { feed, calls } = setup(OPEN, { fetchSeries, quota: { pollIntervalMs: () => null } });
+    const { feed, calls } = setup(OPEN, { fetchSeries, quota: { pollIntervalMs: () => null, remaining: () => 800 } });
     await vi.advanceTimersByTimeAsync(0);
     expect(calls.at(-1)).toBe('status:paused');
     document.dispatchEvent(new Event('visibilitychange'));
@@ -328,3 +330,33 @@ describe('StockFeed con precio al segundo (Finnhub simulado)', () => {
   });
 });
 
+describe('StockFeed.loadOlder (historia hacia atrás)', () => {
+  const before = C1430;
+  const page = (n: number, includeEnd: boolean) => {
+    const out = Array.from({ length: n }, (_, i) => c(before - (n - i) * H));
+    return includeEnd ? [...out.slice(1), c(before)] : out;
+  };
+
+  it('pide hasta antes de la primera vela, descarta la de end_date y deja la página llena', async () => {
+    const fetchSeries = vi.fn(async (..._a: Parameters<StockFeedDeps['fetchSeries']>) => series(page(OLDER_PAGE + 1, true)));
+    const { feed } = setup(SATURDAY, { fetchSeries: fetchSeries as never });
+    await vi.advanceTimersByTimeAsync(0);
+    fetchSeries.mockClear();
+    const older = await feed.loadOlder(before);
+    expect(fetchSeries).toHaveBeenCalledTimes(1);
+    expect(fetchSeries.mock.calls[0][4]).toMatchObject({ endDate: before, outputsize: OLDER_PAGE + 1 });
+    expect(older).toHaveLength(OLDER_PAGE);
+    expect(older.every((x) => x.time < before)).toBe(true);
+    feed.stop();
+  });
+
+  it('sin consultas de sobra (solo queda la reserva) no consulta y falla para reintentar luego', async () => {
+    const fetchSeries = vi.fn(async () => series([]));
+    const { feed } = setup(SATURDAY, { fetchSeries, quota: { pollIntervalMs: () => null, remaining: () => RESERVE + 5 } });
+    await vi.advanceTimersByTimeAsync(0);
+    fetchSeries.mockClear();
+    await expect(feed.loadOlder(before)).rejects.toBeInstanceOf(TdError);
+    expect(fetchSeries).not.toHaveBeenCalled();
+    feed.stop();
+  });
+});
