@@ -751,3 +751,18 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
 - Datos: `fetchAllTickers` (`ticker/24hr?type=MINI` de todo el mercado, peso 80) con caché de 1 minuto en `loadAllTickers`.
 - Nombres nuevos en `marketNames` (Hyperliquid, Zcash, Hedera, oro digital…).
 - 326 tests (+5). Navegador a 375 px: mapa con 30 monedas, sin dólares digitales ni acciones; Ethereum abre su gráfico y la hoja se cierra.
+
+### 2026-12-07 · Noticias 2b: relevancia (rama `feat/noticias-relevancia`)
+
+- Datos: 135 noticias únicas de Cinco Días (portada y mercados, 6 y 7 de diciembre), con las etiquetas contadas.
+  - Salen "Nvidia Corporation", "Apple", "Google", "Bitcoin", "Ethereum", "Berkshire Hathaway", "Novo Nordisk" y "BCE".
+  - Los índices (IBEX 35, S&P 500, NASDAQ…) salen en todas las crónicas.
+- `mentions()` mira el titular por palabras enteras, como antes. Las **etiquetas** cuentan aparte, una a una y **por igualdad exacta**: "Apple Music" ya no es Apple. Antes se juntaban con el titular en un solo texto.
+- `IGNORED_TAGS`: índices, "Mercados financieros", "Bolsa", Brent, Wall Street, "Economía"… nunca cuentan como tema.
+- Alias sacados de etiquetas reales:
+  - Nvidia Corporation → NVDA;
+  - Berkshire Hathaway / Warren Buffett → BRK.B y BRK.A;
+  - Novo Nordisk / Wegovy / Ozempic → NVO.
+- Fondos de "Quizá buscas", **solo por titular**: SPY (S&P 500, Wall Street), QQQ, DIA, EWP (Ibex), VGK, GLD ("precio del oro", nunca "oro" a secas), SLV y USO (petróleo, Brent, OPEP).
+- Tests de falsos positivos (Visa, Target, Block, "bodas de oro", "30 euros", "Apple Music") y uno sobre los feeds guardados: ningún mercado concreto casa con más del 30 % de las noticias, y las etiquetas ignoradas existen de verdad.
+- 329 tests. Navegador: BTC enseña solo "La IA amenaza los cimientos de bitcoin…" como suya; el resto queda en "Economía hoy".

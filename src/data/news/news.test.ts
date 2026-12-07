@@ -123,6 +123,29 @@ describe('relevancia (titulares reales de Cinco Días y El País, 4-dic-2026)', 
     expect(mentions(n('Powell avisa de más subidas de tipos'), eurusd)).toBe(true);
     expect(mentions(n('El yendo y viniendo de la Bolsa'), T('FX', 'USD/JPY'))).toBe(false);
   });
+
+  it('etiquetas: igualdad exacta, con alias reales; las que salen en todas las crónicas no cuentan', () => {
+    expect(mentions(n('Las tecnológicas tiran de Wall Street', ['Nvidia Corporation']), T('US', 'NVDA'))).toBe(true);
+    expect(mentions(n('Nuevas tarifas de streaming', ['Apple Music']), T('US', 'AAPL'))).toBe(false);
+    expect(mentions(n('Las comisiones bajan', ['Bitcoin', 'Mercados financieros']), T('BINANCE', 'BTCUSDT'))).toBe(true);
+    // Una etiqueta de índice no hace que la crónica trate del S&P 500 (para SPY cuenta el titular).
+    expect(mentions(n('Naturgy sube tras la opa', ['S&P 500', 'Wall Street']), T('US', 'SPY'))).toBe(false);
+    expect(mentions(n('Wall Street cierra la semana en máximos'), T('US', 'SPY'))).toBe(true);
+    expect(mentions(n('El S&P 500 marca un récord'), T('US', 'SPY'))).toBe(true);
+    expect(mentions(n('Berkshire Hathaway vende parte de su cartera', ['Warren Buffett']), T('US', 'BRK.B'))).toBe(true);
+  });
+
+  it('falsos positivos de palabras corrientes', () => {
+    // Visa, Target o Block no están en el diccionario: mejor nada que marcar mal.
+    expect(topicFor('US', 'V')).toBeNull();
+    expect(topicFor('US', 'TGT')).toBeNull();
+    expect(topicFor('US', 'XYZ')).toBeNull();
+    // "oro" y "euro" a secas.
+    expect(mentions(n('Bodas de oro para la empresa familiar'), T('US', 'GLD'))).toBe(false);
+    expect(mentions(n('El precio del oro marca otro récord'), T('US', 'GLD'))).toBe(true);
+    expect(mentions(n('La factura sube 30 euros al mes'), T('FX', 'EUR/USD'))).toBe(false);
+    expect(mentions(n('Los países de la OPEP recortan la producción'), T('US', 'USO'))).toBe(true);
+  });
 });
 
 describe('timeAgo', () => {

@@ -10,22 +10,45 @@ import { normTitle, type NewsItem } from './parse';
 export interface Topic {
   /** Lo que se dice en la etiqueta: "Menciona Apple", "Habla de criptomonedas". */
   label: string;
-  /** Palabras o expresiones (ya normalizadas). */
+  /** Palabras o expresiones que se buscan en el TITULAR, como palabras enteras (ya normalizadas). */
   terms: string[];
+  /**
+   * Etiquetas del medio que cuentan, por igualdad EXACTA (ya normalizadas). Si no se da, valen las mismas
+   * `terms` (una etiqueta "Apple" es Apple; una etiqueta "Apple Music" no). Los alias salen de etiquetas
+   * vistas de verdad en Cinco Días ("Nvidia Corporation").
+   */
+  tags?: string[];
   /** Tema general (cripto sin diccionario propio): los titulares no hablan de ESTE mercado en concreto. */
   generic?: boolean;
 }
 
+/**
+ * Etiquetas que salen en casi todas las crónicas de mercado (contadas en 135 noticias de Cinco Días, 6 y 7 de
+ * diciembre de 2026): nunca sirven para decir que una noticia trata de un mercado concreto.
+ */
+export const IGNORED_TAGS: ReadonlySet<string> = new Set(
+  [
+    'Mercados financieros', 'Bolsa', 'Bolsa Madrid', 'IBEX 35', 'NASDAQ', 'S&P 500', 'Dow Jones', 'Eurostoxx 50', 'FTSE',
+    'DAX Xetra', 'CAC 40', 'Nikkei', 'Índices bursátiles', 'Wall Street', 'Brent', 'Petróleo', 'Materias primas',
+    'Renta variable', 'Economía', 'Empresas', 'Inversión', 'Inversión financiera', 'Finanzas', 'Tecnología', 'Banca',
+    'Bancos', 'Fondos inversión', 'Productos financieros', 'Ahorro', 'Estados Unidos', 'Unión Europea', 'Europa',
+    'Grandes tecnológicas', 'Inteligencia artificial', 'Energía', 'Combustibles',
+  ].map((t) => normTitle(t)),
+);
+
 const STOCKS: Record<string, Topic> = {
   AAPL: { label: 'Menciona Apple', terms: ['apple', 'iphone'] },
   MSFT: { label: 'Menciona Microsoft', terms: ['microsoft'] },
-  NVDA: { label: 'Menciona Nvidia', terms: ['nvidia'] },
+  NVDA: { label: 'Menciona Nvidia', terms: ['nvidia'], tags: ['nvidia', 'nvidia corporation'] },
   TSLA: { label: 'Menciona Tesla', terms: ['tesla', 'elon musk'] },
   AMZN: { label: 'Menciona Amazon', terms: ['amazon'] },
   GOOGL: { label: 'Menciona Google', terms: ['google', 'alphabet'] },
   GOOG: { label: 'Menciona Google', terms: ['google', 'alphabet'] },
   // "Meta" es una palabra corriente: solo con contexto inequívoco.
   META: { label: 'Menciona Meta', terms: ['meta platforms', 'facebook', 'instagram', 'whatsapp', 'zuckerberg'] },
+  'BRK.B': { label: 'Menciona Berkshire Hathaway', terms: ['berkshire hathaway', 'warren buffett'] },
+  'BRK.A': { label: 'Menciona Berkshire Hathaway', terms: ['berkshire hathaway', 'warren buffett'] },
+  NVO: { label: 'Menciona Novo Nordisk', terms: ['novo nordisk', 'wegovy', 'ozempic'] },
   NFLX: { label: 'Menciona Netflix', terms: ['netflix'] },
   AMD: { label: 'Menciona AMD', terms: ['amd'] },
   INTC: { label: 'Menciona Intel', terms: ['intel'] },
@@ -36,6 +59,16 @@ const STOCKS: Record<string, Topic> = {
   BA: { label: 'Menciona Boeing', terms: ['boeing'] },
   PLTR: { label: 'Menciona Palantir', terms: ['palantir'] },
   ORCL: { label: 'Menciona Oracle', terms: ['oracle'] },
+  // Fondos que siguen un índice o una materia prima (los de "Quizá buscas"). Solo por el titular: sus etiquetas
+  // ("S&P 500", "Brent"…) salen en todas las crónicas. "Oro" a secas es demasiado corriente.
+  SPY: { label: 'Habla del S&P 500', terms: ['s p 500', 'wall street'], tags: [] },
+  QQQ: { label: 'Habla del Nasdaq', terms: ['nasdaq'], tags: [] },
+  DIA: { label: 'Habla del Dow Jones', terms: ['dow jones'], tags: [] },
+  EWP: { label: 'Habla del Ibex', terms: ['ibex', 'ibex 35', 'bolsa espanola'], tags: [] },
+  VGK: { label: 'Habla de la Bolsa europea', terms: ['eurostoxx', 'eurostoxx 50', 'bolsas europeas'], tags: [] },
+  GLD: { label: 'Habla del oro', terms: ['precio del oro', 'onza de oro', 'el oro sube', 'el oro cae', 'el oro baja'], tags: [] },
+  SLV: { label: 'Habla de la plata', terms: ['precio de la plata', 'onza de plata'], tags: [] },
+  USO: { label: 'Habla del petróleo', terms: ['petroleo', 'brent', 'crudo', 'opep'], tags: [] },
 };
 
 const COINS: Record<string, Topic> = {
@@ -111,8 +144,17 @@ function hasTerm(text: string, term: string): boolean {
   return false;
 }
 
-/** ¿El titular (o sus temas) menciona el tema? */
+/**
+ * ¿La noticia habla del tema? El titular por palabras enteras; las etiquetas del medio, una a una y por igualdad
+ * exacta (antes se juntaban con el titular y "Apple Music" o "Bolsa de Nueva York" podían casar sin querer).
+ */
 export function mentions(item: NewsItem, topic: Topic): boolean {
-  const text = normTitle([item.title, ...item.tags].join(' | '));
-  return topic.terms.some((t) => hasTerm(text, t));
+  const title = normTitle(item.title);
+  if (topic.terms.some((t) => hasTerm(title, t))) return true;
+  const wanted = topic.tags ?? topic.terms;
+  if (!wanted.length) return false;
+  return item.tags.some((raw) => {
+    const tag = normTitle(raw);
+    return !IGNORED_TAGS.has(tag) && wanted.includes(tag);
+  });
 }
