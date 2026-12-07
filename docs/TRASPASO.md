@@ -21,7 +21,7 @@
 326 tests. **Lo siguiente**:
 - Noticias 2b (relevancia) y 2c («¿Qué es…?» en titulares) ya están en `main`. Lo que queda de noticias necesita la cuenta de Cloudflare (proxy para más medios) o está aplazado (sección 2).
 - Probar en un móvil real el menú de compartir (no se puede en el panel del navegador).
-- **Avisos de precio** con la app abierta: hechos (2026-12-07, ver `PROGRESO.md`). Siguen aplazadas: comparar activos y micro-lecciones. Avisos con la app cerrada necesitarían un servidor (Cloudflare).
+- **Avisos de precio** con la app abierta: hechos (2026-12-07, ver `PROGRESO.md`). **Comparar criptomonedas**: hecho (2026-12-07). Sigue aplazado: micro-lecciones. Avisos con la app cerrada necesitarían un servidor (Cloudflare).
 - Descartadas por acercarse a empujar a invertir: cartera de práctica y "¿y si hubiera invertido…?".
 
 El párrafo y la tabla de abajo son históricos.

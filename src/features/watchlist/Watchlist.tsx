@@ -14,6 +14,8 @@ interface Props {
   onOpenSearch: () => void;
   /** Abre el mapa del día de cripto. */
   onOpenHeatmap?: () => void;
+  /** Abre «Comparar criptomonedas». */
+  onOpenCompare?: () => void;
   /** Escritorio: cabecera compacta. */
   compact?: boolean;
 }
@@ -25,7 +27,7 @@ const SORTS: { id: WatchSort; label: string }[] = [
 ];
 
 /** Lista de favoritos con precio en vivo. En escritorio, ↑/↓ cambia de mercado. */
-export function Watchlist({ activeId, onSelect, onPrefetch, onOpenSearch, onOpenHeatmap, compact }: Props) {
+export function Watchlist({ activeId, onSelect, onPrefetch, onOpenSearch, onOpenHeatmap, onOpenCompare, compact }: Props) {
   const favorites = useWatchlist((s) => s.favorites);
   const sort = useWatchlist((s) => s.sort);
   const setSort = useWatchlist((s) => s.setSort);
@@ -121,6 +123,20 @@ export function Watchlist({ activeId, onSelect, onPrefetch, onOpenSearch, onOpen
             <rect x="3" y="15" width="8" height="6" rx="1.5" />
           </svg>
           <span className="flex-1">Mapa del día: qué se mueve hoy en cripto</span>
+          <span aria-hidden>›</span>
+        </button>
+      ) : null}
+      {onOpenCompare ? (
+        <button
+          type="button"
+          onClick={onOpenCompare}
+          className="mx-4 -mt-1 mb-2 flex min-h-11 items-center gap-2 rounded-xl px-3 text-left text-sm font-medium text-accent hover:bg-surface md:mx-3 md:min-h-9"
+        >
+          <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M3 17l5-6 4 3 5-7 4 4" />
+            <path d="M3 12l5 2 4-4 5 3 4-3" opacity="0.55" />
+          </svg>
+          <span className="flex-1">Comparar criptomonedas</span>
           <span aria-hidden>›</span>
         </button>
       ) : null}
