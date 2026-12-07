@@ -19,7 +19,7 @@
 - E3: mapa del día de cripto (#22).
 
 326 tests. **Lo siguiente**:
-- **Noticias 2b** (sección 2).
+- **Noticias 2c**: chips de glosario en los titulares (sección 2). La 2b (relevancia) ya está en `main`.
 - Probar en un móvil real el menú de compartir (no se puede en el panel del navegador).
 - Aplazadas en la revisión: alertas de precio con la app abierta, comparar activos y micro-lecciones.
 - Descartadas por acercarse a empujar a invertir: cartera de práctica y "¿y si hubiera invertido…?".
@@ -78,7 +78,7 @@ Investigadas y criticadas el 2026-12-04. El plan completo, en orden, está en [`
    - Estados distintos para sin red, error y vacío.
    - Accesibilidad: botones de 44 px, texto de al menos 12 px y `motion-reduce` en el chevron.
    - Medir el tiempo del `DOMParser` antes de recortar `content:encoded`.
-2. **Noticias 2b: relevancia**:
+2. ✅ **Noticias 2b: relevancia** (2026-12-07; ver `PROGRESO.md`). Plan original:
    - Etiquetas por igualdad exacta, con una lista de etiquetas que nunca cuentan (índices…).
    - Diccionario ampliado solo con fixtures reales de 3 a 5 días.
    - Antes de empezar: guardar esos fixtures.
