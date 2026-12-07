@@ -30,6 +30,11 @@ export interface Reading {
   caveat: string;
   /** Valor del indicador en texto ("72", "×2,1"). */
   value?: string;
+  /**
+   * RSI y volumen: en qué zona está el valor con los mismos cortes que usa el titular
+   * (`cuts` = [bajo, alto]). Lo usa la práctica de las lecciones para no contradecir a la lectura.
+   */
+  zone?: { at: 'low' | 'mid' | 'high'; num: number; cuts: [number, number] };
   glossary: GlossaryId;
 }
 
@@ -38,6 +43,8 @@ export type SummaryLean = 'up' | 'down' | 'mixed' | 'none';
 export interface SignalReport {
   /** Inicio (s UTC) de la vela cerrada que se ha leído. */
   asOf: number;
+  /** Esa misma vela (la práctica de las lecciones pregunta por ella). */
+  last: Candle;
   timeframe: Timeframe;
   /** Velas cerradas usadas. */
   bars: number;
@@ -304,7 +311,8 @@ function readRsi(x: Calc, trend: Trend | null): Reading {
   const r = rsi[k]!;
   const hi = trend === 'up' ? T.rsiHighTrend : T.rsiHigh;
   const lo = trend === 'down' ? T.rsiLowTrend : T.rsiLow;
-  const base = { id: 'rsi' as const, indicator: INDICATOR.rsi, glossary: 'rsi' as const, value: nf0.format(r) };
+  const zone = { at: r >= hi ? ('high' as const) : r <= lo ? ('low' as const) : ('mid' as const), num: r, cuts: [lo, hi] as [number, number] };
+  const base = { id: 'rsi' as const, indicator: INDICATOR.rsi, glossary: 'rsi' as const, value: nf0.format(r), zone };
   const trendCaveat = 'En tendencias fuertes puede quedarse en esa zona mucho tiempo mientras el precio sigue en la misma dirección.';
   // Salida reciente de una zona extrema (más informativo que estar dentro).
   for (let j = k; j > k - T.rsiRecent && j > 0; j--) {
@@ -469,7 +477,8 @@ function readVolume(
   const high = NOISY.has(timeframe) ? T.rvolHighNoisy : T.rvolHigh;
   const c = candles[k];
   const dir: Lean = c.close > c.open ? 'up' : c.close < c.open ? 'down' : 'neutral';
-  const base = { id: 'volume' as const, indicator: INDICATOR.volume, glossary: 'volumen' as const, value: `×${nf1.format(rvol)}` };
+  const zone = { at: rvol >= high ? ('high' as const) : rvol <= T.rvolLow ? ('low' as const) : ('mid' as const), num: rvol, cuts: [T.rvolLow, high] as [number, number] };
+  const base = { id: 'volume' as const, indicator: INDICATOR.volume, glossary: 'volumen' as const, value: `×${nf1.format(rvol)}`, zone };
   const caveat = 'Mucho volumen indica actividad, no acierto: el movimiento puede darse la vuelta igualmente.';
   if (rvol >= high)
     return {
@@ -652,7 +661,7 @@ export function readSignals(
     notes.push(`En velas de ${ctx.timeframe === '1m' ? '1 minuto' : '5 minutos'} hay mucho ruido: estas lecturas fallan todavía más.`);
   if (n < T.fewBars) notes.push(`Hay poca historia (${n} velas): las lecturas son menos fiables.`);
 
-  return { asOf: candles[k].time, timeframe: ctx.timeframe, bars: n, summary, readings, unavailable, notes, move: moveContext(candles) };
+  return { asOf: candles[k].time, last: candles[k], timeframe: ctx.timeframe, bars: n, summary, readings, unavailable, notes, move: moveContext(candles) };
 }
 
 /** Clave para no recalcular si la última vela cerrada no ha cambiado. */

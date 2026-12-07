@@ -855,3 +855,23 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
 - `OLDER_PAGE` pasa a `core/types.ts` y lo comparten `chartController` y `stockFeed`.
 - 353 tests (+2: la petición con `end_date` y la página llena; sin consultas de sobra no se consulta).
 - **No probado con datos reales**: este navegador no tiene la clave de Twelve Data. Pendiente de comprobar que `end_date` se respeta en 1m, 1h y 1D.
+
+### 2026-12-07 · Práctica con datos reales en las lecciones (rama `feat/practica-lecciones`)
+
+- Tras responder la pregunta de una lección aparece, si hay datos al día, **"🧪 Practica con SOL/USDT ahora"**: una pregunta igual, con el gráfico abierto. Es opcional, sin puntuación, y no cuenta para el ✓ de la lección.
+  - **vela**: la última vela que ya terminó (con su hora), ¿subió, bajó o acabó igual? (igual = mismos precios a los decimales que se ven).
+  - **tendencia**: la lectura de tendencia del panel.
+  - **RSI**: zona del RSI con los **mismos cortes que el panel** (80/20 en tendencia, y se explica).
+  - **volumen**: veces lo habitual con el mismo corte (×2 en velas de 1 y 5 min).
+- **Sin práctica**:
+  - "temporalidad": la crítica señaló que su lección va de la "lupa", que el cambio se mide contra el cierre anterior (con hueco puede contradecir el color) y que los percentiles no se pueden deducir.
+  - "riesgo".
+- **Coherencia**:
+  - `SignalReport.last` (la vela leída) y `Reading.zone` (valor y cortes de RSI y volumen) salen de la misma lectura que el panel.
+  - Los valores que caen justo en un corte al redondear se muestran con un decimal más ("69,6", "1,46").
+- **Datos**: la pregunta se congela al tocar el botón, y no se ofrece con datos guardados (`dataAt`) ni sin lectura. Desde Ajustes en el móvil funciona porque el gráfico sigue montado.
+- **Arreglo de las preguntas de las lecciones**: la respuesta correcta era **siempre la primera**. Ahora cambia de sitio, y un test lo comprueba.
+- Crítica previa con un agente `Plan` (opus); se aplicaron sus puntos 1–7.
+- 361 tests (+8). Navegador a 375 px:
+  - SOL/USDT 1 h: "la de 7 dic 2026, 13:00… Abrió a 62,23 y cerró a 61,56: bajó".
+  - Tendencia, RSI (52, cortes 30/80) y volumen (×1,5 alto) coinciden con el panel de Lectura.

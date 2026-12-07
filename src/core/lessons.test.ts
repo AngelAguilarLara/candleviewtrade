@@ -31,4 +31,9 @@ describe('micro-lecciones', () => {
     expect(lessonById('rsi')?.title).toBe('El RSI y la sobreventa');
     expect(lessonById('nada')).toBeNull();
   });
+
+  it('la respuesta correcta no está siempre en el mismo sitio', () => {
+    const pos = new Set(LESSONS.map((l) => l.quiz.options.findIndex((o) => o.correct)));
+    expect(pos.size).toBeGreaterThan(1);
+  });
 });

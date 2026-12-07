@@ -58,8 +58,8 @@ export const LESSONS: readonly Lesson[] = [
     quiz: {
       question: 'Una vela de color de subida con una mecha superior muy larga. ¿Qué pasó en ese rato?',
       options: [
-        { text: 'El precio subió mucho, pero luego bajó parte de lo subido, y aun así cerró por encima de donde empezó.', correct: true, why: 'Eso es: la mecha marca el máximo que tocó, y el color dice que cerró más alto que la apertura.' },
         { text: 'El precio bajó todo el rato.', why: 'No: si hubiera bajado, la vela sería del color de bajada.' },
+        { text: 'El precio subió mucho, pero luego bajó parte de lo subido, y aun así cerró por encima de donde empezó.', correct: true, why: 'Eso es: la mecha marca el máximo que tocó, y el color dice que cerró más alto que la apertura.' },
         { text: 'Va a seguir subiendo seguro.', why: 'Una vela cuenta lo que ya pasó; no dice lo que pasará después.' },
       ],
     },
@@ -89,9 +89,9 @@ export const LESSONS: readonly Lesson[] = [
     quiz: {
       question: 'Ves una bajada fuerte en velas de 1 minuto. ¿Qué conviene mirar para ponerla en contexto?',
       options: [
-        { text: 'El gráfico con velas de 1 día, para ver si es algo grande o un movimiento pequeño.', correct: true, why: 'Eso es: cambiar a una lupa más lejana enseña el tamaño real del movimiento.' },
         { text: 'Nada: si baja en 1 minuto, bajará también en el diario.', why: 'No necesariamente: lo que en 1 minuto parece enorme muchas veces apenas se nota en el diario.' },
         { text: 'Velas de 1 minuto todavía más cerca.', why: 'Más cerca hay todavía más ruido: no ayuda a ver el contexto.' },
+        { text: 'El gráfico con velas de 1 día, para ver si es algo grande o un movimiento pequeño.', correct: true, why: 'Eso es: cambiar a una lupa más lejana enseña el tamaño real del movimiento.' },
       ],
     },
   },
@@ -121,8 +121,8 @@ export const LESSONS: readonly Lesson[] = [
     quiz: {
       question: 'El precio está por encima de su media de 50 velas. ¿Qué significa?',
       options: [
-        { text: 'Que en las últimas velas ha predominado la subida.', correct: true, why: 'Eso es: describe lo que ha pasado, no lo que pasará.' },
         { text: 'Que es buen momento para comprar.', why: 'No: la app no da consejos, y una media no predice. Muchas veces el precio se da la vuelta poco después.' },
+        { text: 'Que en las últimas velas ha predominado la subida.', correct: true, why: 'Eso es: describe lo que ha pasado, no lo que pasará.' },
         { text: 'Que el precio no puede bajar de la media.', why: 'Puede bajar en cualquier momento: la media no es un suelo.' },
       ],
     },
@@ -153,9 +153,9 @@ export const LESSONS: readonly Lesson[] = [
     quiz: {
       question: 'El RSI está en 25 (sobreventa). ¿Qué es lo más correcto?',
       options: [
-        { text: 'Las bajadas han pesado mucho últimamente; a veces llega un rebote, pero muchas veces sigue bajando.', correct: true, why: 'Eso es: describe lo que ha pasado y es una pista débil de lo que puede pasar.' },
         { text: 'El precio va a subir seguro.', why: 'No: en una caída fuerte el RSI puede seguir bajo mucho tiempo.' },
         { text: 'El mercado está cerrado.', why: 'El RSI no tiene nada que ver con el horario: solo mira las velas.' },
+        { text: 'Las bajadas han pesado mucho últimamente; a veces llega un rebote, pero muchas veces sigue bajando.', correct: true, why: 'Eso es: describe lo que ha pasado y es una pista débil de lo que puede pasar.' },
       ],
     },
   },
@@ -213,8 +213,8 @@ export const LESSONS: readonly Lesson[] = [
     quiz: {
       question: 'Todos los indicadores dicen "al alza". ¿Qué es lo más sensato pensar?',
       options: [
-        { text: 'Que el precio ha subido últimamente, y que eso no garantiza nada sobre lo que hará.', correct: true, why: 'Eso es: los indicadores describen el pasado reciente; el futuro sigue siendo incierto.' },
         { text: 'Que es una oportunidad segura.', why: 'En los mercados no hay nada seguro: las señales fallan a menudo, incluso cuando coinciden.' },
+        { text: 'Que el precio ha subido últimamente, y que eso no garantiza nada sobre lo que hará.', correct: true, why: 'Eso es: los indicadores describen el pasado reciente; el futuro sigue siendo incierto.' },
         { text: 'Que la app me recomienda comprar.', why: 'La app nunca recomienda: solo explica lo que dicen los indicadores.' },
       ],
     },
