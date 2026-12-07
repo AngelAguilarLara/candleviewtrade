@@ -793,6 +793,12 @@ export class ChartController {
     if (this.watermarkText) this.setWatermark(this.watermarkText);
   }
 
+  /** Imagen del gráfico tal como se ve (para compartir), con los colores de fondo y texto del tema. */
+  screenshot(): { canvas: HTMLCanvasElement; bg: string; text: string; muted: string } | null {
+    if (this.destroyed || !this.data.length) return null;
+    return { canvas: this.chart.takeScreenshot(), bg: this.colors.bg, text: this.colors.text, muted: this.colors.textMuted };
+  }
+
   destroy() {
     this.destroyed = true;
     this.resizeObserver.disconnect();
