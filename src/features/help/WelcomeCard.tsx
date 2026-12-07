@@ -88,7 +88,7 @@ export function WelcomeCard({ exchange, symbol, timeframe, onOpenReading }: {
             close();
             onOpenReading();
           }}
-          className="min-h-11 rounded-xl bg-accent px-4 font-medium text-white"
+          className="min-h-11 rounded-xl bg-accent-solid px-4 font-medium text-white"
         >
           Ver la lectura
         </button>

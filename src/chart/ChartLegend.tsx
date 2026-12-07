@@ -68,7 +68,7 @@ export function ChartLegend() {
           type="button"
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
-          className="pointer-events-auto flex min-h-7 items-center gap-1 rounded bg-surface/80 px-1.5 font-medium text-muted backdrop-blur md:hidden"
+          className="pointer-events-auto flex min-h-8 items-center gap-1 rounded bg-surface/80 px-1.5 font-medium text-muted backdrop-blur md:hidden"
         >
           Indicadores · {rows.length} <span aria-hidden>{open ? '▴' : '▾'}</span>
         </button>

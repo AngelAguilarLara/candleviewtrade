@@ -75,7 +75,7 @@ export function MarketReading({ timeframe }: { timeframe: Timeframe }) {
   return (
     <section aria-labelledby="reading-title" className="flex flex-col gap-3">
       <div className="flex items-center gap-1">
-        <h3 id="reading-title" className="text-[11px] font-semibold tracking-wider text-muted uppercase">
+        <h3 id="reading-title" className="text-xs font-semibold tracking-wide text-muted uppercase">
           ¿Qué dicen los indicadores?
         </h3>
         <HelpButton {...help} entry="senales" />
@@ -96,7 +96,7 @@ export function MarketReading({ timeframe }: { timeframe: Timeframe }) {
           <button
             type="button"
             onClick={() => setIntroSeen(true)}
-            className="mt-2.5 min-h-9 rounded-lg bg-accent px-4 text-sm font-medium text-white"
+            className="mt-2.5 min-h-9 rounded-lg bg-accent-solid px-4 text-sm font-medium text-white"
           >
             Entendido
           </button>
@@ -105,7 +105,7 @@ export function MarketReading({ timeframe }: { timeframe: Timeframe }) {
 
       {body}
 
-      <p className="border-t border-border pt-2.5 text-[11px] leading-snug text-muted" role="note">
+      <p className="border-t border-border pt-2.5 text-xs leading-snug text-muted" role="note">
         {READING_DISCLAIMER}
       </p>
     </section>
@@ -117,13 +117,13 @@ function ReadingBody({ report }: { report: SignalReport }) {
   const tf = timeframeText(report.timeframe);
   return (
     <>
-      <div className="rounded-xl border border-border bg-surface-2/60 p-3" role="status">
+      <div className="rounded-xl border border-border bg-surface-2/60 p-3">
         <p className={`flex items-start gap-2 text-sm font-semibold ${leanColor(summary.lean)}`}>
           <LeanIcon lean={summary.lean} className="mt-0.5 size-4 shrink-0" />
           <span className="text-text">{summary.title}</span>
         </p>
         <p className="mt-1 text-xs leading-relaxed text-muted">{summary.detail}</p>
-        <p className="mt-1.5 text-[11px] text-muted">
+        <p className="mt-1.5 text-xs text-muted">
           Velas de {tf} · última cerrada: {formatCandleTime(report.asOf, isDailyOrMore(report.timeframe))}
         </p>
       </div>
@@ -176,7 +176,7 @@ function ReadingCard({ r }: { r: Reading }) {
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-sm leading-snug font-medium">{r.headline}</p>
-          <p className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-[11px] text-muted">
+          <p className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-xs text-muted">
             <span aria-hidden className={leanColor(r.lean)}>
               {LEAN_WORD[r.lean]}
             </span>
@@ -186,8 +186,8 @@ function ReadingCard({ r }: { r: Reading }) {
           </p>
           <p className="mt-1.5 text-xs leading-relaxed">{r.why}</p>
           <details className="group mt-1.5 text-xs">
-            <summary className="flex min-h-8 cursor-pointer list-none items-center gap-1 font-medium text-accent [&::-webkit-details-marker]:hidden">
-              <span className="transition-transform group-open:rotate-90" aria-hidden>
+            <summary className="flex min-h-10 cursor-pointer list-none items-center gap-1 font-medium text-accent [&::-webkit-details-marker]:hidden">
+              <span className="transition-transform group-open:rotate-90 motion-reduce:transition-none" aria-hidden>
                 ›
               </span>
               ¿Cuándo falla? · {whatIs(g.term)}

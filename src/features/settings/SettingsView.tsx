@@ -110,7 +110,7 @@ export function SettingsView({ compact = false }: { compact?: boolean }) {
             <button
               type="button"
               onClick={() => void promptInstall()}
-              className="min-h-9 rounded-lg bg-accent px-3 text-sm font-medium text-white"
+              className="min-h-9 rounded-lg bg-accent-solid px-3 text-sm font-medium text-white"
             >
               Instalar
             </button>
@@ -146,10 +146,10 @@ export function SettingsView({ compact = false }: { compact?: boolean }) {
         <Row label="Borrar caché local" hint="Mercados, velas guardadas y fuente (no favoritos)">
           {confirmClear ? (
             <div className="flex gap-2">
-              <button type="button" onClick={() => setConfirmClear(false)} className="min-h-9 rounded-lg px-3 text-sm text-muted">
+              <button type="button" onClick={() => setConfirmClear(false)} className="min-h-11 rounded-lg px-4 text-sm text-muted hover:text-text">
                 Cancelar
               </button>
-              <button type="button" onClick={clearCache} className="min-h-9 rounded-lg bg-down px-3 text-sm font-medium text-white">
+              <button type="button" onClick={clearCache} className="min-h-11 rounded-lg border border-down px-4 text-sm font-semibold text-down hover:bg-down/10">
                 Borrar
               </button>
             </div>
@@ -183,8 +183,17 @@ export function SettingsView({ compact = false }: { compact?: boolean }) {
             </a>{' '}
             — Copyright 2023 TradingView, Inc.
           </p>
+          <div className="text-muted">
+            <p className="font-medium text-text">De dónde salen los datos</p>
+            <ul className="mt-1 flex list-disc flex-col gap-1 pl-5">
+              <li>Criptomonedas: API pública de Binance.</li>
+              <li>Acciones, fondos y divisas: Twelve Data y Finnhub, con la clave gratuita de cada uno.</li>
+              <li>Noticias: titulares de Cinco Días (El País), enlazados a su web.</li>
+              <li>Anuncios de tipos de interés: calendarios publicados por la Reserva Federal y el Banco Central Europeo.</li>
+            </ul>
+          </div>
           <details className="rounded-xl border border-border px-3 py-2">
-            <summary className="cursor-pointer py-1 font-medium">Licencias de terceros</summary>
+            <summary className="cursor-pointer min-h-11 content-center py-1 font-medium">Licencias de terceros</summary>
             <ul className="mt-2 flex flex-col gap-1.5 pb-1 text-xs text-muted">
               <li>
                 Lightweight Charts™ — Apache License 2.0 · TradingView, Inc. (incluye partes de tslib, BSD Zero Clause,
@@ -193,7 +202,7 @@ export function SettingsView({ compact = false }: { compact?: boolean }) {
               <li>React y React DOM — MIT · Meta Platforms, Inc.</li>
               <li>Zustand — MIT · Paul Henschel</li>
               <li>Tailwind CSS — MIT · Tailwind Labs, Inc.</li>
-              <li>Datos de mercado: API pública de Binance.</li>
+              <li>idb — ISC · Jake Archibald</li>
             </ul>
           </details>
         </div>
@@ -254,7 +263,7 @@ export function Segmented<T extends string>({
 
 /** Dos velas de muestra con los colores de la paleta (fijos, para comparar sin aplicarla), según el tema visible. */
 const PREVIEW: Record<string, { dark: [string, string]; light: [string, string] }> = {
-  'verde-rojo': { dark: ['#2ebd85', '#f0616d'], light: ['#089981', '#e0424f'] },
+  'verde-rojo': { dark: ['#2ebd85', '#f0616d'], light: ['#047a68', '#c62f3c'] },
   'azul-naranja': { dark: ['#56b4e9', '#e69f00'], light: ['#0072b2', '#c2410c'] },
   'turquesa-magenta': { dark: ['#2a9d8f', '#ff5c8a'], light: ['#0b7285', '#c2255c'] },
 };

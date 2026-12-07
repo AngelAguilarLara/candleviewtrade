@@ -84,6 +84,7 @@ export function SearchOverlay({ symbols, error, onRetry, source, volume, onSelec
   const listRef = useRef<HTMLUListElement>(null);
   const listId = useId();
   const recents = useWatchlist((s) => s.recents);
+  const favorites = useWatchlist((s) => s.favorites);
   const clearRecents = useWatchlist((s) => s.clearRecents);
   const hasKey = useKeys((s) => !!s.twelveData);
 
@@ -228,6 +229,7 @@ export function SearchOverlay({ symbols, error, onRetry, source, volume, onSelec
           {it.sub ? <span className="min-w-0 truncate text-sm text-muted">{it.sub}</span> : null}
         </div>
         <span className="max-w-[40%] shrink-0 truncate text-right text-xs text-muted">{it.badge}</span>
+        {favorites.includes(it.id) ? <span className="sr-only">, en tus mercados</span> : null}
         <StarButton symbol={it.id} label={it.title} />
       </li>
     );
@@ -291,8 +293,8 @@ export function SearchOverlay({ symbols, error, onRetry, source, volume, onSelec
                 setFilter(f.id);
                 inputRef.current?.focus();
               }}
-              className={`min-h-8 shrink-0 rounded-full px-3 text-sm font-medium ${
-                filter === f.id ? 'bg-accent text-white' : 'bg-surface-2 text-muted hover:text-text'
+              className={`min-h-10 shrink-0 rounded-full px-3.5 text-sm font-medium ${
+                filter === f.id ? 'bg-accent-solid text-white' : 'bg-surface-2 text-muted hover:text-text'
               }`}
             >
               {f.label}
@@ -308,7 +310,7 @@ export function SearchOverlay({ symbols, error, onRetry, source, volume, onSelec
           {cryptoUnavailable && error ? (
             <div className="px-4 py-4 text-center">
               <p className="text-sm text-muted">No se pudo cargar la lista de cripto. {error}</p>
-              <button type="button" onClick={onRetry} className="mt-2 min-h-10 rounded-xl bg-accent px-4 text-sm font-medium text-white">
+              <button type="button" onClick={onRetry} className="mt-2 min-h-10 rounded-xl bg-accent-solid px-4 text-sm font-medium text-white">
                 Reintentar
               </button>
             </div>

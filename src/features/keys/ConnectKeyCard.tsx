@@ -153,7 +153,7 @@ function KeyForm({ compact, onDone, canCancel }: { compact: boolean; onDone: () 
             type="button"
             onClick={() => void test()}
             disabled={state.kind === 'testing'}
-            className="min-h-11 rounded-xl bg-accent px-5 font-medium text-white disabled:opacity-60"
+            className="min-h-11 rounded-xl bg-accent-solid px-5 font-medium text-white disabled:opacity-60"
           >
             {state.kind === 'testing' ? 'Probando…' : 'Probar y guardar'}
           </button>

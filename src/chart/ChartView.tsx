@@ -323,7 +323,7 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
               <button
                 type="button"
                 onClick={() => openOverlay('search')}
-                className="mt-4 min-h-11 rounded-xl bg-accent px-5 font-medium text-white"
+                className="mt-4 min-h-11 rounded-xl bg-accent-solid px-5 font-medium text-white"
               >
                 Buscar otro mercado
               </button>
@@ -331,7 +331,7 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
               <button
                 type="button"
                 onClick={() => setRetry((n) => n + 1)}
-                className="mt-4 min-h-11 rounded-xl bg-accent px-5 font-medium text-white"
+                className="mt-4 min-h-11 rounded-xl bg-accent-solid px-5 font-medium text-white"
               >
                 Reintentar
               </button>

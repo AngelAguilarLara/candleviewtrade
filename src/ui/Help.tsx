@@ -34,11 +34,11 @@ export function HelpButton({ open, toggle, id, entry }: { open: boolean; toggle:
       aria-label={question}
       title={question}
       // Icono pequeño, zona táctil más grande (márgenes negativos para no mover el texto).
-      className={`-my-2 -mr-1 grid size-8 shrink-0 place-items-center rounded-full hover:text-text ${open ? 'text-accent' : 'text-muted'}`}
+      className={`-my-3 -mr-2 grid size-10 shrink-0 place-items-center rounded-full hover:text-text ${open ? 'text-accent' : 'text-muted'}`}
     >
       <span
-        className={`grid size-4 place-items-center rounded-full border text-[10px] leading-none font-semibold ${
-          open ? 'border-accent bg-accent text-white' : 'border-current'
+        className={`grid size-[18px] place-items-center rounded-full border text-xs leading-none font-semibold ${
+          open ? 'border-accent bg-accent-solid text-white' : 'border-current'
         }`}
         aria-hidden
       >

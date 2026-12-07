@@ -73,7 +73,7 @@ export function NewsSection({ exchange, symbol }: { exchange: string; symbol: st
   return (
     <section aria-label="Noticias">
       <div className="mb-2 flex items-center gap-1">
-        <h4 className="text-[11px] font-semibold tracking-wider text-muted uppercase">Noticias</h4>
+        <h4 className="text-xs font-semibold tracking-wide text-muted uppercase">Noticias</h4>
         <HelpButton {...help} entry="noticias" />
       </div>
       <HelpText {...help} entry="noticias" className="mb-2" />

@@ -65,7 +65,7 @@ export function ChartToolButtons({
         onClick={() => onOpen('chartType')}
         title={`Tipo de gráfico: ${label}`}
         aria-label={`Tipo de gráfico: ${label}`}
-        className="grid size-9 place-items-center rounded-lg bg-surface text-muted hover:bg-surface-2 hover:text-text"
+        className="grid size-10 place-items-center rounded-lg bg-surface sm:size-9 text-muted hover:bg-surface-2 hover:text-text"
       >
         <ChartTypeIcon type={chartType} />
       </button>
@@ -74,7 +74,7 @@ export function ChartToolButtons({
         onClick={() => onOpen('indicators')}
         title="Indicadores (I)"
         aria-label={`Indicadores${active ? `, ${active} activos` : ''}`}
-        className="relative flex h-9 items-center gap-1 rounded-lg bg-surface px-2.5 text-sm font-medium text-muted hover:bg-surface-2 hover:text-text"
+        className="relative flex h-10 items-center gap-1 sm:h-9 rounded-lg bg-surface px-2.5 text-sm font-medium text-muted hover:bg-surface-2 hover:text-text"
       >
         {/* Línea ondulada sobre el gráfico: "líneas que se dibujan encima" (antes "ƒx", que no decía nada). */}
         <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -83,7 +83,7 @@ export function ChartToolButtons({
         </svg>
         <span className="hidden lg:inline">Indicadores</span>
         {active ? (
-          <span className="num grid size-4 place-items-center rounded-full bg-accent text-[10px] text-white">{active}</span>
+          <span className="num grid size-5 place-items-center rounded-full bg-accent-solid text-xs text-white">{active}</span>
         ) : null}
       </button>
       <button
@@ -92,7 +92,7 @@ export function ChartToolButtons({
         title="Lectura y datos: qué dicen los indicadores, explicado (S)"
         aria-label="Lectura y datos"
         aria-pressed={statsShown}
-        className={`flex h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-medium hover:bg-surface-2 hover:text-text ${
+        className={`flex h-10 items-center gap-1.5 rounded-lg px-2 sm:h-9 text-sm font-medium hover:bg-surface-2 hover:text-text ${
           statsShown ? 'bg-surface-2 text-text' : 'bg-surface text-muted'
         }`}
       >
@@ -132,7 +132,7 @@ export function ChartTypeSheet({ onClose }: { onClose: () => void }) {
             >
               <ChartTypeIcon type={t.id} className="size-6" />
               <span className="text-xs font-medium">{t.label}</span>
-              {TYPE_HINT[t.id] ? <span className="text-[10px] leading-tight text-muted">{TYPE_HINT[t.id]}</span> : null}
+              {TYPE_HINT[t.id] ? <span className="text-xs leading-tight text-muted">{TYPE_HINT[t.id]}</span> : null}
             </button>
           );
         })}

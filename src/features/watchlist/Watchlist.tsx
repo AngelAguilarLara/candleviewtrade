@@ -86,7 +86,7 @@ export function Watchlist({ activeId, onSelect, onPrefetch, onOpenSearch, compac
               type="button"
               aria-pressed={sort === s.id}
               onClick={() => setSort(s.id)}
-              className={`min-h-8 rounded-md px-2.5 font-medium ${sort === s.id ? 'bg-surface-2 text-text shadow-sm' : 'text-muted'}`}
+              className={`min-h-10 rounded-md px-3 font-medium ${sort === s.id ? 'bg-surface-2 text-text shadow-sm' : 'text-muted'}`}
             >
               {s.label}
             </button>
@@ -137,7 +137,7 @@ export function Watchlist({ activeId, onSelect, onPrefetch, onOpenSearch, compac
         </ul>
       )}
 
-      {source ? <p className="px-4 pt-1 pb-2 text-[11px] text-muted md:px-3">Datos: {source}</p> : null}
+      {source ? <p className="px-4 pt-1 pb-2 text-xs text-muted md:px-3">Datos: {source}</p> : null}
     </section>
   );
 }
@@ -149,7 +149,7 @@ function EmptyState({ onOpenSearch }: { onOpenSearch: () => void }) {
       <p className="font-medium">Aún no tienes favoritos</p>
       <p className="text-sm text-muted">Busca un mercado y pulsa la estrella para seguirlo aquí.</p>
       <div className="flex flex-wrap justify-center gap-2">
-        <button type="button" onClick={onOpenSearch} className="min-h-11 rounded-xl bg-accent px-4 font-medium text-white">
+        <button type="button" onClick={onOpenSearch} className="min-h-11 rounded-xl bg-accent-solid px-4 font-medium text-white">
           Buscar mercado
         </button>
         <button type="button" onClick={restore} className="min-h-11 rounded-xl border border-border px-4 font-medium">

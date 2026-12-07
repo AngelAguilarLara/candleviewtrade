@@ -688,3 +688,25 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
   - el botón "Anuncios" del índice se oculta si no hay anuncios próximos;
   - "Ahora" en la tira del cursor solo para la vela en curso; en las cerradas, "Cerró".
 - Comprobado otra vez a 375 px: bienvenida encima, "Ver la lectura" abre la hoja y la bienvenida queda vista.
+
+### 2026-12-06 · Revisión C: legibilidad y accesibilidad (rama `feat/legibilidad-accesibilidad`)
+
+- **Contraste (WCAG AA, 4,5:1 en texto)**:
+  - botones violetas con texto blanco: nuevo token `--accent-solid` (#6d5ce8, 4,8:1). El violeta claro `--accent` daba 3,3:1 en oscuro y se queda para texto, bordes y puntos;
+  - tema claro: subida #047a68, bajada #c62f3c y aviso #946000 (antes 3,2–3,7:1 sobre `--surface-2`). También cambian las velas en claro, algo más oscuras;
+  - "Borrar caché": borde y texto rojos en vez de blanco sobre rojo (3,3:1).
+- **Texto mínimo 12 px**: fuera `text-[10px]`/`text-[11px]` (avisos, títulos de sección, pestañas de abajo, pistas de tipos de gráfico, contador de indicadores). Títulos de sección con un solo estilo (`text-xs font-semibold tracking-wide uppercase`).
+- **Zonas táctiles**:
+  - temporalidades y botones de herramientas a 40 px en el móvil (36 en escritorio);
+  - "?" de ayuda a 40 px (márgenes negativos, el texto no se mueve);
+  - filtros de búsqueda, orden de "Mis mercados", "Ver por qué" y cerrar panel a 40 px; "Borrar" y "Cancelar" a 44;
+  - píldora de estado: se ve igual, pero se toca en 42 px.
+- **Lectores de pantalla**:
+  - la píldora anuncia solo el cambio de estado ("En vivo"), no la hora en cada dato;
+  - el resumen de la lectura deja de ser región viva (se repetía en cada vela);
+  - la estrella dentro de las opciones de lista se oculta al lector (control dentro de otro control) y la búsqueda dice "en tus mercados".
+- `motion-reduce` en el chevron de "Ver por qué" y en el interruptor.
+- **Créditos** en Ajustes › Acerca de: de dónde salen los datos (Binance, Twelve Data, Finnhub, Cinco Días, Fed y BCE) y la licencia de idb.
+- El foco ya volvía al botón del par al cerrar la búsqueda (comprobado; lo apuntado como pendiente era de antes de `LazyLayer`).
+- Navegador a 375 px (oscuro y claro): la fila de temporalidades cabe con 40 px, la píldora mide 42 px y anuncia "En vivo", y el foco vuelve al cerrar la búsqueda. 313 tests.
+- Revisión propia del diff (el agente revisor se colgó): la muestra de paleta de Ajustes usaba aún los colores claros viejos; la estrella oculta al lector ya no se queda con el foco al hacer clic; temporalidades a 36 px en escritorio, como las herramientas.
