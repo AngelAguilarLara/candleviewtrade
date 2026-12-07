@@ -5,6 +5,79 @@ import { LESSONS, lessonById } from '../../core/lessons';
 import { useSettings } from '../../state/settingsStore';
 import { Sheet } from '../../ui/Sheet';
 import { LessonArt } from './LessonArt';
+import { practiceFor, type Practice } from '../../core/practice';
+import { liveMarket, useLiveMarket } from '../../state/liveMarket';
+
+/** Práctica disponible ahora (solo con datos al día del gráfico abierto); null = no se ofrece. */
+function currentPractice(lessonId: string): { market: string; practice: Practice } | null {
+  const s = liveMarket.get();
+  if (!s.signals || !s.meta || s.dataAt !== null) return null;
+  const market = s.kind === 'us' ? s.meta.base : `${s.meta.base}/${s.meta.quote}`;
+  const practice = practiceFor(lessonId, { market, report: s.signals, precision: s.meta.precision });
+  return practice ? { market, practice } : null;
+}
+
+/**
+ * "Practica con el gráfico de ahora": se congela al tocar el botón (si cierra una vela a mitad de la
+ * pregunta, la respuesta no cambia). Opcional, sin puntuación.
+ */
+function PracticeBlock({ lessonId }: { lessonId: string }) {
+  // Se vuelve a evaluar cuando cambia la lectura (para ofrecerla o esconderla).
+  const offer = useLiveMarket((s) => (s.signals && s.dataAt === null ? currentPractice(lessonId)?.market ?? null : null));
+  const [frozen, setFrozen] = useState<Practice | null>(null);
+  const [picked, setPicked] = useState<number | null>(null);
+  if (!frozen) {
+    if (!offer) return null;
+    return (
+      <button
+        type="button"
+        onClick={() => setFrozen(currentPractice(lessonId)?.practice ?? null)}
+        className="flex min-h-12 items-center gap-3 rounded-xl border border-accent/50 bg-accent/10 px-3 py-2 text-left"
+      >
+        <span aria-hidden className="text-lg">🧪</span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium">Practica con {offer} ahora</span>
+          <span className="block text-xs text-muted">Una pregunta igual, con los datos reales del gráfico abierto.</span>
+        </span>
+      </button>
+    );
+  }
+  return (
+    <fieldset className="flex flex-col gap-2 rounded-xl border border-border p-3">
+      <legend className="px-1 text-xs font-semibold tracking-wide text-muted uppercase">Práctica con datos reales</legend>
+      <p className="font-medium leading-snug">{frozen.question}</p>
+      {frozen.options.map((o, i) => {
+        const answered = picked !== null;
+        const mine = picked === i;
+        return (
+          <button
+            key={i}
+            type="button"
+            disabled={answered}
+            onClick={() => setPicked(i)}
+            aria-pressed={mine}
+            className={`min-h-11 rounded-xl border px-3 py-2 text-left leading-snug ${
+              answered && o.correct ? 'border-up bg-up/10' : mine ? 'border-down bg-down/10' : 'border-border hover:bg-surface-2'
+            } disabled:cursor-default`}
+          >
+            {answered && o.correct ? <span className="font-semibold text-up">✓ </span> : null}
+            {answered && mine && !o.correct ? <span className="font-semibold text-down">✗ </span> : null}
+            {o.label}
+          </button>
+        );
+      })}
+      {picked !== null ? (
+        <>
+          <p className="leading-relaxed" aria-live="polite">
+            {frozen.options[picked].correct ? '¡Correcto! ' : 'No es esa. '}
+            {frozen.explain}
+          </p>
+          <p className="text-xs text-muted">Esto describe lo que ya pasó; no dice lo que pasará.</p>
+        </>
+      ) : null}
+    </fieldset>
+  );
+}
 
 /** Una micro-lección: 3 pasos y una pregunta, con la explicación de cada respuesta. */
 export function LessonSheet({ id, onClose }: { id: string; onClose: () => void }) {
@@ -82,6 +155,8 @@ export function LessonSheet({ id, onClose }: { id: string; onClose: () => void }
             </p>
           </fieldset>
         )}
+
+        {onQuiz && picked !== null ? <PracticeBlock key={lesson.id} lessonId={lesson.id} /> : null}
 
         <div className="mt-1 flex gap-2">
           {step > 0 && !(onQuiz && picked !== null) ? (
