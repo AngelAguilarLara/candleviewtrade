@@ -22,7 +22,18 @@
 - **Pendiente**:
   - comprobar que la duración de la sesión es larga (estaba en 24 h; mejor 1 mes);
   - ✅ instalada en el PC y el móvil del usuario (2026-12-08);
-  - la siguiente PR: usar los feeds del proxy en el cliente.
+  - ✅ feeds del proxy en el cliente (rama `feat/noticias-proxy`).
+
+### Lo siguiente que pidió el usuario (2026-12-08), en este orden
+1. **Más tramos de tiempo en el gráfico**: velas de **1 mes** y ver **toda la historia** del mercado, por ejemplo con un botón «Todo» que encuadre desde el principio.
+   - Binance tiene velas de 1 mes (`1M`) y Twelve Data `1month`.
+   - La historia completa se carga hacia atrás por tandas; hay que vigilar las consultas de Twelve Data (8 por minuto, 800 al día).
+2. **Dibujar en el gráfico**: líneas horizontales para marcar techos (resistencias) y suelos (soportes) y, más adelante, líneas de tendencia.
+   - Guardadas por mercado.
+   - Con su «¿qué es esto?» en lenguaje llano.
+   - Que funcione con el dedo en el móvil.
+   - En lightweight-charts: las horizontales con `createPriceLine`; las inclinadas, con primitivas de serie (plugin). Solo en `chartController.ts`.
+   - Hacer el ciclo completo: investigación con subagentes y crítica antes de construir.
 
 (Histórico) Al 2026-12-08 la app quedó **lista para publicarse en Cloudflare Workers** (rama `feat/cloudflare-y-tutorial`; ver la sección "Publicar en Cloudflare" más abajo). Falta que **el usuario cree su cuenta de Cloudflare** y haga `npx wrangler login`; después, `npm run deploy`. También existe **`docs/TUTORIAL.md`**, la guía para sus amigos, que se mantiene al día en cada PR (regla de `CLAUDE.md`).
 
