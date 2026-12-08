@@ -27,7 +27,14 @@
    - Si Cloudflare muestra un reto de "Browser Integrity Check" a la app, desactivarlo **para `/api/*`**, pidiendo permiso, porque es un ajuste de seguridad.
    - Revisar el tiempo de CPU del Worker en el panel (observability está activada): el límite gratis es de 10 ms por petición.
    - Poner la dirección en `docs/TUTORIAL.md` (sección "Abrir la app"), con una línea en "Novedades".
-3. **Preguntar al usuario si quiere Cloudflare Access**: un acceso solo para correos invitados. Es gratis hasta 50 personas, pero pide tener una tarjeta registrada aunque no cobre.
+3. **Cloudflare Access: decidido (2026-12-08).** El usuario quiere que **solo entren las personas que él elija**.
+   - Activarlo **justo después del primer `deploy`**: Settings › Domains & Routes › workers.dev › «Enable Cloudflare Access», con código por correo (one-time PIN). Es un ajuste de seguridad: lo pulsa el usuario y Claude le guía.
+   - Los correos de los amigos los apunta él en la política. Claude no los necesita.
+   - Plan gratis hasta 50 personas. No está confirmado si pide tarjeta: si la pide, hablarlo con el usuario antes.
+   - Proteger también las URL de vista previa, si existen.
+   - Después, comprobar que la PWA se instala con Access delante. El manifiesto puede necesitar `crossorigin="use-credentials"` en el `<link rel="manifest">`.
+   - Elegir una duración de sesión larga (p. ej. 1 mes).
+   - Actualizar el tutorial con el paso del correo y el código.
 
 **Emergencia (una versión rota se queda en los móviles por el service worker)**: publicar un build con `VitePWA({ selfDestroying: true })`. El service worker se borra solo en cada móvil al abrir la app. Después se vuelve a la configuración normal.
 
