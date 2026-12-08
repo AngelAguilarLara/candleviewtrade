@@ -949,4 +949,16 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
   - La app carga en vivo y el proxy devuelve 52 noticias.
   - Con Edge sin ventana: service worker activo, instalable sin errores, abre sin red y la consola sin errores.
 - `docs/TUTORIAL.md`: guía para un amigo sin formación. Cubre abrir e instalar (Android, iPhone y PC), lo básico, las claves gratis, mercados, lectura, herramientas, ajustes, problemas y "Novedades". **Falta la dirección publicada.** Nueva regla permanente en `CLAUDE.md`: mantenerlo al día en la misma PR.
-- 386 tests.
+- **Revisión de código** (`general-purpose`, opus). No encontró fallos que impidan fusionar ni huecos de SSRF o de proxy abierto. Arreglado:
+  - **Titulares con `<` o `>`**: "El Ibex &lt; 10.000…" perdía el texto, porque se decodificaba antes de quitar etiquetas. Ahora se quitan primero las etiquetas reales.
+  - **`linkHosts` no se usaba**. Ahora un titular solo pasa si su enlace es de los dominios del medio. Un `guid` con `isPermaLink="false"` ya no vale como enlace.
+  - **Medio caído**: cada visita esperaba los 6 s del tiempo máximo. Ahora se reintenta al cabo de un minuto, y la copia vieja dura como mucho 24 h.
+  - Menores:
+    - fechas con `CET`/`CEST`;
+    - `charset="…"` entre comillas;
+    - se cierra el cuerpo de las redirecciones y de los errores;
+    - tope de 1 MB, por los 10 ms de CPU;
+    - entidades escapadas dos veces (`&amp;eacute;`).
+  - Tutorial: «¿Cuándo falla?» (no «Ver por qué»), horario de la bolsa con el cambio de hora, y avisos en segundo plano en el móvil no garantizados.
+- Comprobado otra vez en `wrangler dev`: los 9 feeds devuelven titulares (10–60) con los acentos bien.
+- 391 tests.

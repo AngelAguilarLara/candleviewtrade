@@ -83,7 +83,7 @@ La cripto funciona sin nada. Para acciones, fondos y divisas hace falta una **cl
 El botón **Lectura** (el icono de la bombilla en el móvil, o «Ver lectura» junto a los datos) abre un panel con cuatro partes:
 
 - **Lectura**:
-  - qué suelen indicar ahora mismo las herramientas del gráfico (tendencia, RSI, volumen…), en palabras llanas y con su porqué («Ver por qué»);
+  - qué suelen indicar ahora mismo las herramientas del gráfico (tendencia, RSI, volumen…), en palabras llanas y con su porqué y, al tocar «¿Cuándo falla?», cuándo suele equivocarse;
   - **«¿Es normal este movimiento?»**, que compara la última vela con las anteriores: tranquilo, normal, grande o muy poco habitual.
   - **No son señales para comprar o vender**: estas herramientas fallan a menudo.
 - **Datos**: lo más alto y lo más bajo de hoy, cuánto se ha negociado y, en cripto, el cambio en 7 días.
@@ -99,7 +99,7 @@ El botón **Lectura** (el icono de la bombilla en el móvil, o «Ver lectura» j
 - **Compartir** (flecha hacia arriba, junto a la estrella): crea una imagen del gráfico para mandarla por WhatsApp u otra app.
 - **Avisos de precio** (la campana):
   - escribe un precio y la app te avisa cuando llegue, con atajos de −5 % a +5 %;
-  - **solo funciona con la app abierta**, o en segundo plano en el mismo aparato; en acciones y divisas, solo con su gráfico abierto;
+  - **solo funciona con la app abierta** (en el ordenador también en otra pestaña; en el móvil, si la dejas en segundo plano, puede que no avise); en acciones y divisas, solo con su gráfico abierto;
   - si das permiso al navegador, también llega como notificación.
 - **Mapa del día** (en Mercados): las 30 criptomonedas con más actividad, coloreadas según cuánto han subido o bajado hoy.
 - **Comparar criptomonedas** (en Mercados): hasta 4 monedas en el mismo gráfico, todas empezando desde 0 %, para ver cuál se movió más en 1 día, 7 días, 30 días o 1 año.
@@ -120,7 +120,7 @@ El botón **Lectura** (el icono de la bombilla en el móvil, o «Ver lectura» j
 - **«Esa clave no funciona»**: cópiala otra vez entera, sin espacios, desde el panel de Twelve Data.
 - **«En pausa» o «Sin consultas hasta…»**: se han gastado las 800 consultas gratuitas del día. Mañana vuelve a funcionar; mientras, la cripto va con normalidad.
 - **«Bolsa cerrada» o «Mercado de divisas cerrado»**:
-  - la bolsa de EE. UU. abre de lunes a viernes de 15:30 a 22:00, hora de España;
+  - la bolsa de EE. UU. abre de lunes a viernes de 15:30 a 22:00, hora de España, casi todo el año (unas semanas al cambiar la hora va una hora antes) y salvo festivos;
   - las divisas, de domingo noche a viernes noche;
   - la cripto no cierra nunca.
 - **El gráfico no se mueve o se ve raro**: recarga la página. Si sigue igual, prueba **Ajustes › Datos › Borrar caché local**.

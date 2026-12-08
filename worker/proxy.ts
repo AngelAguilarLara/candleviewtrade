@@ -14,7 +14,12 @@ import { feedById, hostAllowed, type Feed } from '../src/data/news/feeds';
 import { extractRss, type ProxyItem } from './rss';
 
 export const TTL_MS = 10 * 60_000;
-export const MAX_BYTES = 2_000_000;
+/** Tras un fallo con copia guardada, cuánto esperar antes de volver a pedir al medio. */
+const RETRY_MS = 60_000;
+/** La copia vieja se sirve como mucho 24 h después de traerla. */
+const STALE_MAX_MS = 24 * 60 * 60_000;
+/** Los feeds reales pesan 100–500 KB; 1 MB deja margen sin arriesgar los 10 ms de CPU del plan gratis. */
+export const MAX_BYTES = 1_000_000;
 const TIMEOUT_MS = 6_000;
 const MAX_REDIRECTS = 3;
 const UA = 'CandleViewTrade-RSS/1.0';
@@ -32,7 +37,8 @@ export interface Deps {
 }
 
 /** Respaldo en memoria del isolate (por si la caché de `cf` no funciona en workers.dev). */
-const memo = new Map<string, { at: number; body: string }>();
+/** `at`: cuándo vuelve a contar la copia (para reintentar); `fetchedAt`: cuándo se trajo de verdad. */
+const memo = new Map<string, { at: number; fetchedAt: number; body: string }>();
 
 export function resetMemo() {
   memo.clear();
@@ -84,7 +90,7 @@ export function decodeXml(bytes: Uint8Array, contentType: string): string {
   // La declaración XML es ASCII: se lee igual con UTF-8 (en Workers solo hay UTF-8 seguro).
   const head = new TextDecoder().decode(bytes.slice(0, 200));
   const label =
-    /charset=([\w-]+)/i.exec(contentType)?.[1] ?? /<\?xml[^>]*encoding=["']([\w-]+)["']/i.exec(head)?.[1] ?? 'utf-8';
+    /charset=["']?([\w-]+)/i.exec(contentType)?.[1] ?? /<\?xml[^>]*encoding=["']([\w-]+)["']/i.exec(head)?.[1] ?? 'utf-8';
   try {
     return new TextDecoder(label).decode(bytes);
   } catch {
@@ -107,15 +113,18 @@ async function fetchFeed(feed: Feed, deps: Deps): Promise<string> {
       } as RequestInit);
       if (res.status >= 300 && res.status < 400) {
         const loc = res.headers.get('Location');
+        await res.body?.cancel();
         if (!loc) throw new Error('Redirección sin destino');
         const next = new URL(loc, url);
         if (next.protocol !== 'https:' || !hostAllowed(next.hostname, feed.feedHosts)) throw new Error('Redirección fuera del medio');
         url = next;
         continue;
       }
-      if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
       const type = res.headers.get('Content-Type') ?? '';
-      if (!/xml|rss/i.test(type)) throw new Error('No es un RSS');
+      if (res.status !== 200 || !/xml|rss/i.test(type)) {
+        await res.body?.cancel();
+        throw new Error(res.status !== 200 ? `HTTP ${res.status}` : 'No es un RSS');
+      }
       return decodeXml(await readCapped(res), type);
     }
     throw new Error('Demasiadas redirecciones');
@@ -138,15 +147,19 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   const hit = memo.get(feed.id);
   if (hit && now - hit.at < TTL_MS) return withBody(hit.body);
   try {
-    const items = extractRss(await fetchFeed(feed, deps));
+    const items = extractRss(await fetchFeed(feed, deps), feed.linkHosts);
     if (!items.length) throw new Error('Sin titulares');
     const body: ProxyBody = { feed: feed.id, source: feed.source, fetchedAt: now, items };
     const text = JSON.stringify(body);
-    memo.set(feed.id, { at: now, body: text });
+    memo.set(feed.id, { at: now, fetchedAt: now, body: text });
     return withBody(text);
   } catch {
-    // Si el medio falla, mejor la copia anterior (aunque tenga más de 10 min) que nada.
-    if (hit) return withBody(hit.body);
+    // Si el medio falla, mejor la copia anterior (hasta 24 h) que nada. Se reintenta al cabo de un
+    // minuto, no en cada petición: si no, cada visita esperaría los 6 s del tiempo máximo.
+    if (hit && now - hit.fetchedAt < STALE_MAX_MS) {
+      memo.set(feed.id, { ...hit, at: now - TTL_MS + RETRY_MS });
+      return withBody(hit.body);
+    }
     return fail(502, 'El medio no responde');
   }
 }
