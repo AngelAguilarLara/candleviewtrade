@@ -21,7 +21,7 @@
   - Por eso el manifiesto va con `crossorigin="use-credentials"` (`useCredentials` de VitePWA).
 - **Pendiente**:
   - comprobar que la duración de la sesión es larga (estaba en 24 h; mejor 1 mes);
-  - probar la instalación en Android y iPhone;
+  - ✅ instalada en el PC y el móvil del usuario (2026-12-08);
   - la siguiente PR: usar los feeds del proxy en el cliente.
 
 (Histórico) Al 2026-12-08 la app quedó **lista para publicarse en Cloudflare Workers** (rama `feat/cloudflare-y-tutorial`; ver la sección "Publicar en Cloudflare" más abajo). Falta que **el usuario cree su cuenta de Cloudflare** y haga `npx wrangler login`; después, `npm run deploy`. También existe **`docs/TUTORIAL.md`**, la guía para sus amigos, que se mantiene al día en cada PR (regla de `CLAUDE.md`).
