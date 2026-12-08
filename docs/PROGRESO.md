@@ -920,3 +920,33 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
 - **Navegador, EUR/USD 1 m**: tres tandas hacia atrás (1000, 219 y 1000). El empalme pasa del viernes 21:59 al domingo 22:00 UTC, con 0 velas de fin de semana y la historia sin cortarse.
 - 375 tests.
 - Fusionada como PR #34 (squash `b9d3eac`).
+
+### 2026-12-08 · Preparar la publicación en Cloudflare y tutorial para amigos (rama `feat/cloudflare-y-tutorial`)
+- El usuario dijo "Sí, prepáralo" a Cloudflare y pidió un **tutorial** para sus amigos, hecho desde cero y mantenido a la par de cada cambio.
+- **Cloudflare Workers con archivos estáticos** (plan gratis). No Pages: Cloudflare recomienda Workers para proyectos nuevos y el mismo Worker sirve la app y el proxy.
+  - `wrangler.jsonc`: `assets.directory: ./dist` y `run_worker_first: ["/api/*"]`. Todo lo demás lo sirve Cloudflare sin pasar por el Worker, que es gratis y no cuenta en las 100.000 peticiones al día.
+  - **El nombre (`candleviewtrade`) fija la dirección `*.workers.dev`.** Cambiarlo cambia el origen y los amigos perderían claves, favoritos y ajustes.
+  - `public/_headers`: nosniff, `Referrer-Policy: no-referrer`, `noindex`, `frame-ancestors 'none'` y Permissions-Policy. `/assets/*` es inmutable un año, y `sw.js` sigue con `max-age=0`.
+  - `public/robots.txt` lo bloquea todo: es una app para amigos, no una web pública.
+- **Proxy RSS `/api/rss?f=<id>`** (`worker/`):
+  - Solo admite ids de una lista cerrada, `src/data/news/feeds.ts`, compartida con el cliente. No hay URL libre, así que no puede usarse como proxy abierto.
+  - Las redirecciones son manuales, como mucho 3, y solo a los hosts del propio feed (evita SSRF, p. ej. a 169.254.x).
+  - Tiempo de espera de 6 s y tope de 2 MB, contando los bytes del flujo.
+  - El charset sale de la cabecera o de la declaración XML.
+  - Devuelve **JSON ya extraído** (título, enlace https, fecha y etiquetas), no el XML: menos bytes y nada de HTML ajeno en el cliente.
+  - Guarda una copia en memoria del isolate durante 10 min y, si falla el origen, sirve la copia vieja. La Cache API no funciona en `workers.dev`; se usa `cf.cacheTtl` en el fetch.
+  - Rechaza las peticiones desde otras webs con `Sec-Fetch-Site`: 403.
+  - Cabeceras: `CSP default-src 'none'; sandbox`, nosniff, y `no-store` en los errores.
+  - El módulo principal (`worker/index.ts`) solo exporta el manejador. Wrangler toma cualquier otra exportación como punto de entrada ("Incorrect type for map entry"), así que la lógica va en `worker/proxy.ts`.
+  - Feeds solo por proxy: Expansión (mercados), La Vanguardia, 20minutos y elDiario.es (economía), CriptoNoticias, DiarioBitcoin y BeInCrypto. Cinco Días sigue directo. **Todavía no se usan en el cliente**: eso es la PR siguiente.
+- **CSP**: el script del tema en línea de `index.html` estaba bloqueado en todos los builds, por `script-src 'self'`, desde que se añadió la CSP (bloque D). El destello del tema equivocado volvía en producción. Se ha movido a `public/theme-init.js`.
+- `npm run build` también comprueba los tipos del Worker (`tsconfig.worker.json`). `npm run deploy` hace el build y publica. `npm run cf:dev` prueba en local con `wrangler dev` (sin cuenta).
+- npm 12 bloquea los scripts de instalación: `allowScripts` en `package.json` aprueba esbuild y workerd, que necesita wrangler.
+- **Probado en local con `wrangler dev` (sin cuenta)**:
+  - Los 8 feeds dan 200 con los acentos bien.
+  - Otra web: 403. Id desconocido: 400. Otra ruta: 404.
+  - La segunda petición sale de memoria (33 ms).
+  - La app carga en vivo y el proxy devuelve 52 noticias.
+  - Con Edge sin ventana: service worker activo, instalable sin errores, abre sin red y la consola sin errores.
+- `docs/TUTORIAL.md`: guía para un amigo sin formación. Cubre abrir e instalar (Android, iPhone y PC), lo básico, las claves gratis, mercados, lectura, herramientas, ajustes, problemas y "Novedades". **Falta la dirección publicada.** Nueva regla permanente en `CLAUDE.md`: mantenerlo al día en la misma PR.
+- 386 tests.
