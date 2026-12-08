@@ -985,3 +985,4 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
   - Después activó One-time PIN en Identity providers y en Login methods de la app.
   - Comprobado con `curl` sin sesión: 302 a la página de entrada, que ahora tiene un campo de correo y «login code».
 - **Primera entrada con código (mismo día)**: el código de Access **tardó varios minutos** en llegar a Gmail, pero llegó y el usuario entró. La configuración se revisó con «Policy tester» (allowed) y «Login methods» (solo One-time PIN, con autenticación instantánea). El tutorial avisa de que puede tardar.
+- **Instalada (mismo día)**: el usuario la instaló como app en su **PC** y en su **móvil**, con Access delante. El manifiesto con credenciales funciona. Desde ahora, cada fusión en `main` llega a los aparatos con el aviso «Hay una versión nueva · Actualizar».
