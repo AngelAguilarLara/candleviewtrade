@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import { formatDataTime } from '../../core/format/date';
 import { loadCompanyNews, loadSpanishNews, useNews, type NewsResult } from '../../data/news/newsFeed';
-import type { NewsItem } from '../../data/news/parse';
+import { diversify, type NewsItem } from '../../data/news/parse';
 import { mentions, topicFor } from '../../data/news/relevance';
 import { glossaryChip } from '../../data/news/newsTerms';
 import { glossary, whatIs } from '../../core/glossary';
@@ -53,9 +53,13 @@ function failText(r: NewsResult): string {
 
 export function NewsSection({ exchange, symbol }: { exchange: string; symbol: string }) {
   const [open, setOpen] = useState(false);
+  // Los medios del intermediario solo se piden con las noticias abiertas (ahorra peticiones); mientras
+  // llegan, se sigue viendo lo de Cinco Días. Al volver a abrir, salen de la memoria si siguen al día.
   const now = useMinuteClock(open);
   const help = useHelp();
-  const es = useNews('es', loadSpanishNews);
+  const base = useNews('es', () => loadSpanishNews());
+  const full = useNews(open ? 'es+' : null, () => loadSpanishNews({ proxy: true }));
+  const es = full ?? base;
   const topic = topicFor(exchange, symbol);
   const mentioned = es && topic ? es.items.filter((n) => mentions(n, topic)) : [];
   const fhKey = useKeys((s) => s.finnhub);
@@ -70,7 +74,7 @@ export function NewsSection({ exchange, symbol }: { exchange: string; symbol: st
         ? 'Sin conexión'
         : 'No se han podido cargar'
       : mentioned.length && topic
-        ? `${mentioned.length} ${mentioned.length === 1 ? 'titular habla' : 'titulares hablan'} ${topic.generic ? 'de criptomonedas' : 'de este mercado'}`
+        ? `${mentioned.length > FIRST ? `Más de ${FIRST}` : mentioned.length} ${mentioned.length === 1 ? 'titular habla' : 'titulares hablan'} ${topic.generic ? 'de criptomonedas' : 'de este mercado'}`
         : 'Economía hoy, en español';
 
   return (
@@ -128,17 +132,18 @@ function SpanishNews({
   const [all, setAll] = useState(false);
   if (!result) return <Loading className="h-24" />;
   if (result.failed) return <p className="text-sm text-muted">{failText(result)}</p>;
-  const ids = new Set(mentioned.map((n) => n.id));
-  const rest = result.items.filter((n) => !ids.has(n.id));
+  const top = diversify(mentioned).slice(0, FIRST);
+  const ids = new Set(top.map((n) => n.id));
+  const rest = diversify(result.items.filter((n) => !ids.has(n.id)));
   const shown = rest.slice(0, all ? MAX : FIRST);
   return (
     <div className="flex flex-col gap-3">
       {result.savedAt !== null ? <Saved at={result.savedAt} /> : null}
-      {result.partial ? <p className="text-xs text-muted">Uno de los medios no ha respondido: faltan algunos titulares.</p> : null}
+      {result.auth ? <SessionNote /> : null}
       {mentioned.length && label ? (
         <div>
           <h5 className="mb-1 text-xs font-semibold">{label}</h5>
-          <NewsList items={mentioned.slice(0, FIRST)} now={now} />
+          <NewsList items={top} now={now} />
         </div>
       ) : null}
       {/* Si todos los titulares están arriba (mencionan el mercado), no se repite "no hay titulares". */}
@@ -157,8 +162,32 @@ function SpanishNews({
           ) : null}
         </div>
       ) : null}
-      <p className="text-xs text-muted">Fuente: Cinco Días (portada y mercados). Solo el titular: la noticia se abre en su web.</p>
+      <p className="text-xs text-muted">
+        {sourcesText(result)} Solo el titular: la noticia se abre en su web.
+        {result.missing.length ? ` ${listEs(result.missing)} no ${result.missing.length === 1 ? 'ha' : 'han'} respondido.` : ''}
+      </p>
     </div>
+  );
+}
+
+/** "a, b y c". */
+function listEs(xs: readonly string[]): string {
+  return xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}`;
+}
+
+function sourcesText(r: NewsResult): string {
+  return r.sources.length === 1 ? `Fuente: ${r.sources[0]}.` : `Fuentes: ${listEs(r.sources)}.`;
+}
+
+/** La sesión de la app ha caducado: faltan los medios que pasan por el intermediario. */
+function SessionNote() {
+  return (
+    <p className="text-xs text-muted">
+      Tu acceso a la app ha caducado y faltan algunos medios.{' '}
+      <a href="/api/entrar" className="font-medium text-accent underline">
+        Volver a entrar
+      </a>
+    </p>
   );
 }
 

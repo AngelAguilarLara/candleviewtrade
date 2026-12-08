@@ -114,14 +114,15 @@ describe('newsFeed (estados y antigüedad)', () => {
     expect((await loadSpanishNews()).reason).toBe('error');
   });
 
-  it('si un medio falla y el otro no: se ve lo que hay, marcado como incompleto', async () => {
+  it('si falla uno de los dos feeds de Cinco Días: se ve lo que hay y el medio no falta', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((url: string) => (url.includes('mercados-financieros') ? fail() : ok('Portada')())),
     );
     const r = await loadSpanishNews();
     expect(r.failed).toBe(false);
-    expect(r.partial).toBe(true);
+    expect(r.missing).toEqual([]);
+    expect(r.sources).toEqual(['Cinco Días']);
     expect(r.items.map((n) => n.title)).toEqual(['Portada']);
   });
 
@@ -155,7 +156,7 @@ describe('newsFeed (copia guardada y vuelta de la red)', () => {
       vi.fn((url: string) => (url.includes('mercados-financieros') ? fail() : ok('Dos')())),
     );
     const r = await loadSpanishNews();
-    expect(r.partial).toBe(false);
+    expect(r.missing).toEqual([]);
     expect(r.savedAt).toBe(T0);
     expect(r.items.map((n) => n.title).sort()).toEqual(['Dos', 'Uno']);
   });
@@ -168,5 +169,84 @@ describe('newsFeed (copia guardada y vuelta de la red)', () => {
     clearNewsFailures();
     await loadSpanishNews();
     expect(f.mock.calls.length).toBeGreaterThan(calls);
+  });
+});
+
+describe('newsFeed (medios del intermediario)', () => {
+  const json = (body: unknown, type = 'application/json; charset=utf-8') =>
+    Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': type } }));
+  const proxyBody = (feed: string, title: string, url: string, tags: string[] = []) => ({
+    feed,
+    source: 'Otro nombre',
+    fetchedAt: T0,
+    items: [{ title, url, publishedAt: T0 - 3600_000, tags }],
+  });
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(T0);
+    resetNewsMemory();
+    await clearCache();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('sin `proxy` no se pide nada al intermediario', async () => {
+    const f = vi.fn(ok('Portada'));
+    vi.stubGlobal('fetch', f);
+    await loadSpanishNews();
+    expect((f.mock.calls as unknown[][]).some(([u]) => String(u).startsWith('/api/'))).toBe(false);
+  });
+
+  it('con `proxy`: medio de feeds.ts (no de la respuesta), con la cookie y sin seguir redirecciones', async () => {
+    const f = vi.fn((url: string) => {
+      if (url === '/api/rss?f=expansion-mercados') return json(proxyBody('expansion-mercados', 'El Ibex sube', 'https://www.expansion.com/mercados/a.html'));
+      if (url === '/api/rss?f=lavanguardia-economia') return json(proxyBody('lavanguardia-economia', 'Malo', 'https://evil.example/a'));
+      if (url === '/api/rss?f=20minutos-economia') return json(proxyBody('otro', 'Cambiado', 'https://www.20minutos.es/a'));
+      return ok('Portada')();
+    });
+    vi.stubGlobal('fetch', f);
+    const r = await loadSpanishNews({ proxy: true });
+    const ibex = r.items.find((n) => n.title === 'El Ibex sube');
+    expect(ibex?.source).toBe('Expansión');
+    // Enlace fuera del medio y respuesta de otro medio: fuera.
+    expect(r.items.map((n) => n.title).sort()).toEqual(['El Ibex sube', 'Portada']);
+    expect(r.missing).toEqual(['20minutos']);
+    const init = (f.mock.calls as unknown[][]).find(([u]) => u === '/api/rss?f=expansion-mercados')?.[1];
+    expect(init).toMatchObject({ credentials: 'same-origin', redirect: 'manual' });
+  });
+
+  it('opinión y lo de pago se quitan también en la app', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        url.startsWith('/api/rss?f=expansion-mercados')
+          ? json(proxyBody('expansion-mercados', 'Columna', 'https://www.expansion.com/opinion/a.html'))
+          : url.startsWith('/api/')
+            ? json(proxyBody(url.split('=')[1], 'De pago', 'https://www.20minutos.es/a', ['Solo para usuarios registrados']))
+            : ok('Portada')(),
+      ),
+    );
+    const r = await loadSpanishNews({ proxy: true });
+    expect(r.items.map((n) => n.title)).toEqual(['Portada']);
+  });
+
+  it('sesión caducada (redirección de Access): se avisa con `auth`; una página HTML no cuenta como respuesta', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        url === '/api/rss?f=expansion-mercados'
+          ? Promise.resolve(new Response(null, { status: 302, headers: { Location: 'https://x.cloudflareaccess.com/' } }))
+          : url.startsWith('/api/')
+            ? json('<html></html>', 'text/html')
+            : ok('Portada')(),
+      ),
+    );
+    const r = await loadSpanishNews({ proxy: true });
+    expect(r.auth).toBe(true);
+    expect(r.missing).toEqual(['Expansión', 'La Vanguardia', '20minutos']);
+    expect(r.items.map((n) => n.title)).toEqual(['Portada']);
   });
 });

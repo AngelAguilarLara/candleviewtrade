@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { useToast } from '../ui/toast';
+import { looksLikeLogin } from '../core/access';
 
 /**
  * PWA: aviso de versión nueva (el service worker está en modo "prompt") e instalación.
@@ -31,12 +32,53 @@ export function PwaUpdater() {
       });
     },
   });
+  useAccessCheck();
   useEffect(() => {
     if (needRefresh && !toastVisible) {
       show('Hay una versión nueva de la app', { label: 'Actualizar', run: () => void updateServiceWorker(true) }, Infinity);
     }
   }, [needRefresh, toastVisible, show, updateServiceWorker]);
   return null;
+}
+
+// ---------- Sesión de Cloudflare Access ----------
+
+/**
+ * ¿Ha caducado el acceso a la app? La app publicada va detrás de Cloudflare Access, pero la instalada se abre
+ * desde el service worker sin pasar por la red: con la sesión caducada parece que todo va bien y, sin embargo,
+ * no le llegan las versiones nuevas ni los medios del intermediario. `/api/ping` responde 204 con sesión;
+ * sin ella, Access redirige a su página de entrada.
+ */
+export async function accessExpired(): Promise<boolean | null> {
+  try {
+    const res = await fetch('/api/ping', { credentials: 'same-origin', redirect: 'manual', cache: 'no-store' });
+    if (res.status === 204) return false;
+    return looksLikeLogin(res) ? true : null;
+  } catch {
+    return null; // sin red: no se sabe
+  }
+}
+
+/** Comprueba el acceso al abrir la app y al volver a ella (como mucho cada 30 min); si caducó, lo avisa. */
+function useAccessCheck() {
+  const show = useToast((s) => s.show);
+  useEffect(() => {
+    if (!import.meta.env.PROD) return;
+    let last = 0;
+    const check = () => {
+      if (document.visibilityState !== 'visible' || navigator.onLine === false || Date.now() - last < 30 * 60 * 1000) return;
+      void accessExpired().then((expired) => {
+        // Solo cuenta una respuesta clara: si falló la red, se vuelve a mirar la próxima vez.
+        if (expired !== null) last = Date.now();
+        if (expired) {
+          show('Tu acceso a la app ha caducado', { label: 'Volver a entrar', run: () => window.location.assign('/api/entrar') }, Infinity);
+        }
+      });
+    };
+    check();
+    document.addEventListener('visibilitychange', check);
+    return () => document.removeEventListener('visibilitychange', check);
+  }, [show]);
 }
 
 // ---------- Instalación ----------

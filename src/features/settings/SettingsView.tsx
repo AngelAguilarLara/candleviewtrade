@@ -188,7 +188,7 @@ export function SettingsView({ compact = false }: { compact?: boolean }) {
             <ul className="mt-1 flex list-disc flex-col gap-1 pl-5">
               <li>Criptomonedas: API pública de Binance.</li>
               <li>Acciones, fondos y divisas: Twelve Data y Finnhub, con la clave gratuita de cada uno.</li>
-              <li>Noticias: titulares de Cinco Días (El País), enlazados a su web.</li>
+              <li>Noticias: titulares de Cinco Días, Expansión, La Vanguardia y 20minutos, enlazados a su web.</li>
               <li>Anuncios de tipos de interés: calendarios publicados por la Reserva Federal y el Banco Central Europeo.</li>
             </ul>
           </div>

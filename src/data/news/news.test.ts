@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { mergeNews, normTitle, parseFinnhubNews, parseRss, safeUrl, validStored, type NewsItem } from './parse';
+import { diversify, mergeNews, normTitle, parseFinnhubNews, parseRss, safeUrl, validStored, type NewsItem } from './parse';
 import { mentions, topicFor } from './relevance';
 import { timeAgo } from '../../features/news/NewsSection';
 
@@ -157,4 +157,46 @@ describe('timeAgo', () => {
     [now - 26 * 3600_000, 'ayer'],
     [now - 3 * 86400_000, 'hace 3 días'],
   ])('%s → %s', (t, txt) => expect(timeAgo(t, now).replace(/ /g, ' ')).toBe(txt));
+});
+
+describe('mergeNews y diversify (varios medios)', () => {
+  const n = (title: string, source: string, h: number, url = `https://elpais.com/${encodeURIComponent(title)}`): NewsItem => ({
+    id: url,
+    title,
+    source,
+    url,
+    publishedAt: Date.UTC(2026, 11, 8, h),
+    tags: [],
+    lang: 'es',
+  });
+
+  it('quita la misma noticia de agencia con el titular casi igual (en menos de 6 h)', () => {
+    const a = n('El Gobierno aprueba la subida del salario mínimo para 2027', 'Cinco Días', 10);
+    const b = n('El Gobierno aprueba la subida del salario mínimo en 2027', '20minutos', 11);
+    const c = n('El Gobierno aprueba la subida del salario mínimo en 2027', 'La Vanguardia', 20);
+    expect(mergeNews([a], [b]).map((x) => x.source)).toEqual(['Cinco Días']);
+    // Muy separados en el tiempo: pueden ser dos noticias distintas.
+    expect(mergeNews([a], [c])).toHaveLength(2);
+  });
+
+  it('no junta titulares que dicen cosas distintas (negación, cifras, alza/baja) ni dos del mismo medio', () => {
+    const pair = (x: string, y: string, sx = 'Cinco Días', sy = 'Expansión') => mergeNews([n(x, sx, 10)], [n(y, sy, 10)]).length;
+    expect(pair('El BCE sube los tipos de interés en diciembre', 'El BCE no sube los tipos de interés en diciembre')).toBe(2);
+    expect(pair('Bitcoin cae por debajo de los 90.000 dólares', 'Bitcoin cae por debajo de los 85.000 dólares')).toBe(2);
+    expect(pair('El Ibex 35 abre la sesión al alza pendiente de la Fed', 'El Ibex 35 abre la sesión a la baja pendiente de la Fed')).toBe(2);
+    expect(pair('El Gobierno aprueba la subida del salario mínimo para 2027', 'El Gobierno aprueba la subida del salario mínimo en 2027', 'Cinco Días', 'Cinco Días')).toBe(2);
+  });
+
+  it('no junta titulares distintos que comparten algunas palabras', () => {
+    const a = n('El Ibex sube un 1% impulsado por la banca', 'Expansión', 10);
+    const b = n('El Ibex cae un 1% lastrado por las eléctricas', 'Cinco Días', 10);
+    expect(mergeNews([a], [b])).toHaveLength(2);
+  });
+
+  it('en los 5 primeros, como mucho 2 de cada medio', () => {
+    const items = [1, 2, 3, 4].map((i) => n(`A${i}`, '20minutos', 20 - i)).concat([n('B1', 'Expansión', 10), n('C1', 'Cinco Días', 9)]);
+    const out = diversify(items);
+    expect(out.slice(0, 5).map((x) => x.title)).toEqual(['A1', 'A2', 'B1', 'C1', 'A3']);
+    expect(out).toHaveLength(6);
+  });
 });

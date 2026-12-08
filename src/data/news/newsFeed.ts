@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { readMeta, writeMeta } from '../cache/db';
 import { FINNHUB_REST } from '../stocks/finnhub';
-import { mergeNews, parseFinnhubNews, parseRss, RSS_FEEDS, RSS_HOSTS, validStored, type NewsItem } from './parse';
+import { looksLikeLogin } from '../../core/access';
+import { FEEDS, skipItem, type Feed } from './feeds';
+import { fromProxy, mergeNews, parseFinnhubNews, parseRss, RSS_FEEDS, RSS_HOSTS, validStored, type NewsItem } from './parse';
 
 /**
  * Carga de noticias con caché POR FUENTE (cambiar de gráfico no vuelve a pedir las portadas):
@@ -11,6 +13,8 @@ import { mergeNews, parseFinnhubNews, parseRss, RSS_FEEDS, RSS_HOSTS, validStore
 /** Cada cuánto se renuevan. */
 export const NEWS_TTL_MS = 10 * 60_000;
 const TIMEOUT_MS = 6_000;
+const PROXY_TIMEOUT_MS = 10_000;
+
 /** Titulares que se guardan por fuente. */
 const KEEP = 40;
 
@@ -22,8 +26,12 @@ export interface NewsResult {
   failed: boolean;
   /** Por qué falló (si `failed`): sin conexión en el dispositivo, o el medio no respondió. */
   reason: 'offline' | 'error' | null;
-  /** Algún medio no respondió y no tenía copia: lo que se ve está incompleto. */
-  partial: boolean;
+  /** Medios que no han respondido y no tenían copia (lo que se ve está incompleto). */
+  missing: string[];
+  /** Medios de los que hay titulares (al día o guardados), en el orden de preferencia. */
+  sources: string[];
+  /** La sesión de la app (Cloudflare Access) ha caducado: faltan los medios del intermediario. */
+  auth: boolean;
 }
 
 /** Titulares más viejos que esto no se enseñan (la portada guarda algunos de hace días). */
@@ -38,7 +46,12 @@ interface Entry {
   fresh: boolean;
   /** Cuándo falló la última descarga (para no reintentar en cada montaje). */
   failedAt?: number;
+  /** El último fallo fue por la sesión caducada. */
+  auth?: boolean;
 }
+
+/** La sesión de Cloudflare Access ha caducado (el intermediario redirige a la página de entrada). */
+export class SessionExpired extends Error {}
 
 /** Copias guardadas de más de 2 días no se enseñan (serían noticias viejas). */
 const MAX_SAVED_MS = 2 * 86400_000;
@@ -47,10 +60,35 @@ const RETRY_MS = 60_000;
 
 const memory = new Map<string, Entry>();
 /** Último fallo de las fuentes que no tienen nada (ni en memoria ni guardado): no reintentar en cada montaje. */
-const failures = new Map<string, number>();
+const failures = new Map<string, { at: number; auth: boolean }>();
 const inflight = new Map<string, Promise<Entry | null>>();
 /** Sube al borrar la caché: una descarga que termine después ya no guarda nada. */
 let generation = 0;
+
+/**
+ * Un medio a través del intermediario de la app (`/api/rss`, mismo origen). Con la cookie de Cloudflare
+ * Access (`same-origin`) y sin seguir redirecciones: si la sesión ha caducado, Access redirige a su
+ * página de entrada y eso se avisa aparte (no es "el medio no responde").
+ */
+async function fetchProxy(feed: Feed): Promise<NewsItem[]> {
+  const ctl = new AbortController();
+  // Más que el Worker (6 s hasta el medio, más redirecciones): si no, se cortaría justo antes de llegar.
+  const t = setTimeout(() => ctl.abort(), PROXY_TIMEOUT_MS);
+  try {
+    const res = await fetch(`/api/rss?f=${encodeURIComponent(feed.id)}`, {
+      signal: ctl.signal,
+      credentials: 'same-origin',
+      redirect: 'manual',
+      headers: { Accept: 'application/json' },
+    });
+    if (looksLikeLogin(res)) throw new SessionExpired();
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!/application\/json/i.test(res.headers.get('Content-Type') ?? '')) throw new Error('No es JSON');
+    return fromProxy(await res.json(), feed);
+  } finally {
+    clearTimeout(t);
+  }
+}
 
 async function fetchText(url: string): Promise<string> {
   const ctl = new AbortController();
@@ -77,8 +115,8 @@ function loadSource(
   const mem = memory.get(key);
   if (mem?.fresh && now - mem.at < NEWS_TTL_MS) return Promise.resolve(mem);
   if (mem?.failedAt !== undefined && now - mem.failedAt < RETRY_MS) return Promise.resolve(mem);
-  const failedAt = failures.get(key);
-  if (!mem && failedAt !== undefined && now - failedAt < RETRY_MS) return Promise.resolve(null);
+  const failed = failures.get(key);
+  if (!mem && failed !== undefined && now - failed.at < RETRY_MS) return Promise.resolve(null);
   const pending = inflight.get(key);
   if (pending) return pending;
   const gen = generation;
@@ -92,17 +130,18 @@ function loadSource(
         void writeMeta(`news:${key}`, items);
       }
       return e;
-    } catch {
+    } catch (err) {
       const failedAt = Date.now();
+      const auth = err instanceof SessionExpired;
       let e: Entry | null = null;
-      if (mem) e = { ...mem, fresh: false, failedAt };
+      if (mem) e = { ...mem, fresh: false, failedAt, auth };
       else {
         const rec = await readMeta<unknown>(`news:${key}`, MAX_SAVED_MS);
-        if (rec) e = { items: validStored(rec.value, hosts), at: rec.savedAt, fresh: false, failedAt };
+        if (rec) e = { items: validStored(rec.value, hosts), at: rec.savedAt, fresh: false, failedAt, auth };
       }
       if (gen === generation) {
         if (e) memory.set(key, e);
-        else failures.set(key, failedAt);
+        else failures.set(key, { at: failedAt, auth });
       }
       return e;
     }
@@ -113,20 +152,43 @@ function loadSource(
   return p;
 }
 
-/** Portada y mercados de Cinco Días, juntos, sin repetidos y de las últimas 72 h. */
-export async function loadSpanishNews(now = Date.now()): Promise<NewsResult> {
-  const entries = await Promise.all(
-    RSS_FEEDS.map((f) => loadSource(`rss:${f.id}`, async () => parseRss(await fetchText(f.url), f.source), RSS_HOSTS)),
-  );
+/** Medios que solo se leen con el intermediario, en el orden de preferencia al quitar repetidos. */
+const PROXY_FEEDS: readonly Feed[] = FEEDS.filter((f) => !('direct' in f && f.direct));
+
+/**
+ * Titulares de economía en español, juntos, sin repetidos y de las últimas 72 h. Cinco Días siempre (se lee
+ * directamente: no gasta peticiones del intermediario); con `proxy`, también los medios del intermediario
+ * (solo cuando se abren las noticias).
+ */
+export async function loadSpanishNews({ proxy = false, now = Date.now() }: { proxy?: boolean; now?: number } = {}): Promise<NewsResult> {
+  const feeds: { feed: Feed; load: () => Promise<Entry | null> }[] = [
+    ...RSS_FEEDS.map((f) => ({
+      feed: f as Feed,
+      load: () => loadSource(`rss:${f.id}`, async () => parseRss(await fetchText(f.url), f.source), RSS_HOSTS),
+    })),
+    ...(proxy ? PROXY_FEEDS.map((f) => ({ feed: f, load: () => loadSource(`rss:${f.id}`, () => fetchProxy(f), f.linkHosts) })) : []),
+  ];
+  const loaded = await Promise.all(feeds.map((f) => f.load()));
+  // Otra vez el filtro de opinión y contenido de pago: una copia guardada pudo hacerse con un filtro anterior.
+  const entries = loaded.map((e, i) => (e ? { ...e, items: e.items.filter((n) => !skipItem(feeds[i].feed, n.url, n.tags)) } : null));
   const ok = entries.filter((e): e is Entry => e !== null);
   const stale = ok.filter((e) => !e.fresh);
   const failed = ok.length === 0;
+  const uniq = (xs: string[]) => [...new Set(xs)];
+  const sources = uniq(feeds.filter((_, i) => entries[i]).map((f) => f.feed.source));
+  const auth = feeds.some((f, i) => {
+    const e = entries[i];
+    return e ? e.auth === true : failures.get(`rss:${f.feed.id}`)?.auth === true;
+  });
   return {
     items: mergeNews(...ok.map((e) => e.items)).filter((n) => now - n.publishedAt <= MAX_AGE_MS),
     savedAt: stale.length ? Math.min(...stale.map((e) => e.at)) : null,
     failed,
     reason: failed ? (isOffline() ? 'offline' : 'error') : null,
-    partial: !failed && ok.length < entries.length,
+    // Un medio con dos feeds (Cinco Días) no falta si uno de ellos ha respondido.
+    missing: uniq(feeds.filter((_, i) => !entries[i]).map((f) => f.feed.source)).filter((s) => !sources.includes(s)),
+    sources,
+    auth,
   };
 }
 
@@ -148,7 +210,9 @@ export async function loadCompanyNews(key: string, symbol: string): Promise<News
     savedAt: e && !e.fresh ? e.at : null,
     failed: !e,
     reason: e ? null : isOffline() ? 'offline' : 'error',
-    partial: false,
+    missing: [],
+    sources: e ? ['Finnhub'] : [],
+    auth: false,
   };
 }
 

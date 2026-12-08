@@ -986,3 +986,52 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
   - Comprobado con `curl` sin sesión: 302 a la página de entrada, que ahora tiene un campo de correo y «login code».
 - **Primera entrada con código (mismo día)**: el código de Access **tardó varios minutos** en llegar a Gmail, pero llegó y el usuario entró. La configuración se revisó con «Policy tester» (allowed) y «Login methods» (solo One-time PIN, con autenticación instantánea). El tutorial avisa de que puede tardar.
 - **Instalada (mismo día)**: el usuario la instaló como app en su **PC** y en su **móvil**, con Access delante. El manifiesto con credenciales funciona. Desde ahora, cada fusión en `main` llega a los aparatos con el aviso «Hay una versión nueva · Actualizar».
+
+### 2026-12-08 · Noticias con más medios por el intermediario (rama `feat/noticias-proxy`)
+- El usuario pidió meter los medios nuevos. **Crítica (Plan, opus)**, aplicada:
+  - Los medios de cripto inflan «Menciona…» y sus titulares suenan a recomendación.
+  - Hace falta un filtro de opinión y de secciones.
+  - El medio que más publica llenaría la lista.
+  - Una sesión de Access caducada se confundiría con «sin red».
+  - Conviene cargar los medios nuevos solo al abrir.
+- **Revisados con titulares reales** (`wrangler dev`):
+  - Expansión: 52 titulares, casi todos de `mercados`, y alguno de `opinion` o `podcasts`.
+  - La Vanguardia: 60, de `economia`, `dinero` y `local`.
+  - 20minutos: 39, todos bajo `/lainformacion/`, 5 con la etiqueta «Opinión».
+  - elDiario.es: muy político («la motosierra de PP y Vox»). **Fuera**: la app tiene que ser neutral.
+  - CriptoNoticias: 7 de 10 «Solo para usuarios registrados». **Fuera**.
+  - DiarioBitcoin y BeInCrypto: **fuera**, por titulares de predicción o recomendación y mucha IA y tecnología.
+  - Las noticias de cripto llegan por Expansión, que etiqueta «Bitcoin» y «criptomonedas», y por Cinco Días.
+- **Worker** (`worker/`, `feeds.ts`):
+  - `skipItem` quita opinión, contenido de pago y patrocinado, y las secciones de `skipSections`.
+  - `cleanLink` quita `utm_*`, `fbclid` y `#` de los enlaces.
+  - 30 titulares por medio.
+  - `Cache-Control: private`, porque va detrás de Access.
+  - Rutas nuevas: `/api/ping` (204) y `/api/entrar` (302 a `/`).
+- **App**:
+  - `fromProxy` no se fía de la respuesta: el medio sale de `feeds.ts`, comprueba `body.feed`, los enlaces tienen que ser de los dominios del medio y vuelve a pasar `skipItem`.
+  - `loadSpanishNews({ proxy })`: Cinco Días al montar, sin gastar peticiones del Worker; los otros medios, **solo al abrir Noticias**. Hay dos `useNews` (`es` y `es+`) y se usa el segundo cuando llega.
+  - `mergeNews` quita titulares casi iguales: al menos el 80 % de palabras en común y menos de 6 h de diferencia.
+  - `diversify`: como mucho 2 titulares por medio entre los 5 primeros.
+  - `NewsResult` cambia `partial` por `missing`, `sources` y `auth`. El pie dice «Fuentes: …» y, si hace falta, «X no ha respondido».
+  - El contador de la cabecera pasa a ser «Más de 5» como mucho.
+  - **Sesión caducada**: la app instalada se abre desde el service worker, sin pasar por Access. Con la sesión caducada parece que todo va bien, pero no llegan versiones nuevas ni los medios del intermediario.
+    - `useAccessCheck` (`pwa.tsx`) comprueba `/api/ping` con `redirect: 'manual'` al abrir y al volver a la app, como mucho cada 30 min y solo en producción.
+    - Si ha caducado, sale el aviso «Tu acceso a la app ha caducado · Volver a entrar», que lleva a `/api/entrar`. Esa ruta no la intercepta el service worker, así que pasa por Access, pide el código y vuelve a la app.
+    - Noticias muestra también una nota con el mismo enlace.
+- **Desarrollo**: `apiDevPlugin` en `vite.config.ts` sirve `/api/*` con `handle()` del Worker en `npm run dev` y en `vite preview`.
+- Probado en el navegador (`npm run dev`), con BTC:
+  - «Menciona el bitcoin» pasa de 1 titular a 4, de Cinco Días, Expansión y La Vanguardia;
+  - en «Economía hoy» hay medios mezclados;
+  - pie: «Fuentes: Cinco Días, Expansión, La Vanguardia y 20minutos».
+- Textos actualizados: ayuda «Noticias», Ajustes › De dónde salen los datos y el tutorial, con su línea en Novedades.
+- **Revisión de código** (opus), aplicada:
+  - **Titulares casi iguales**: se comparan todas las palabras («no», «a», números), con los mismos números y negaciones, Jaccard ≥ 0,8, y **solo entre medios distintos**. Antes «sube» y «no sube», o «90.000» y «85.000», se juntaban.
+  - **Sesión caducada**: `looksLikeLogin` (`core/access.ts`) da por caducada una redirección, un 401/403 o un HTML 200.
+  - La comprobación solo cuenta una respuesta clara: si falla la red, se repite la próxima vez.
+  - Intermediario: 10 s de tiempo máximo en la app, porque el Worker ya espera 6 s al medio.
+  - Los medios nuevos solo se piden con Noticias **abierta**.
+  - Fuera también `/opiniones/` y `/blogs/` (20minutos, Expansión).
+  - Las copias guardadas se vuelven a filtrar con `skipItem`.
+- **Pendiente de probar en el iPhone**: que «Volver a entrar» funcione desde la app instalada. La página de Access está fuera de la app y quizá guarde la cookie aparte. El tutorial ya explica el plan B: entrar en Safari y volver a abrir la app.
+- 403 tests.

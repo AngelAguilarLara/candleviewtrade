@@ -100,7 +100,7 @@ El botón **Lectura** (el icono de la bombilla en el móvil, o «Ver lectura» j
   - **No son señales para comprar o vender**: estas herramientas fallan a menudo.
 - **Datos**: lo más alto y lo más bajo de hoy, cuánto se ha negociado y, en cripto, el cambio en 7 días.
 - **Anuncios**: los próximos días en que la **Reserva Federal (Fed)** de EE. UU. y el **Banco Central Europeo (BCE)** anuncian los tipos de interés. Esos días el precio suele moverse más de lo normal, y nadie sabe hacia dónde.
-- **Noticias**: titulares de economía en español (Cinco Días). Arriba salen los que hablan del mercado que estás mirando.
+- **Noticias**: titulares de economía en español de Cinco Días, Expansión, La Vanguardia y 20minutos. Arriba salen los que hablan del mercado que estás mirando. Si alguna vez sale «Tu acceso a la app ha caducado», pulsa «Volver a entrar» y escribe otra vez tu correo y el código.
   - Algunos titulares llevan un **«¿Qué es…?»** («¿Qué es la Fed?») que explica la palabra difícil.
   - Una noticia puede influir en el precio, o no: muchas veces el precio ya se había movido antes de que saliera.
 
@@ -130,6 +130,7 @@ El botón **Lectura** (el icono de la bombilla en el móvil, o «Ver lectura» j
 
 - **No me llega el código de entrada**: a veces tarda unos minutos. Espera, busca «cloudflare» en tu correo (también en spam) y vuelve a pedirlo. Si sigue sin llegar, es que tu correo no está invitado (o lo escribiste distinto): pide que te añadan.
 - **Me vuelve a pedir el correo**: es normal de vez en cuando, cuando caduca la sesión. Repite el paso 2.
+- **Sale «Tu acceso a la app ha caducado»**: pulsa «Volver a entrar», escribe tu correo y el código. Si en el iPhone el aviso sigue saliendo, abre la dirección de la app en Safari, entra allí con el código y vuelve a abrir la app desde el icono.
 - **No veo acciones ni divisas, sale la tarjeta para conectar la cuenta**: falta tu clave de Twelve Data (paso 5). Si ya la pegaste y ha desaparecido, es que estás en otro navegador o se borraron sus datos: vuelve a pegarla.
 - **«Esa clave no funciona»**: cópiala otra vez entera, sin espacios, desde el panel de Twelve Data.
 - **«En pausa» o «Sin consultas hasta…»**: se han gastado las 800 consultas gratuitas del día. Mañana vuelve a funcionar; mientras, la cripto va con normalidad.
@@ -147,6 +148,7 @@ El botón **Lectura** (el icono de la bombilla en el móvil, o «Ver lectura» j
 
 Lo que ha ido cambiando, de lo más nuevo a lo más antiguo, para que sepas qué hay de nuevo cuando actualices.
 
+- **8 dic 2026**: más medios en Noticias: además de Cinco Días, Expansión, La Vanguardia y 20minutos. Si tu acceso caduca, la app te avisa para volver a entrar.
 - **8 dic 2026**: ¡la app ya está publicada! Se abre en su dirección de internet y se entra con tu correo y un código (paso 2). Solo pueden entrar las personas invitadas.
 - **8 dic 2026**: en divisas ya no salen velas de fin de semana ni de Navidad o Año Nuevo, cuando el mercado está cerrado. En acciones y divisas, al arrastrar hacia la izquierda se cargan precios más antiguos.
 - **7 dic 2026**:

@@ -12,12 +12,13 @@ export interface ProxyItem {
   tags: string[];
 }
 
-const MAX_ITEMS = 60;
+/** Por medio: la app enseña 5–15 titulares en total, no hace falta más. */
+const MAX_ITEMS = 30;
 const MAX_TITLE = 220;
 const MAX_TAGS = 25;
 const MAX_TAG = 80;
 
-import { hostAllowed } from '../src/data/news/feeds';
+import { cleanLink, hostAllowed, skipItem, type Feed } from '../src/data/news/feeds';
 
 const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 /** Entidades HTML que algunos medios meten escapadas dos veces (`&amp;eacute;`). Sin `<`, `>` ni `&`. */
@@ -104,7 +105,7 @@ function all(block: string, name: string): string[] {
 function httpsUrl(raw: string, linkHosts: readonly string[]): string | null {
   try {
     const u = new URL(raw.trim());
-    return u.protocol === 'https:' && hostAllowed(u.hostname, linkHosts) ? u.toString() : null;
+    return u.protocol === 'https:' && hostAllowed(u.hostname, linkHosts) ? cleanLink(u.toString()) : null;
   } catch {
     return null;
   }
@@ -112,22 +113,24 @@ function httpsUrl(raw: string, linkHosts: readonly string[]): string | null {
 
 /**
  * RSS 2.0 → titulares. Se descartan los que no tienen titular, fecha válida o un enlace https a uno
- * de los dominios del medio (`linkHosts`): un feed manipulado no puede mandar a otra web.
+ * de los dominios del medio (`linkHosts`): un feed manipulado no puede mandar a otra web. También la
+ * opinión, lo de pago o patrocinado y las secciones que no son noticias (`skipItem`).
  */
-export function extractRss(xml: string, linkHosts: readonly string[]): ProxyItem[] {
+export function extractRss(xml: string, feed: Pick<Feed, 'linkHosts' | 'skipSections'>): ProxyItem[] {
   const out: ProxyItem[] = [];
   const re = /<item(?:\s[^>]*)?>([\s\S]*?)<\/item>/gi;
   for (let m = re.exec(xml); m && out.length < MAX_ITEMS; m = re.exec(xml)) {
     const block = m[1];
     const title = plain(first(block, 'title') ?? '', MAX_TITLE);
     const link = plain(first(block, 'link') ?? '', 2000) || guidLink(block);
-    const url = httpsUrl(link, linkHosts);
+    const url = httpsUrl(link, feed.linkHosts);
     const publishedAt = parseDate(plain(first(block, 'pubDate') ?? first(block, 'dc:date') ?? '', 100));
     if (!title || !url || !Number.isFinite(publishedAt)) continue;
     const tags = all(block, 'category')
       .map((c) => plain(c, MAX_TAG))
       .filter(Boolean)
       .slice(0, MAX_TAGS);
+    if (skipItem(feed, url, tags)) continue;
     out.push({ title, url, publishedAt, tags });
   }
   return out;
