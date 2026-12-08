@@ -1,4 +1,4 @@
-import { FEEDS } from './feeds';
+import { FEEDS, skipItem, type Feed } from './feeds';
 
 /**
  * Noticias: tipos y lectura segura de los titulares (RSS en español y Finnhub en inglés).
@@ -119,21 +119,60 @@ export function normTitle(s: string): string {
     .trim();
 }
 
-/** Une listas: sin repetidos (mismo enlace o mismo título), de la más nueva a la más vieja. */
+/** Palabras de un título (de 3 letras o más) para comparar titulares casi iguales. */
+function words(title: string): Set<string> {
+  return new Set(normTitle(title).split(' ').filter((w) => w.length >= 3));
+}
+
+/** Casi el mismo titular: comparten al menos el 80 % de las palabras (la misma noticia de agencia en dos medios). */
+function nearSame(a: Set<string>, b: Set<string>): boolean {
+  if (a.size < 4 || b.size < 4) return false;
+  let shared = 0;
+  for (const w of a) if (b.has(w)) shared++;
+  return shared / Math.max(a.size, b.size) >= 0.8;
+}
+
+/** Ventana para buscar titulares casi iguales (la misma noticia sale en varios medios en pocas horas). */
+const NEAR_MS = 6 * 3600_000;
+
+/**
+ * Une listas: sin repetidos (mismo enlace, mismo título o casi el mismo en menos de 6 h), de la más nueva a
+ * la más vieja. Si se repite, se queda la de la lista que va antes (el orden de los medios es la preferencia).
+ */
 export function mergeNews(...lists: readonly (readonly NewsItem[])[]): NewsItem[] {
   const seenUrl = new Set<string>();
   const seenTitle = new Set<string>();
-  const out: NewsItem[] = [];
+  const kept: { n: NewsItem; w: Set<string> }[] = [];
   for (const list of lists) {
     for (const n of list) {
       const nt = normTitle(n.title);
       if (seenUrl.has(n.url) || seenTitle.has(nt)) continue;
+      const w = words(n.title);
+      if (kept.some((k) => Math.abs(k.n.publishedAt - n.publishedAt) <= NEAR_MS && nearSame(k.w, w))) continue;
       seenUrl.add(n.url);
       seenTitle.add(nt);
-      out.push(n);
+      kept.push({ n, w });
     }
   }
-  return out.sort((a, b) => b.publishedAt - a.publishedAt);
+  return kept.map((k) => k.n).sort((a, b) => b.publishedAt - a.publishedAt);
+}
+
+/**
+ * Los primeros `first` titulares, de los más nuevos, con como mucho `perSource` de cada medio; detrás, el
+ * resto en orden. Así un medio que publica mucho no llena él solo lo primero que se ve.
+ */
+export function diversify(items: readonly NewsItem[], first = 5, perSource = 2): NewsItem[] {
+  const head: NewsItem[] = [];
+  const tail: NewsItem[] = [];
+  const count = new Map<string, number>();
+  for (const n of items) {
+    const c = count.get(n.source) ?? 0;
+    if (head.length < first && c < perSource) {
+      head.push(n);
+      count.set(n.source, c + 1);
+    } else tail.push(n);
+  }
+  return [...head, ...tail];
 }
 
 /**
@@ -156,8 +195,28 @@ export function validStored(v: unknown, hosts?: readonly string[]): NewsItem[] {
       (n.lang !== 'es' && n.lang !== 'en')
     )
       continue;
-    const tags = Array.isArray(n.tags) ? n.tags.filter((t): t is string => typeof t === 'string').slice(0, MAX_TAGS) : [];
+    const tags = Array.isArray(n.tags)
+      ? n.tags
+          .filter((t): t is string => typeof t === 'string')
+          .map((t) => t.slice(0, 80))
+          .slice(0, MAX_TAGS)
+      : [];
     out.push({ id: url, title: clean(n.title), source: clean(n.source), url, publishedAt: n.publishedAt, tags, lang: n.lang });
   }
   return out;
+}
+
+/** Titulares que se aceptan por medio desde el intermediario (manda 30 como mucho). */
+const MAX_PROXY_ITEMS = 40;
+
+/**
+ * Respuesta del intermediario (`/api/rss`) → titulares. No se fía de nada: el medio y el idioma salen de
+ * `feeds.ts` (nunca de la respuesta), los enlaces solo a los dominios del medio, y se vuelve a quitar la
+ * opinión y lo de pago. Si no es la respuesta de ese medio, lanza un error.
+ */
+export function fromProxy(body: unknown, feed: Feed): NewsItem[] {
+  const b = body as { feed?: unknown; items?: unknown } | null;
+  if (!b || typeof b !== 'object' || b.feed !== feed.id || !Array.isArray(b.items)) throw new Error('Respuesta inesperada');
+  const rows = b.items.slice(0, MAX_PROXY_ITEMS).map((r) => (r && typeof r === 'object' ? { ...r, source: feed.source, lang: 'es' } : r));
+  return validStored(rows, feed.linkHosts).filter((n) => !skipItem(feed, n.url, n.tags));
 }

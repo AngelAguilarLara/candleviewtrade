@@ -135,6 +135,12 @@ async function fetchFeed(feed: Feed, deps: Deps): Promise<string> {
 
 export async function handle(req: Request, deps: Deps): Promise<Response> {
   const url = new URL(req.url);
+  // Volver a entrar: la app instalada no pasa por la red al abrirse (service worker), así que cuando caduca
+  // la sesión de Cloudflare Access hay que navegar a una ruta que sí vaya a la red. Access pide el código y,
+  // ya dentro, esta ruta devuelve a la app.
+  if (url.pathname === '/api/entrar') return new Response(null, { status: 302, headers: { Location: '/', 'Cache-Control': 'no-store' } });
+  // ¿Sigue abierta la sesión? Con la sesión caducada Access responde con una redirección antes de llegar aquí.
+  if (url.pathname === '/api/ping') return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
   if (url.pathname !== '/api/rss') return fail(404, 'No existe');
   if (req.method !== 'GET' && req.method !== 'HEAD') return fail(405, 'Método no permitido');
   // Navegadores: solo la propia app ('same-origin') o abrir el enlace a mano ('none').
@@ -147,7 +153,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   const hit = memo.get(feed.id);
   if (hit && now - hit.at < TTL_MS) return withBody(hit.body);
   try {
-    const items = extractRss(await fetchFeed(feed, deps), feed.linkHosts);
+    const items = extractRss(await fetchFeed(feed, deps), feed);
     if (!items.length) throw new Error('Sin titulares');
     const body: ProxyBody = { feed: feed.id, source: feed.source, fetchedAt: now, items };
     const text = JSON.stringify(body);
@@ -165,6 +171,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
 }
 
 function withBody(text: string): Response {
-  const res = json(null, 200, 'public, max-age=600');
+  // 'private': la respuesta va detrás del inicio de sesión (Cloudflare Access), no a cachés compartidas.
+  const res = json(null, 200, 'private, max-age=600');
   return new Response(text, { status: 200, headers: res.headers });
 }

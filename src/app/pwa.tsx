@@ -31,12 +31,51 @@ export function PwaUpdater() {
       });
     },
   });
+  useAccessCheck();
   useEffect(() => {
     if (needRefresh && !toastVisible) {
       show('Hay una versión nueva de la app', { label: 'Actualizar', run: () => void updateServiceWorker(true) }, Infinity);
     }
   }, [needRefresh, toastVisible, show, updateServiceWorker]);
   return null;
+}
+
+// ---------- Sesión de Cloudflare Access ----------
+
+/**
+ * ¿Ha caducado el acceso a la app? La app publicada va detrás de Cloudflare Access, pero la instalada se abre
+ * desde el service worker sin pasar por la red: con la sesión caducada parece que todo va bien y, sin embargo,
+ * no le llegan las versiones nuevas ni los medios del intermediario. `/api/ping` responde 204 con sesión;
+ * sin ella, Access redirige a su página de entrada.
+ */
+export async function accessExpired(): Promise<boolean> {
+  try {
+    const res = await fetch('/api/ping', { credentials: 'same-origin', redirect: 'manual', cache: 'no-store' });
+    return res.type === 'opaqueredirect' || (res.status >= 300 && res.status < 400);
+  } catch {
+    return false; // sin red: no es la sesión
+  }
+}
+
+/** Comprueba el acceso al abrir la app y al volver a ella (como mucho cada 30 min); si caducó, lo avisa. */
+function useAccessCheck() {
+  const show = useToast((s) => s.show);
+  useEffect(() => {
+    if (!import.meta.env.PROD) return;
+    let last = 0;
+    const check = () => {
+      if (document.visibilityState !== 'visible' || navigator.onLine === false || Date.now() - last < 30 * 60 * 1000) return;
+      last = Date.now();
+      void accessExpired().then((expired) => {
+        if (expired) {
+          show('Tu acceso a la app ha caducado', { label: 'Volver a entrar', run: () => window.location.assign('/api/entrar') }, Infinity);
+        }
+      });
+    };
+    check();
+    document.addEventListener('visibilitychange', check);
+    return () => document.removeEventListener('visibilitychange', check);
+  }, [show]);
 }
 
 // ---------- Instalación ----------

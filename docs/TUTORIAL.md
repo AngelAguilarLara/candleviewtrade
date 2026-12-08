@@ -100,7 +100,7 @@ El botón **Lectura** (el icono de la bombilla en el móvil, o «Ver lectura» j
   - **No son señales para comprar o vender**: estas herramientas fallan a menudo.
 - **Datos**: lo más alto y lo más bajo de hoy, cuánto se ha negociado y, en cripto, el cambio en 7 días.
 - **Anuncios**: los próximos días en que la **Reserva Federal (Fed)** de EE. UU. y el **Banco Central Europeo (BCE)** anuncian los tipos de interés. Esos días el precio suele moverse más de lo normal, y nadie sabe hacia dónde.
-- **Noticias**: titulares de economía en español (Cinco Días). Arriba salen los que hablan del mercado que estás mirando.
+- **Noticias**: titulares de economía en español de Cinco Días, Expansión, La Vanguardia y 20minutos. Arriba salen los que hablan del mercado que estás mirando. Si alguna vez sale «Tu acceso a la app ha caducado», pulsa «Volver a entrar» y escribe otra vez tu correo y el código.
   - Algunos titulares llevan un **«¿Qué es…?»** («¿Qué es la Fed?») que explica la palabra difícil.
   - Una noticia puede influir en el precio, o no: muchas veces el precio ya se había movido antes de que saliera.
 
@@ -147,6 +147,7 @@ El botón **Lectura** (el icono de la bombilla en el móvil, o «Ver lectura» j
 
 Lo que ha ido cambiando, de lo más nuevo a lo más antiguo, para que sepas qué hay de nuevo cuando actualices.
 
+- **8 dic 2026**: más medios en Noticias: además de Cinco Días, Expansión, La Vanguardia y 20minutos. Si tu acceso caduca, la app te avisa para volver a entrar.
 - **8 dic 2026**: ¡la app ya está publicada! Se abre en su dirección de internet y se entra con tu correo y un código (paso 2). Solo pueden entrar las personas invitadas.
 - **8 dic 2026**: en divisas ya no salen velas de fin de semana ni de Navidad o Año Nuevo, cuando el mercado está cerrado. En acciones y divisas, al arrastrar hacia la izquierda se cargan precios más antiguos.
 - **7 dic 2026**:

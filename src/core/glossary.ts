@@ -277,7 +277,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     term: 'Noticias',
     short: 'Titulares de economía de medios españoles, para tener contexto. No dicen si el precio va a subir o bajar.',
     long:
-      'Son los titulares de los últimos 3 días de Cinco Días (su portada y su sección de mercados). Si alguno habla del mercado que estás viendo, sale arriba con una etiqueta ("Menciona Apple"). ' +
+      'Son los titulares de los últimos 3 días de Cinco Días, Expansión, La Vanguardia y 20minutos (sin columnas de opinión). Si la misma noticia sale en varios medios, se ve una vez. Si alguno habla del mercado que estás viendo, sale arriba con una etiqueta ("Menciona Apple"). ' +
       'A veces una noticia cambia lo que la gente cree que valdrá algo, y entonces compra o vende más. Pero muchas veces el precio ya se había movido antes de que la leyeras, porque otros se enteraron antes. ' +
       'Además, una misma noticia puede subir un precio un día y bajarlo otro: que el precio se mueva a la vez que una noticia no prueba que sea la causa. ' +
       'Si un titular usa una palabra difícil (la Fed, el IPC, una opa…), debajo sale «¿Qué es…?» para explicarla. ' +

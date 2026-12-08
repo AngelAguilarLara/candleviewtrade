@@ -3,7 +3,9 @@ import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import pkg from './package.json' with { type: 'json' };
+import { handle } from './worker/proxy';
 
 /**
  * Content-Security-Policy (solo en el build: el servidor de desarrollo necesita ws://localhost para
@@ -50,11 +52,41 @@ function cspPlugin(): Plugin {
   };
 }
 
+/**
+ * `/api/*` en desarrollo y en `vite preview`: el mismo código que el Worker de Cloudflare (`worker/proxy.ts`)
+ * con el `fetch` de Node, para que la app se comporte igual que publicada (sin Cloudflare Access). Va antes
+ * del "fallback" de Vite, que si no devolvería index.html con un 200.
+ */
+function apiDevPlugin(): Plugin {
+  const middleware = (req: IncomingMessage, res: ServerResponse, next: () => void) => {
+    if (!req.url?.startsWith('/api/')) return next();
+    const headers = new Headers();
+    for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
+    const request = new Request(`http://${req.headers.host ?? 'localhost'}${req.url}`, { method: req.method, headers });
+    handle(request, { fetch: (u, i) => fetch(u, i), now: () => Date.now() })
+      .then(async (r) => {
+        res.statusCode = r.status;
+        r.headers.forEach((v, k) => res.setHeader(k, v));
+        res.end(Buffer.from(await r.arrayBuffer()));
+      })
+      .catch(() => {
+        res.statusCode = 500;
+        res.end();
+      });
+  };
+  return {
+    name: 'cvt-api-dev',
+    configureServer: (server) => void server.middlewares.use(middleware),
+    configurePreviewServer: (server) => void server.middlewares.use(middleware),
+  };
+}
+
 export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     tailwindcss(),
     cspPlugin(),
+    apiDevPlugin(),
     // PWA instalable. 'prompt': la app avisa de una versión nueva en vez de recargarse sola
     // (recargar cortaría el WebSocket y el gráfico en mitad de una sesión).
     mode !== 'test' &&
