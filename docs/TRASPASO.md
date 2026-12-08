@@ -14,11 +14,13 @@
   - **Cada fusión en `main` se publica sola** en 1–2 minutos. Las vistas previas de ramas están desactivadas.
   - Ya no hace falta `wrangler login` ni `npm run deploy`.
 - Access:
-  - Alcance «All traffic». Política «Cloudflare account»: de momento solo entra el usuario.
+  - Alcance «All traffic».
+  - Políticas «Cloudflare account members» y **«Amigos»** (selector Emails). Los correos los gestiona el usuario en la pestaña Access del Worker › Manage access, o en Zero Trust › Access controls › Applications.
+  - Entrada con **One-time PIN** (código por correo), activado en Integrations › Identity providers y en Login methods de la app. Hizo falta elegir el **plan Zero Trust Free** (0 €), que lo eligió el usuario.
   - Todo pide iniciar sesión (302 a `aguilarlara96.cloudflareaccess.com`), incluidos `sw.js`, el manifiesto y `/api/rss`.
   - Por eso el manifiesto va con `crossorigin="use-credentials"` (`useCredentials` de VitePWA).
 - **Pendiente**:
-  - el usuario añade los correos de sus amigos (Zero Trust › Access › una política con «Emails») y alarga la duración de la sesión;
+  - comprobar que la duración de la sesión es larga (estaba en 24 h; mejor 1 mes);
   - probar la instalación en Android y iPhone;
   - la siguiente PR: usar los feeds del proxy en el cliente.
 
