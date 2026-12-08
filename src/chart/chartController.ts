@@ -29,8 +29,10 @@ import { macdPrecision, type Series } from '../core/indicators';
 import type { ChartType } from '../state/settingsStore';
 import { IndicatorEngine, layoutPanes, mergeCandles, type Enabled, type LegendValues } from './indicatorEngine';
 import { readChartColors, type ChartColors } from './theme';
+import { viewRange, type ChartView } from './viewRange';
 
 export type { LegendValues } from './indicatorEngine';
+export type { ChartView } from './viewRange';
 
 export interface ChartCallbacks {
   /** Vela REAL bajo la cruz (también con Heikin-Ashi o línea), o null al salir. */
@@ -56,6 +58,9 @@ const TAIL = 1001;
 
 /** Con menos de estas velas ocultas a la izquierda se pide más histórico. */
 const OLDER_THRESHOLD = 50;
+
+/** Separación mínima entre velas en «Todo» (px): miles de velas semanales en un móvil. */
+const ALL_MIN_SPACING = 0.1;
 /** Tope de velas en memoria (móviles). */
 const MAX_BARS = 20_000;
 /** A partir de tantas velas nuevas de golpe, se repinta con setData en vez de update(). */
@@ -128,6 +133,12 @@ export class ChartController {
   /** Tras un fallo al pedir histórico: no reintentar antes de esta hora (backoff 2 s → 30 s). */
   private olderRetryAt = 0;
   private olderFailures = 0;
+  /** Encuadre pedido ("Último mes", "Todo") a la espera de su histórico; `tf`: la temporalidad que necesita. */
+  private pendingView: { view: ChartView; tf: Timeframe; awaitReset: boolean } | null = null;
+  private viewRetry: ReturnType<typeof setTimeout> | null = null;
+  private currentTf: Timeframe | null = null;
+  /** El histórico en pantalla es la copia guardada: luego llega el de la red y lo sustituye. */
+  private staleHistory = false;
   private readonly touch: boolean;
 
   constructor(
@@ -199,6 +210,9 @@ export class ChartController {
       });
     });
     this.resizeObserver.observe(container);
+    // Si el usuario mueve o amplía el gráfico mientras carga "Todo", manda él: se deja de encuadrar.
+    const takeOver = () => this.cancelView();
+    for (const ev of ['pointerdown', 'wheel', 'touchstart'] as const) container.addEventListener(ev, takeOver, { passive: true });
 
     this.chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
       if (this.destroyed) return;
@@ -537,6 +551,13 @@ export class ChartController {
   reset(tf: Timeframe) {
     if (this.destroyed) return;
     this.gen++;
+    this.currentTf = tf;
+    // El encuadre sobrevive solo al cambio de temporalidad que lo acompaña; otro (otro mercado, otra
+    // temporalidad) lo anula: el usuario ha elegido otra cosa.
+    if (this.pendingView?.awaitReset && this.pendingView.tf === tf) this.pendingView.awaitReset = false;
+    else this.cancelView();
+    // "Todo" lo baja para que quepa la historia entera; en el resto, más velas en pantalla = más peticiones.
+    this.chart.timeScale().applyOptions({ minBarSpacing: 0.5 });
     this.dailyOrMore = isDailyOrMore(tf);
     this.pending.clear();
     if (this.frame !== null) cancelAnimationFrame(this.frame);
@@ -597,9 +618,11 @@ export class ChartController {
     }
   }
 
-  setHistory(candles: Candle[]) {
+  /** `stale`: es la copia guardada y llegará otra de la red (un encuadre pendiente espera a esa). */
+  setHistory(candles: Candle[], stale = false) {
     if (this.destroyed) return;
     this.gen++;
+    this.staleHistory = stale;
     // Los índices cambian: la cruz anterior ya no apunta a la misma vela.
     this.hoverIndex = null;
     this.chart.clearCrosshairPosition();
@@ -608,12 +631,14 @@ export class ChartController {
     this.rebuildTimes();
     this.engine.clear();
     this.engine.compute(this.data, 0, this.enabled, this.chartType === 'heikin');
-    this.setAllData();
+    // Antes de pintar: setData avisa ya del cambio de rango, todavía con el encuadre anterior (p. ej. el de
+    // «Todo», desde la primera vela), y sin esto se pediría historia antigua que nadie ha pedido.
     this.loadingOlder = false;
     this.historyComplete = false;
     this.olderRetryAt = 0;
     this.olderFailures = 0;
     this.needsInitialRange = true;
+    this.setAllData();
     // El histórico nuevo se encuadra en el presente: el botón "Ahora" ya no aplica.
     if (this.away) {
       this.away = false;
@@ -625,7 +650,7 @@ export class ChartController {
   }
 
   private maybeRequestOlder() {
-    if (this.destroyed || this.loadingOlder || this.historyComplete || this.needsInitialRange || !this.data.length) return;
+    if (this.destroyed || (this.staleHistory && this.pendingView) || this.loadingOlder || this.historyComplete || this.needsInitialRange || !this.data.length) return;
     if (Date.now() < this.olderRetryAt) return;
     const range = this.chart.timeScale().getVisibleLogicalRange();
     if (!range) return;
@@ -653,6 +678,7 @@ export class ChartController {
     const add = older.filter((c) => c.time < first);
     if (!add.length) {
       this.historyComplete = true;
+      if (this.pendingView) this.runView();
       return;
     }
     const ts = this.chart.timeScale();
@@ -673,15 +699,100 @@ export class ChartController {
     if (before && after && Math.abs(after.from - before.from) < 0.5) {
       ts.setVisibleLogicalRange({ from: before.from + add.length, to: before.to + add.length });
     }
+    if (this.pendingView) this.runView();
   }
 
-  /** Fallo al pedir histórico: permitir reintentar en el siguiente desplazamiento. */
-  olderFailed(gen: number) {
+  /**
+   * Fallo al pedir histórico: permitir reintentar en el siguiente desplazamiento. `waitMs`: espera que
+   * pide la fuente (límite por minuto); `final`: no tiene arreglo hoy (límite diario, sin consultas).
+   */
+  olderFailed(gen: number, { waitMs = 0, final = false }: { waitMs?: number; final?: boolean } = {}) {
     if (gen !== this.gen) return;
     this.loadingOlder = false;
     // Sin esto, cada fotograma del arrastre lanzaría otra petición (y Binance acabaría bloqueando la IP).
     this.olderFailures++;
-    this.olderRetryAt = Date.now() + Math.min(30_000, 2000 * 2 ** (this.olderFailures - 1));
+    const wait = Math.max(waitMs, Math.min(30_000, 2000 * 2 ** (this.olderFailures - 1)));
+    this.olderRetryAt = Date.now() + wait;
+    if (!this.pendingView) return;
+    // "Todo" a medias: un fallo pasajero (red, límite por minuto) se reintenta solo, porque sin
+    // desplazar el gráfico nadie más volvería a pedir. Si no tiene arreglo, se queda con lo que hay.
+    if (final || this.olderFailures > 4) return this.finishView();
+    if (this.viewRetry) clearTimeout(this.viewRetry);
+    this.viewRetry = setTimeout(() => {
+      this.viewRetry = null;
+      this.maybeRequestOlder();
+    }, wait + 100);
+  }
+
+  /** El histórico de la red ya está en pantalla (lo guardado se ha puesto al día sin repintar). */
+  markFresh() {
+    if (this.destroyed || !this.staleHistory) return;
+    this.staleHistory = false;
+    if (!this.pendingView) return;
+    // La puesta al día puede estar aún esperando al fotograma: encuadrar con las velas ya pintadas.
+    if (this.pending.size) {
+      if (this.frame !== null) cancelAnimationFrame(this.frame);
+      this.frame = null;
+      this.flush();
+    }
+    this.runView();
+  }
+
+  /** Deja de esperar el encuadre (también si la fuente falla: con la copia guardada se quedaría a medias). */
+  cancelView() {
+    this.pendingView = null;
+    if (this.viewRetry) clearTimeout(this.viewRetry);
+    this.viewRetry = null;
+  }
+
+  /**
+   * "Último mes" o "Todo". `tf` es la temporalidad que necesita: si ya es la del gráfico y hay velas, se
+   * aplica ya; si no, cuando llegue su histórico (el que llama cambia la temporalidad justo después).
+   */
+  requestView(view: ChartView, tf: Timeframe) {
+    if (this.destroyed) return;
+    this.cancelView();
+    this.pendingView = { view, tf, awaitReset: tf !== this.currentTf };
+    if (tf === this.currentTf && this.data.length && !this.needsInitialRange) this.runView();
+  }
+
+  /**
+   * Aplica el encuadre pendiente. Si faltan velas antiguas, encuadra desde la primera: eso deja menos de
+   * OLDER_THRESHOLD velas ocultas a la izquierda y el gráfico pide la tanda anterior él solo; al llegar
+   * (prependHistory) se vuelve a llamar. Termina cuando llega al principio, al tope o a un fallo.
+   */
+  private runView() {
+    const pv = this.pendingView;
+    if (this.destroyed || !pv || pv.tf !== this.currentTf || !this.data.length) return;
+    if (this.chart.timeScale().width() === 0) {
+      // Sin ancho todavía (pestaña oculta): se aplica con el encuadre inicial, al tenerlo.
+      this.needsInitialRange = true;
+      return;
+    }
+    this.needsInitialRange = false;
+    // Miles de velas semanales en un móvil (p. ej. Apple desde 1980): ~0,15 px por vela.
+    if (pv.view === 'all') this.chart.timeScale().applyOptions({ minBarSpacing: ALL_MIN_SPACING });
+    const n = this.data.length;
+    // Con la copia guardada se encuadra lo que hay, pero se espera a la de la red para terminar.
+    const more = !this.staleHistory && !this.historyComplete && n < MAX_BARS;
+    const { from, done } = viewRange(pv.view, this.data.map((c) => c.time), more);
+    this.chart.timeScale().setVisibleLogicalRange({ from, to: n + 2 });
+    if (done && !this.staleHistory) this.cancelView();
+    if (done) return;
+    // En un móvil estrecho no caben tantas velas ni a 0,1 px: lwc dejaría ocultas las primeras, el gráfico
+    // no pediría más y el encuadre esperaría para siempre. (No vale leer el rango: lwc lo aplica al pintar.)
+    if (!this.staleHistory && n + 3 > this.chart.timeScale().width() / ALL_MIN_SPACING) return this.cancelView();
+    // Si faltan velas, se ven todas las que hay mientras llegan las anteriores (las pide el gráfico).
+    this.maybeRequestOlder();
+  }
+
+  /** Tras un fallo al pedir más histórico: encuadra con lo que haya y deja de esperar. */
+  private finishView() {
+    const pv = this.pendingView;
+    this.cancelView();
+    if (!pv || pv.tf !== this.currentTf || !this.data.length) return;
+    const { from } = viewRange(pv.view, this.data.map((c) => c.time), false);
+    this.chart.timeScale().setVisibleLogicalRange({ from, to: this.data.length + 2 });
   }
 
   /**
@@ -690,6 +801,7 @@ export class ChartController {
    */
   private applyInitialRange() {
     if (this.destroyed || !this.needsInitialRange || !this.data.length) return;
+    if (this.pendingView?.tf === this.currentTf) return this.runView();
     // Ancho real del área de velas según lwc (su propio autoSize puede ir un fotograma por detrás).
     const width = this.chart.timeScale().width();
     if (width === 0) return;
@@ -801,6 +913,7 @@ export class ChartController {
 
   destroy() {
     this.destroyed = true;
+    this.cancelView();
     this.resizeObserver.disconnect();
     if (this.frame !== null) cancelAnimationFrame(this.frame);
     if (this.resizeFrame !== null) cancelAnimationFrame(this.resizeFrame);

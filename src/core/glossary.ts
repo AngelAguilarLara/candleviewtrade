@@ -95,10 +95,11 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   {
     id: 'temporalidad',
     term: 'Temporalidad',
-    short: 'Lo que dura cada vela: 15m = 15 minutos, 1h = una hora, 1D = un día, 1S = una semana.',
+    short: 'Lo que dura cada vela: 15m = 15 minutos, 1h = una hora, 1D = un día, 1 sem = una semana.',
     long:
       'Cambiar la temporalidad es como hacer zoom en el tiempo. En velas de 1 minuto se ve mucho "ruido" (movimientos pequeños sin importancia); en velas diarias o semanales se ve mejor la dirección general. ' +
-      'Una misma moneda puede subir en velas de 1 hora y bajar en velas diarias a la vez.',
+      'Una misma moneda puede subir en velas de 1 hora y bajar en velas diarias a la vez. ' +
+      'Los botones «Último mes» y «Todo» encuadran el gráfico de un toque: el último mes en velas de 1 día, o toda la historia del mercado (desde que hay datos) en velas semanales. En «Todo» caben tantas velas que se ven como una línea, y los primeros años pueden parecer planos porque el precio era mucho más bajo: amplía con los dedos o la rueda para ver detalle.',
   },
   {
     id: 'tendencia',

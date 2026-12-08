@@ -71,7 +71,13 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
         feed
           .loadOlder(before)
           .then((older) => ctrl.prependHistory(older, gen))
-          .catch(() => ctrl.olderFailed(gen))
+          .catch((err: unknown) => {
+            // TdError de Twelve Data (sin importarlo aquí: va en su propio trozo de código).
+            // Solo se reintentan los fallos pasajeros (red, límite por minuto); el resto gastaría consultas.
+            const e = err as { kind?: string; waitMs?: number } | null;
+            const final = !!e?.kind && e.kind !== 'minute' && e.kind !== 'network';
+            ctrl.olderFailed(gen, { waitMs: e?.waitMs ?? 0, final });
+          })
           .finally(() => {
             if (feedRef.current === feed) setLoadingOlder(false);
           });
@@ -217,7 +223,7 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
         },
         onHistory: (candles, info) => {
           showingSaved = !!info.stale;
-          ctrl.setHistory(candles);
+          ctrl.setHistory(candles, info.stale);
           setLoading(false);
           setError(null);
           lastTime = candles.at(-1)?.time ?? -Infinity;
@@ -246,6 +252,7 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
             lastTail = ctrl.snapshot(1001);
             updateSignals();
           }
+          ctrl.markFresh();
           setError(null);
           liveMarket.set({ dataAt: null, error: null });
           if (firstFresh) save();
@@ -259,6 +266,7 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
         onStatus: (status) => liveMarket.set({ status }),
         onMarket: ({ nextOpen, resume }) => liveMarket.set({ nextOpen, resume }),
         onError: (msg) => {
+          ctrl.cancelView();
           setError(msg);
           setLoading(false);
           liveMarket.set({ error: msg });

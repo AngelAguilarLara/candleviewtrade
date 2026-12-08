@@ -90,6 +90,9 @@ describe('isNoDataError', () => {
     const { TdError, isNoDataError } = await import('./twelveData');
     expect(isNoDataError(new TdError('other', 'No data is available on the specified dates. Try setting different start/end dates.'))).toBe(true);
     expect(isNoDataError(new TdError('key', 'Invalid API key'))).toBe(false);
+    // Antes de la primera vela de la historia (p. ej. Apple antes de 1980).
+    expect(isNoDataError(new TdError('notfound', 'Data not found'))).toBe(true);
+    expect(isNoDataError(new TdError('notfound', 'Symbol not found: XYZ'))).toBe(false);
     expect(isNoDataError(new Error('No data is available'))).toBe(false);
   });
 });

@@ -55,6 +55,7 @@ Abajo, en el móvil, hay tres pestañas: **Mercados**, **Gráfico** y **Ajustes*
   - las líneas finas marcan el **máximo** y el **mínimo**.
   - Toca una vela (o pasa el ratón) para ver sus números.
 - **La fila 1m · 5m · 15m · 1h · 4h · 1D · 1 sem** elige cuánto tiempo resume cada vela: un minuto, una hora, un día, una semana… Es como una lupa: 1m para ver lo que pasa ahora mismo, 1D o 1 sem para ver meses o años.
+- **«Mes» y «Todo»** (a la derecha de esa fila; en el ordenador pone «Último mes») encuadran el gráfico de un toque: **Mes** enseña las últimas cuatro semanas con una vela por día, y **Todo** enseña toda la historia del mercado desde que hay datos, con una vela por semana (Apple, por ejemplo, desde 1980). En «Todo» hay tantas velas que se ven como una línea, y los primeros años pueden parecer planos porque el precio era mucho más bajo: separa dos dedos sobre el gráfico (o usa la rueda del ratón) para acercarte. Si tocas el gráfico mientras se cargan los años antiguos, deja de encuadrar y te deja moverte a tu aire.
 - **Moverte por el gráfico**: arrastra hacia los lados; pellizca (o usa la rueda del ratón) para acercar o alejar. Si arrastras hacia la izquierda, van apareciendo precios más antiguos. Para volver al presente, toca **«Ahora»**.
 - **La píldora de estado** (arriba a la derecha) dice si los datos están al día:
 
@@ -148,6 +149,7 @@ El botón **Lectura** (el icono de la bombilla en el móvil, o «Ver lectura» j
 
 Lo que ha ido cambiando, de lo más nuevo a lo más antiguo, para que sepas qué hay de nuevo cuando actualices.
 
+- **8 dic 2026**: botones **«Mes»** y **«Todo»** junto a las velas: ver el último mes o toda la historia de un mercado de un toque (paso 4).
 - **8 dic 2026**: más medios en Noticias: además de Cinco Días, Expansión, La Vanguardia y 20minutos. Si tu acceso caduca, la app te avisa para volver a entrar.
 - **8 dic 2026**: ¡la app ya está publicada! Se abre en su dirección de internet y se entra con tu correo y un código (paso 2). Solo pueden entrar las personas invitadas.
 - **8 dic 2026**: en divisas ya no salen velas de fin de semana ni de Navidad o Año Nuevo, cuando el mercado está cerrado. En acciones y divisas, al arrastrar hacia la izquierda se cargan precios más antiguos.

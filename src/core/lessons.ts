@@ -71,7 +71,7 @@ export const LESSONS: readonly Lesson[] = [
     steps: [
       {
         title: 'Cada vela puede durar distinto',
-        text: 'Arriba eliges cuánto tiempo resume cada vela: desde 1 minuto hasta 1 semana. Los precios son los mismos; cambia la "lupa" con la que los miras.',
+        text: 'Arriba eliges cuánto tiempo resume cada vela: desde 1 minuto hasta 1 semana. Los precios son los mismos; cambia la "lupa" con la que los miras. «Último mes» y «Todo», a la derecha, eligen la lupa por ti.',
         art: 'timeframes',
         glossary: 'temporalidad',
       },

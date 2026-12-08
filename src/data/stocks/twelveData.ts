@@ -171,9 +171,12 @@ async function tdGet<T>(path: string, params: Record<string, string>, key: strin
   return json;
 }
 
-/** "No data is available on the specified dates…" (código 400). */
+/**
+ * "No data is available on the specified dates…" (código 400) o, antes de la primera vela de la
+ * historia, 404 "Data not found".
+ */
 export function isNoDataError(e: unknown): boolean {
-  return e instanceof TdError && /no data is available/i.test(e.message);
+  return e instanceof TdError && /no data is available|^data not found$/i.test(e.message.trim());
 }
 
 /**
