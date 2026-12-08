@@ -962,3 +962,21 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
   - Tutorial: «¿Cuándo falla?» (no «Ver por qué»), horario de la bolsa con el cambio de hora, y avisos en segundo plano en el móvil no garantizados.
 - Comprobado otra vez en `wrangler dev`: los 9 feeds devuelven titulares (10–60) con los acentos bien.
 - 391 tests.
+
+### 2026-12-08 · Publicada en Cloudflare con Access (rama `fix/pwa-con-access`)
+- El usuario prefirió que **solo entren las personas que él elija** y conectó Cloudflare a su GitHub (Workers Builds).
+  - Hubo un tropiezo: al principio cogió la opción de **clonar por URL**, que crea un repositorio nuevo («A repository with that name already exists»). La buena es «Continue with GitHub» y elegir el repositorio de la lista.
+- Configuración:
+  - proyecto `candleviewtrade`, build `npm run build`, deploy `npx wrangler deploy`;
+  - Preview builds desactivados;
+  - **Protect with Cloudflare Access**: alcance «All traffic» y política «Cloudflare account».
+  - La política «Email domain» se descartó: con Gmail dejaría entrar a cualquiera.
+- La primera build salió bien en 1 min 31 s, con Node 24.22.1 y npm 10.9.2. Dirección: https://candleviewtrade.aguilarlara96.workers.dev.
+- Comprobado con `curl` sin sesión: `/`, `/sw.js`, `/manifest.webmanifest` y `/api/rss` dan 302 al inicio de sesión de Access.
+- **Arreglo**: `useCredentials: true` en VitePWA. El manifiesto se pide sin cookies si no lleva `crossorigin="use-credentials"`, Access lo redirige al login y no se podría instalar.
+- Tutorial:
+  - la dirección;
+  - el paso de entrar con correo y código;
+  - en el iPhone, la app instalada pide el código otra vez;
+  - dos entradas en «Si algo no va bien»;
+  - una línea en Novedades.

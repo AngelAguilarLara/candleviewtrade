@@ -17,8 +17,18 @@ Los precios se ven en **gráficos de velas**. Cada vela resume lo que hizo el pr
 
 ## 2. Abrirla
 
-1. Abre la dirección que te han pasado en el navegador del móvil: **Chrome** en Android o **Safari** en iPhone. En el ordenador vale cualquier navegador moderno.
-2. La primera vez sale una **bienvenida** encima del gráfico que explica qué estás viendo. Léela y pulsa **«Entendido»**. Si quieres volver a verla: **Ajustes › Aprende › Volver a ver la bienvenida**.
+1. Abre esta dirección en el navegador del móvil: **Chrome** en Android o **Safari** en iPhone. En el ordenador vale cualquier navegador moderno.
+
+   **https://candleviewtrade.aguilarlara96.workers.dev**
+
+   No se la pases a nadie: la app es solo para las personas invitadas.
+2. **Entrar con tu correo.** Antes de abrirse, sale una página de Cloudflare (el servicio que guarda la app) que pide tu correo:
+   - escribe **el correo con el que te han invitado** y pulsa para que te manden el código;
+   - te llega un correo con un **código de 6 cifras** (mira también en spam). Escríbelo en la página. El código caduca a los 10 minutos y sirve una sola vez;
+   - si tu correo no está invitado, no te llega nada: pide que te añadan.
+
+   No hay que hacerlo cada vez: te volverá a pedir el código de vez en cuando, cuando caduque la sesión.
+3. La primera vez sale una **bienvenida** encima del gráfico que explica qué estás viendo. Léela y pulsa **«Entendido»**. Si quieres volver a verla: **Ajustes › Aprende › Volver a ver la bienvenida**.
 
 ## 3. Instalarla como una app (recomendado en el móvil)
 
@@ -27,6 +37,8 @@ Así tendrás un icono en la pantalla de inicio, se abrirá a pantalla completa 
 - **Android (Chrome)**: abre la app, toca el menú **⋮** (arriba a la derecha) y elige **«Instalar app»** o **«Añadir a pantalla de inicio»**.
 - **iPhone (Safari)**: toca el botón **Compartir** (el cuadrado con una flecha hacia arriba), baja y elige **«Añadir a pantalla de inicio»**.
 - **Ordenador (Chrome o Edge)**: en la barra de direcciones aparece un icono de instalar; también está en el menú.
+
+En el **iPhone**, la app instalada no comparte la sesión con Safari: la primera vez que la abras desde el icono te volverá a pedir el correo y el código.
 
 Cuando haya una versión nueva, la app lo dirá con un aviso: **«Hay una versión nueva · Actualizar»**. Pulsa «Actualizar» cuando te venga bien.
 
@@ -116,6 +128,8 @@ El botón **Lectura** (el icono de la bombilla en el móvil, o «Ver lectura» j
 
 ## 10. Si algo no va bien
 
+- **No me llega el código de entrada**: mira en spam y espera un minuto. Si sigue sin llegar, es que tu correo no está invitado (o lo escribiste distinto): pide que te añadan.
+- **Me vuelve a pedir el correo**: es normal de vez en cuando, cuando caduca la sesión. Repite el paso 2.
 - **No veo acciones ni divisas, sale la tarjeta para conectar la cuenta**: falta tu clave de Twelve Data (paso 5). Si ya la pegaste y ha desaparecido, es que estás en otro navegador o se borraron sus datos: vuelve a pegarla.
 - **«Esa clave no funciona»**: cópiala otra vez entera, sin espacios, desde el panel de Twelve Data.
 - **«En pausa» o «Sin consultas hasta…»**: se han gastado las 800 consultas gratuitas del día. Mañana vuelve a funcionar; mientras, la cripto va con normalidad.
@@ -133,6 +147,7 @@ El botón **Lectura** (el icono de la bombilla en el móvil, o «Ver lectura» j
 
 Lo que ha ido cambiando, de lo más nuevo a lo más antiguo, para que sepas qué hay de nuevo cuando actualices.
 
+- **8 dic 2026**: ¡la app ya está publicada! Se abre en su dirección de internet y se entra con tu correo y un código (paso 2). Solo pueden entrar las personas invitadas.
 - **8 dic 2026**: en divisas ya no salen velas de fin de semana ni de Navidad o Año Nuevo, cuando el mercado está cerrado. En acciones y divisas, al arrastrar hacia la izquierda se cargan precios más antiguos.
 - **7 dic 2026**:
   - lecciones de 2 minutos, con práctica sobre el gráfico real;

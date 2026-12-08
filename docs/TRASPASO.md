@@ -8,7 +8,21 @@
 
 ## 1. Estado en una frase
 
-**Al 2026-12-08**: la app está **lista para publicarse en Cloudflare Workers** (rama `feat/cloudflare-y-tutorial`; ver la sección "Publicar en Cloudflare" más abajo). Falta que **el usuario cree su cuenta de Cloudflare** y haga `npx wrangler login`; después, `npm run deploy`. También existe **`docs/TUTORIAL.md`**, la guía para sus amigos, que se mantiene al día en cada PR (regla de `CLAUDE.md`).
+**Publicada el 2026-12-08** en **https://candleviewtrade.aguilarlara96.workers.dev**, protegida con **Cloudflare Access**.
+- Cómo se publica: integración de Git de Cloudflare (Workers Builds), configurada por el usuario en el panel.
+  - Proyecto `candleviewtrade`; build `npm run build`; deploy `npx wrangler deploy`.
+  - **Cada fusión en `main` se publica sola** en 1–2 minutos. Las vistas previas de ramas están desactivadas.
+  - Ya no hace falta `wrangler login` ni `npm run deploy`.
+- Access:
+  - Alcance «All traffic». Política «Cloudflare account»: de momento solo entra el usuario.
+  - Todo pide iniciar sesión (302 a `aguilarlara96.cloudflareaccess.com`), incluidos `sw.js`, el manifiesto y `/api/rss`.
+  - Por eso el manifiesto va con `crossorigin="use-credentials"` (`useCredentials` de VitePWA).
+- **Pendiente**:
+  - el usuario añade los correos de sus amigos (Zero Trust › Access › una política con «Emails») y alarga la duración de la sesión;
+  - probar la instalación en Android y iPhone;
+  - la siguiente PR: usar los feeds del proxy en el cliente.
+
+(Histórico) Al 2026-12-08 la app quedó **lista para publicarse en Cloudflare Workers** (rama `feat/cloudflare-y-tutorial`; ver la sección "Publicar en Cloudflare" más abajo). Falta que **el usuario cree su cuenta de Cloudflare** y haga `npx wrangler login`; después, `npm run deploy`. También existe **`docs/TUTORIAL.md`**, la guía para sus amigos, que se mantiene al día en cada PR (regla de `CLAUDE.md`).
 
 ### Publicar en Cloudflare (pasos)
 
