@@ -1055,5 +1055,12 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
   - **Arreglo de paso** (`stockFeed.loadOlder`): antes de la primera vela Twelve Data contesta **404 "Data not found"**; ahora es «principio del histórico» (lista vacía). Antes se trataba como fallo y se reintentaba sin fin al llegar al principio, gastando consultas.
 - **Crítica (Plan, opus)** antes de cerrar: de ahí salieron la copia guardada que nunca terminaba, el `minBarSpacing` global, los reintentos, el encuadre que saltaba a otro mercado, ceder el control al tocar, 1 día en vez de 4 h para el mes (en el móvil 4 h eran 180 velas de 2 px) y sacar los botones de la fila.
 - **Probado en el navegador**: Apple «Todo» → 2.401 velas semanales desde 1980-12-08, completo y sin fallos; BTC «Todo» → desde 2017-08-14; «Último mes» → desde el 8–9 nov en 1D; tocar el gráfico y cambiar de mercado cancelan el encuadre; móvil 375 px: se ven «Mes» y «Todo».
+- **Revisión de código (opus)**, aplicada:
+  - `markFresh` pinta antes las velas de la puesta al día pendientes y se llama después de `snapshot` en `onFresh`: si no, «Último mes» se encuadraba con la última vela guardada.
+  - Solo se reintentan los fallos `minute` y `network` (y los de Binance, sin `kind`); `plan`, `other`, `day`, `key`… terminan el encuadre sin gastar consultas.
+  - Una sola regla de "principio de la historia": `isNoDataError` reconoce también el 404 «Data not found» y `fetchTdSeries` lo convierte en lista vacía (se quitó el `catch` aparte de `loadOlder`, que habría tomado cualquier 404 por el principio).
+  - Si la fuente falla (`onError`) se cancela el encuadre pendiente.
+  - En un móvil estrecho, si ni a 0,1 px caben todas las velas, «Todo» deja de esperar (cálculo con el ancho; **leer el rango no vale: lwc aplica `setVisibleLogicalRange` al pintar** y `getVisibleLogicalRange` devuelve el anterior hasta entonces).
+- **Fallo encontrado al probar** (venía de antes, lo destapó «Todo»): `setHistory` pintaba (`setData`, que avisa ya del cambio de rango) antes de poner `needsInitialRange`; con el rango de «Todo» (desde la primera vela) se pedía una tanda antigua al pasar a 1D y el mes se veía en 2022. Ahora el estado se pone antes de pintar. Probado: Apple «Todo»→«Último mes» dos veces seguidas y BTC, bien y sin peticiones de más.
 - **Sin decidir**: escala logarítmica en «Todo» (40 años aplastan los primeros). De momento la ayuda lo explica.
 - Textos: ayuda «temporalidad», lección «El mismo precio, distintas lupas», tutorial (paso 4 y Novedades).

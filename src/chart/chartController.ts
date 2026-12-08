@@ -59,6 +59,8 @@ const TAIL = 1001;
 /** Con menos de estas velas ocultas a la izquierda se pide más histórico. */
 const OLDER_THRESHOLD = 50;
 
+/** Separación mínima entre velas en «Todo» (px): miles de velas semanales en un móvil. */
+const ALL_MIN_SPACING = 0.1;
 /** Tope de velas en memoria (móviles). */
 const MAX_BARS = 20_000;
 /** A partir de tantas velas nuevas de golpe, se repinta con setData en vez de update(). */
@@ -629,12 +631,14 @@ export class ChartController {
     this.rebuildTimes();
     this.engine.clear();
     this.engine.compute(this.data, 0, this.enabled, this.chartType === 'heikin');
-    this.setAllData();
+    // Antes de pintar: setData avisa ya del cambio de rango, todavía con el encuadre anterior (p. ej. el de
+    // «Todo», desde la primera vela), y sin esto se pediría historia antigua que nadie ha pedido.
     this.loadingOlder = false;
     this.historyComplete = false;
     this.olderRetryAt = 0;
     this.olderFailures = 0;
     this.needsInitialRange = true;
+    this.setAllData();
     // El histórico nuevo se encuadra en el presente: el botón "Ahora" ya no aplica.
     if (this.away) {
       this.away = false;
@@ -724,10 +728,18 @@ export class ChartController {
   markFresh() {
     if (this.destroyed || !this.staleHistory) return;
     this.staleHistory = false;
-    if (this.pendingView) this.runView();
+    if (!this.pendingView) return;
+    // La puesta al día puede estar aún esperando al fotograma: encuadrar con las velas ya pintadas.
+    if (this.pending.size) {
+      if (this.frame !== null) cancelAnimationFrame(this.frame);
+      this.frame = null;
+      this.flush();
+    }
+    this.runView();
   }
 
-  private cancelView() {
+  /** Deja de esperar el encuadre (también si la fuente falla: con la copia guardada se quedaría a medias). */
+  cancelView() {
     this.pendingView = null;
     if (this.viewRetry) clearTimeout(this.viewRetry);
     this.viewRetry = null;
@@ -759,15 +771,19 @@ export class ChartController {
     }
     this.needsInitialRange = false;
     // Miles de velas semanales en un móvil (p. ej. Apple desde 1980): ~0,15 px por vela.
-    if (pv.view === 'all') this.chart.timeScale().applyOptions({ minBarSpacing: 0.1 });
+    if (pv.view === 'all') this.chart.timeScale().applyOptions({ minBarSpacing: ALL_MIN_SPACING });
     const n = this.data.length;
     // Con la copia guardada se encuadra lo que hay, pero se espera a la de la red para terminar.
     const more = !this.staleHistory && !this.historyComplete && n < MAX_BARS;
     const { from, done } = viewRange(pv.view, this.data.map((c) => c.time), more);
     this.chart.timeScale().setVisibleLogicalRange({ from, to: n + 2 });
     if (done && !this.staleHistory) this.cancelView();
+    if (done) return;
+    // En un móvil estrecho no caben tantas velas ni a 0,1 px: lwc dejaría ocultas las primeras, el gráfico
+    // no pediría más y el encuadre esperaría para siempre. (No vale leer el rango: lwc lo aplica al pintar.)
+    if (!this.staleHistory && n + 3 > this.chart.timeScale().width() / ALL_MIN_SPACING) return this.cancelView();
     // Si faltan velas, se ven todas las que hay mientras llegan las anteriores (las pide el gráfico).
-    if (!done) this.maybeRequestOlder();
+    this.maybeRequestOlder();
   }
 
   /** Tras un fallo al pedir más histórico: encuadra con lo que haya y deja de esperar. */

@@ -523,19 +523,13 @@ export class StockFeed {
     if (this.stopped) return [];
     if (this.d.quota.remaining() <= RESERVE + OLDER_MARGIN) throw new TdError('day', 'Sin consultas de sobra para más historia');
     // Una de más: si Twelve Data incluye la vela de `end_date`, se descarta y la página sigue llena.
-    let s;
-    try {
-      s = await this.d.fetchSeries(this.key, this.symbol, this.kind, this.tf, {
-        outputsize: OLDER_PAGE + 1,
-        endDate: beforeUtc,
-        signal: this.abort.signal,
-      });
-    } catch (e) {
-      // Antes de la primera vela Twelve Data contesta 404 "Data not found": es el principio del histórico
-      // (el mercado existe: ya se cargaron sus velas). Como fallo se reintentaría sin fin, gastando consultas.
-      if (e instanceof TdError && e.kind === 'notfound') return [];
-      throw e;
-    }
+    // Antes de la primera vela Twelve Data contesta 404 "Data not found": fetchTdSeries lo convierte en una
+    // lista vacía (isNoDataError), es decir, principio del histórico.
+    const s = await this.d.fetchSeries(this.key, this.symbol, this.kind, this.tf, {
+      outputsize: OLDER_PAGE + 1,
+      endDate: beforeUtc,
+      signal: this.abort.signal,
+    });
     return s.candles.filter((c) => c.time < beforeUtc).slice(-OLDER_PAGE);
   }
 
