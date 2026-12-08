@@ -119,17 +119,26 @@ export function normTitle(s: string): string {
     .trim();
 }
 
-/** Palabras de un título (de 3 letras o más) para comparar titulares casi iguales. */
+/** Palabras de un título (todas: también "no", "a" o los números) para comparar titulares casi iguales. */
 function words(title: string): Set<string> {
-  return new Set(normTitle(title).split(' ').filter((w) => w.length >= 3));
+  return new Set(normTitle(title).split(' ').filter(Boolean));
 }
 
-/** Casi el mismo titular: comparten al menos el 80 % de las palabras (la misma noticia de agencia en dos medios). */
+const NEGATIONS = ['no', 'sin', 'ni', 'nunca'];
+const numbers = (w: Set<string>) => [...w].filter((x) => /\d/.test(x)).sort().join(' ');
+
+/**
+ * Casi el mismo titular (la misma noticia de agencia en dos medios): comparten al menos el 80 % de todas
+ * sus palabras, con los mismos números y las mismas negaciones. "El BCE sube los tipos" y "El BCE no sube
+ * los tipos", o "90.000" y "85.000", son noticias distintas.
+ */
 function nearSame(a: Set<string>, b: Set<string>): boolean {
-  if (a.size < 4 || b.size < 4) return false;
+  if (a.size < 5 || b.size < 5) return false;
+  if (numbers(a) !== numbers(b)) return false;
+  if (NEGATIONS.some((n) => a.has(n) !== b.has(n))) return false;
   let shared = 0;
   for (const w of a) if (b.has(w)) shared++;
-  return shared / Math.max(a.size, b.size) >= 0.8;
+  return shared / (a.size + b.size - shared) >= 0.8;
 }
 
 /** Ventana para buscar titulares casi iguales (la misma noticia sale en varios medios en pocas horas). */
@@ -148,7 +157,8 @@ export function mergeNews(...lists: readonly (readonly NewsItem[])[]): NewsItem[
       const nt = normTitle(n.title);
       if (seenUrl.has(n.url) || seenTitle.has(nt)) continue;
       const w = words(n.title);
-      if (kept.some((k) => Math.abs(k.n.publishedAt - n.publishedAt) <= NEAR_MS && nearSame(k.w, w))) continue;
+      // Solo entre medios distintos: dos titulares del mismo medio son dos noticias (una puede ser la actualización).
+      if (kept.some((k) => k.n.source !== n.source && Math.abs(k.n.publishedAt - n.publishedAt) <= NEAR_MS && nearSame(k.w, w))) continue;
       seenUrl.add(n.url);
       seenTitle.add(nt);
       kept.push({ n, w });

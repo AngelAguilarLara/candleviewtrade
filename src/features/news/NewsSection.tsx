@@ -53,13 +53,12 @@ function failText(r: NewsResult): string {
 
 export function NewsSection({ exchange, symbol }: { exchange: string; symbol: string }) {
   const [open, setOpen] = useState(false);
-  // Los medios del intermediario solo se piden al abrir las noticias la primera vez (ahorra peticiones);
-  // mientras llegan, se sigue viendo lo de Cinco Días.
-  const [opened, setOpened] = useState(false);
+  // Los medios del intermediario solo se piden con las noticias abiertas (ahorra peticiones); mientras
+  // llegan, se sigue viendo lo de Cinco Días. Al volver a abrir, salen de la memoria si siguen al día.
   const now = useMinuteClock(open);
   const help = useHelp();
   const base = useNews('es', () => loadSpanishNews());
-  const full = useNews(opened ? 'es+' : null, () => loadSpanishNews({ proxy: true }));
+  const full = useNews(open ? 'es+' : null, () => loadSpanishNews({ proxy: true }));
   const es = full ?? base;
   const topic = topicFor(exchange, symbol);
   const mentioned = es && topic ? es.items.filter((n) => mentions(n, topic)) : [];
@@ -87,10 +86,7 @@ export function NewsSection({ exchange, symbol }: { exchange: string; symbol: st
       <HelpText {...help} entry="noticias" className="mb-2" />
       <button
         type="button"
-        onClick={() => {
-          setOpen((o) => !o);
-          setOpened(true);
-        }}
+        onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-controls={listId}
         className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-border px-3 text-left text-sm hover:bg-surface"

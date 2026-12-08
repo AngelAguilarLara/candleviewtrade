@@ -48,7 +48,7 @@ export const FEEDS = [
     url: 'https://e00-expansion.uecdn.es/rss/mercados.xml',
     feedHosts: ['e00-expansion.uecdn.es'],
     linkHosts: ['expansion.com'],
-    skipSections: ['opinion', 'podcasts'],
+    skipSections: ['opinion', 'podcasts', 'blogs'],
   },
   {
     id: 'lavanguardia-economia',
@@ -64,6 +64,7 @@ export const FEEDS = [
     url: 'https://www.20minutos.es/rss/economia/',
     feedHosts: ['www.20minutos.es'],
     linkHosts: ['20minutos.es'],
+    skipSections: ['opiniones', 'blogs'],
   },
 ] as const satisfies readonly Feed[];
 

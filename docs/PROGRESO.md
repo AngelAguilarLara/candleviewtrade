@@ -1025,4 +1025,13 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
   - en «Economía hoy» hay medios mezclados;
   - pie: «Fuentes: Cinco Días, Expansión, La Vanguardia y 20minutos».
 - Textos actualizados: ayuda «Noticias», Ajustes › De dónde salen los datos y el tutorial, con su línea en Novedades.
-- 400 tests.
+- **Revisión de código** (opus), aplicada:
+  - **Titulares casi iguales**: se comparan todas las palabras («no», «a», números), con los mismos números y negaciones, Jaccard ≥ 0,8, y **solo entre medios distintos**. Antes «sube» y «no sube», o «90.000» y «85.000», se juntaban.
+  - **Sesión caducada**: `looksLikeLogin` (`core/access.ts`) da por caducada una redirección, un 401/403 o un HTML 200.
+  - La comprobación solo cuenta una respuesta clara: si falla la red, se repite la próxima vez.
+  - Intermediario: 10 s de tiempo máximo en la app, porque el Worker ya espera 6 s al medio.
+  - Los medios nuevos solo se piden con Noticias **abierta**.
+  - Fuera también `/opiniones/` y `/blogs/` (20minutos, Expansión).
+  - Las copias guardadas se vuelven a filtrar con `skipItem`.
+- **Pendiente de probar en el iPhone**: que «Volver a entrar» funcione desde la app instalada. La página de Access está fuera de la app y quizá guarde la cookie aparte. El tutorial ya explica el plan B: entrar en Safari y volver a abrir la app.
+- 403 tests.

@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { useToast } from '../ui/toast';
+import { looksLikeLogin } from '../core/access';
 
 /**
  * PWA: aviso de versión nueva (el service worker está en modo "prompt") e instalación.
@@ -48,12 +49,13 @@ export function PwaUpdater() {
  * no le llegan las versiones nuevas ni los medios del intermediario. `/api/ping` responde 204 con sesión;
  * sin ella, Access redirige a su página de entrada.
  */
-export async function accessExpired(): Promise<boolean> {
+export async function accessExpired(): Promise<boolean | null> {
   try {
     const res = await fetch('/api/ping', { credentials: 'same-origin', redirect: 'manual', cache: 'no-store' });
-    return res.type === 'opaqueredirect' || (res.status >= 300 && res.status < 400);
+    if (res.status === 204) return false;
+    return looksLikeLogin(res) ? true : null;
   } catch {
-    return false; // sin red: no es la sesión
+    return null; // sin red: no se sabe
   }
 }
 
@@ -65,8 +67,9 @@ function useAccessCheck() {
     let last = 0;
     const check = () => {
       if (document.visibilityState !== 'visible' || navigator.onLine === false || Date.now() - last < 30 * 60 * 1000) return;
-      last = Date.now();
       void accessExpired().then((expired) => {
+        // Solo cuenta una respuesta clara: si falló la red, se vuelve a mirar la próxima vez.
+        if (expired !== null) last = Date.now();
         if (expired) {
           show('Tu acceso a la app ha caducado', { label: 'Volver a entrar', run: () => window.location.assign('/api/entrar') }, Infinity);
         }

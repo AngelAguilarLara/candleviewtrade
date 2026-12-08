@@ -179,6 +179,14 @@ describe('mergeNews y diversify (varios medios)', () => {
     expect(mergeNews([a], [c])).toHaveLength(2);
   });
 
+  it('no junta titulares que dicen cosas distintas (negación, cifras, alza/baja) ni dos del mismo medio', () => {
+    const pair = (x: string, y: string, sx = 'Cinco Días', sy = 'Expansión') => mergeNews([n(x, sx, 10)], [n(y, sy, 10)]).length;
+    expect(pair('El BCE sube los tipos de interés en diciembre', 'El BCE no sube los tipos de interés en diciembre')).toBe(2);
+    expect(pair('Bitcoin cae por debajo de los 90.000 dólares', 'Bitcoin cae por debajo de los 85.000 dólares')).toBe(2);
+    expect(pair('El Ibex 35 abre la sesión al alza pendiente de la Fed', 'El Ibex 35 abre la sesión a la baja pendiente de la Fed')).toBe(2);
+    expect(pair('El Gobierno aprueba la subida del salario mínimo para 2027', 'El Gobierno aprueba la subida del salario mínimo en 2027', 'Cinco Días', 'Cinco Días')).toBe(2);
+  });
+
   it('no junta titulares distintos que comparten algunas palabras', () => {
     const a = n('El Ibex sube un 1% impulsado por la banca', 'Expansión', 10);
     const b = n('El Ibex cae un 1% lastrado por las eléctricas', 'Cinco Días', 10);

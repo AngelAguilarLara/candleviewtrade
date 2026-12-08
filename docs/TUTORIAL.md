@@ -130,6 +130,7 @@ El botón **Lectura** (el icono de la bombilla en el móvil, o «Ver lectura» j
 
 - **No me llega el código de entrada**: a veces tarda unos minutos. Espera, busca «cloudflare» en tu correo (también en spam) y vuelve a pedirlo. Si sigue sin llegar, es que tu correo no está invitado (o lo escribiste distinto): pide que te añadan.
 - **Me vuelve a pedir el correo**: es normal de vez en cuando, cuando caduca la sesión. Repite el paso 2.
+- **Sale «Tu acceso a la app ha caducado»**: pulsa «Volver a entrar», escribe tu correo y el código. Si en el iPhone el aviso sigue saliendo, abre la dirección de la app en Safari, entra allí con el código y vuelve a abrir la app desde el icono.
 - **No veo acciones ni divisas, sale la tarjeta para conectar la cuenta**: falta tu clave de Twelve Data (paso 5). Si ya la pegaste y ha desaparecido, es que estás en otro navegador o se borraron sus datos: vuelve a pegarla.
 - **«Esa clave no funciona»**: cópiala otra vez entera, sin espacios, desde el panel de Twelve Data.
 - **«En pausa» o «Sin consultas hasta…»**: se han gastado las 800 consultas gratuitas del día. Mañana vuelve a funcionar; mientras, la cripto va con normalidad.

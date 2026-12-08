@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { readMeta, writeMeta } from '../cache/db';
 import { FINNHUB_REST } from '../stocks/finnhub';
-import { FEEDS, type Feed } from './feeds';
+import { looksLikeLogin } from '../../core/access';
+import { FEEDS, skipItem, type Feed } from './feeds';
 import { fromProxy, mergeNews, parseFinnhubNews, parseRss, RSS_FEEDS, RSS_HOSTS, validStored, type NewsItem } from './parse';
 
 /**
@@ -12,6 +13,8 @@ import { fromProxy, mergeNews, parseFinnhubNews, parseRss, RSS_FEEDS, RSS_HOSTS,
 /** Cada cuánto se renuevan. */
 export const NEWS_TTL_MS = 10 * 60_000;
 const TIMEOUT_MS = 6_000;
+const PROXY_TIMEOUT_MS = 10_000;
+
 /** Titulares que se guardan por fuente. */
 const KEEP = 40;
 
@@ -69,7 +72,8 @@ let generation = 0;
  */
 async function fetchProxy(feed: Feed): Promise<NewsItem[]> {
   const ctl = new AbortController();
-  const t = setTimeout(() => ctl.abort(), TIMEOUT_MS);
+  // Más que el Worker (6 s hasta el medio, más redirecciones): si no, se cortaría justo antes de llegar.
+  const t = setTimeout(() => ctl.abort(), PROXY_TIMEOUT_MS);
   try {
     const res = await fetch(`/api/rss?f=${encodeURIComponent(feed.id)}`, {
       signal: ctl.signal,
@@ -77,9 +81,8 @@ async function fetchProxy(feed: Feed): Promise<NewsItem[]> {
       redirect: 'manual',
       headers: { Accept: 'application/json' },
     });
-    if (res.type === 'opaqueredirect' || (res.status >= 300 && res.status < 400)) throw new SessionExpired();
+    if (looksLikeLogin(res)) throw new SessionExpired();
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    // Una página HTML con 200 (p. ej. sin intermediario) no es una respuesta del intermediario.
     if (!/application\/json/i.test(res.headers.get('Content-Type') ?? '')) throw new Error('No es JSON');
     return fromProxy(await res.json(), feed);
   } finally {
@@ -165,7 +168,9 @@ export async function loadSpanishNews({ proxy = false, now = Date.now() }: { pro
     })),
     ...(proxy ? PROXY_FEEDS.map((f) => ({ feed: f, load: () => loadSource(`rss:${f.id}`, () => fetchProxy(f), f.linkHosts) })) : []),
   ];
-  const entries = await Promise.all(feeds.map((f) => f.load()));
+  const loaded = await Promise.all(feeds.map((f) => f.load()));
+  // Otra vez el filtro de opinión y contenido de pago: una copia guardada pudo hacerse con un filtro anterior.
+  const entries = loaded.map((e, i) => (e ? { ...e, items: e.items.filter((n) => !skipItem(feeds[i].feed, n.url, n.tags)) } : null));
   const ok = entries.filter((e): e is Entry => e !== null);
   const stale = ok.filter((e) => !e.fresh);
   const failed = ok.length === 0;
