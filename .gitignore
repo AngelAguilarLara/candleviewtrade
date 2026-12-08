@@ -9,5 +9,9 @@ coverage/
 .claude/settings.local.json
 *.tsbuildinfo
 
+# Cloudflare (wrangler): estado local y secretos de desarrollo
+.wrangler/
+.dev.vars
+
 # Copias de trabajo de los agentes de Claude Code
 .claude/worktrees/

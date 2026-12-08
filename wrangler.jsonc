@@ -1,0 +1,15 @@
+// Cloudflare Workers: sirve la app (dist/) y el intermediario de noticias (/api/rss).
+// OJO: "name" forma parte de la dirección (<name>.<subdominio>.workers.dev). Cambiarlo después
+// cambia el origen y cada persona pierde la app instalada, sus ajustes, la caché y sus claves.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "candleviewtrade",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // Solo /api/* pasa por el Worker (y cuenta para el límite diario); el resto son archivos estáticos.
+    "run_worker_first": ["/api/*"]
+  },
+  "observability": { "enabled": true }
+}

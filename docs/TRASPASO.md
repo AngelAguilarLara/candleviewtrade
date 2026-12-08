@@ -8,6 +8,38 @@
 
 ## 1. Estado en una frase
 
+**Al 2026-12-08**: la app está **lista para publicarse en Cloudflare Workers** (rama `feat/cloudflare-y-tutorial`; ver la sección "Publicar en Cloudflare" más abajo). Falta que **el usuario cree su cuenta de Cloudflare** y haga `npx wrangler login`; después, `npm run deploy`. También existe **`docs/TUTORIAL.md`**, la guía para sus amigos, que se mantiene al día en cada PR (regla de `CLAUDE.md`).
+
+### Publicar en Cloudflare (pasos)
+
+**Lo hace el usuario** (Claude no crea cuentas ni escribe contraseñas):
+1. Crear la cuenta gratis en dash.cloudflare.com (correo + contraseña; no pide tarjeta).
+2. Al pedírselo, elegir el **subdominio de `workers.dev`**: neutro y para siempre, porque forma parte de la dirección. Queda `candleviewtrade.<subdominio>.workers.dev`.
+3. En PowerShell, en la carpeta del proyecto: `npx wrangler login`. Abre el navegador y hay que pulsar "Allow".
+
+**Lo hace Claude**:
+1. `npm run deploy`: build y `wrangler deploy`.
+2. Lista de comprobación tras publicar:
+   - `curl -sI https://<dirección>/`, `/sw.js` y `/assets/<algo>.js`: cabeceras de `_headers`; `sw.js` con `max-age=0`.
+   - `/api/rss?f=cincodias`: 200, JSON y `cf-cache-status`. `?f=nada`: 400. `/api/otra`: 404. Un POST: 405.
+   - En la consola del navegador no hay errores de CSP, el service worker está activo y la app abre sin red (Edge sin ventana, sección 6).
+   - Instalar en un Android y en un iPhone reales (que lo pruebe el usuario).
+   - Si Cloudflare muestra un reto de "Browser Integrity Check" a la app, desactivarlo **para `/api/*`**, pidiendo permiso, porque es un ajuste de seguridad.
+   - Revisar el tiempo de CPU del Worker en el panel (observability está activada): el límite gratis es de 10 ms por petición.
+   - Poner la dirección en `docs/TUTORIAL.md` (sección "Abrir la app"), con una línea en "Novedades".
+3. **Preguntar al usuario si quiere Cloudflare Access**: un acceso solo para correos invitados. Es gratis hasta 50 personas, pero pide tener una tarjeta registrada aunque no cobre.
+
+**Emergencia (una versión rota se queda en los móviles por el service worker)**: publicar un build con `VitePWA({ selfDestroying: true })`. El service worker se borra solo en cada móvil al abrir la app. Después se vuelve a la configuración normal.
+
+**Siguiente PR, después de publicar**: usar en el cliente los feeds del proxy (`/api/rss`).
+- Los hosts y el filtro de sección van por feed: hoy `RSS_HOSTS=['elpais.com']` e `isMarketNews` los descartarían.
+- Cinco Días sigue directo.
+- Actualizar el tutorial.
+
+---
+
+**Al 2026-12-07** (histórico):
+
 **Al 2026-12-07**: la **revisión general** que pidió el usuario ("haz todo lo posible para que mejore y no haya errores") está **terminada y fusionada en `main`**. El plan está en `docs/investigacion/revision-general.md` y el detalle de cada bloque, en `PROGRESO.md`.
 
 - A: fallos de datos y fechas (#16).
@@ -96,7 +128,7 @@ Investigadas y criticadas el 2026-12-04. El plan completo, en orden, está en [`
 **Descartado**: notificaciones, sentimiento, resumen del día.
 
 ### Otros pendientes
-- **Cuenta de Cloudflare**: falta que el usuario decida. Es lo que más desbloquea:
+- **Cuenta de Cloudflare**: el usuario dijo que sí el 2026-12-08. Todo está preparado (sección 1); falta que cree la cuenta. Es lo que más desbloquea:
   - hosting HTTPS para la PWA en el móvil;
   - un proxy para Expansión, La Vanguardia, 20minutos, medios cripto en español y Google News.
   - **Preguntar antes de crear nada.** El Worker está esbozado en el documento de mejoras.
@@ -239,4 +271,7 @@ Después, en Claude Code, basta con decir "sigue con el proyecto". `CLAUDE.md` l
 - **Cambiar el hash con `navigate` no recarga la página**: el feed sigue siendo el de antes. Para probar código nuevo del feed, usa `location.reload()`.
 - **Prettier no está configurado** en el repo: no lo pases (reformatea archivos enteros).
 - **Temporalidades en la dirección, en minúsculas**: `1m 5m 15m 1h 4h 1d 1w`. `tf=1D` se ignora en silencio y se queda la de antes.
+- **Wrangler: el módulo principal del Worker (`worker/index.ts`) solo puede exportar el manejador.** Cualquier otra exportación con nombre se toma como punto de entrada y `wrangler dev` falla con "Incorrect type for map entry". La lógica va en `worker/proxy.ts`.
+- **La CSP del build (`script-src 'self'`) bloquea cualquier `<script>` en línea de `index.html`**, sin que se note en `npm run dev`, que no lleva CSP. Los scripts van en `public/`.
+- **Probar el Worker en local**: `npm run cf:dev` (build + `wrangler dev`, sin cuenta) en http://127.0.0.1:8787. Para pararlo: los procesos `node` con `wrangler` en la línea de comandos y `workerd`.
 - **Twelve Data da velas de divisas con el mercado cerrado** (fin de semana, 25-dic, 1-ene). Desde el 2026-12-08 se quitan con `fxTradingCandles` (`core/marketHours.ts`), al recibirlas y al leer la caché. Las semanales se quedan como vienen.

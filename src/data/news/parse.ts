@@ -1,3 +1,5 @@
+import { FEEDS } from './feeds';
+
 /**
  * Noticias: tipos y lectura segura de los titulares (RSS en español y Finnhub en inglés).
  * Solo se guarda y se muestra TITULAR, MEDIO, HORA y ENLACE (nunca la entradilla ni el texto: derechos
@@ -19,17 +21,11 @@ export interface NewsItem {
 }
 
 /**
- * Feeds en español con CORS abierto (comprobado el 6-dic-2026). El orden es la preferencia al deduplicar.
- * Sin El País Economía: repetía el 80 % de la portada de Cinco Días y traía noticias de hasta 10 días.
+ * Medios que la app lee directamente (CORS abierto, comprobado el 6-dic-2026); la lista completa está en
+ * `feeds.ts`. El orden es la preferencia al deduplicar. Sin El País Economía: repetía el 80 % de la
+ * portada de Cinco Días y traía noticias de hasta 10 días.
  */
-export const RSS_FEEDS = [
-  { id: 'cincodias', source: 'Cinco Días', url: 'https://feeds.elpais.com/mrss-s/pages/ep/site/cincodias.elpais.com/portada' },
-  {
-    id: 'cincodias-mercados',
-    source: 'Cinco Días',
-    url: 'https://feeds.elpais.com/mrss-s/pages/ep/site/cincodias.elpais.com/section/mercados-financieros/portada',
-  },
-] as const;
+export const RSS_FEEDS = FEEDS.filter((f): f is Extract<(typeof FEEDS)[number], { direct: true }> => 'direct' in f && f.direct);
 
 /** Etiquetas que se guardan por titular (las crónicas de bolsa traen unas 17). */
 export const MAX_TAGS = 25;

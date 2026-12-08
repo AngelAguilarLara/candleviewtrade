@@ -94,6 +94,8 @@ export default defineConfig(({ mode }) => ({
           // Solo la "carcasa" de la app. Las velas van en IndexedDB desde la app (frescura controlada).
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,webmanifest}'],
           navigateFallback: 'index.html',
+          // El intermediario de noticias (Cloudflare) no es la app: abrir /api/… no debe dar index.html.
+          navigateFallbackDenylist: [/^\/api\//],
           cleanupOutdatedCaches: true,
         },
       }),
@@ -117,6 +119,6 @@ export default defineConfig(({ mode }) => ({
   },
   test: {
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'worker/**/*.test.ts'],
   },
 }));
