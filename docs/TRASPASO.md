@@ -2,7 +2,7 @@
 
 > **Léelo primero** si retomas el proyecto en otra sesión u otro ordenador. Resume el estado, lo que iba a hacer a continuación, cómo trabajo y las trampas conocidas. El detalle cronológico está en [`PROGRESO.md`](PROGRESO.md) y el plan general en [`PLAN.md`](PLAN.md).
 >
-> Última actualización: 2026-12-07.
+> Última actualización: 2026-12-08.
 
 ---
 
@@ -102,7 +102,7 @@ Investigadas y criticadas el 2026-12-04. El plan completo, en orden, está en [`
   - **Preguntar antes de crear nada.** El Worker está esbozado en el documento de mejoras.
 - ✅ (2026-12-07) La lectura ya no cuenta las velas provisionales (rellenos planos) como cerradas.
 - Queda de los menores:
-  - ✅ (2026-12-07) histórico hacia atrás de bolsa y divisas (1 consulta cada 1000 velas, sin tocar la reserva). Falta probarlo con la clave real.
+  - ✅ (2026-12-07) histórico hacia atrás de bolsa y divisas (1 consulta cada 1000 velas, sin tocar la reserva). **Probado con la clave real el 2026-12-08**: AAPL y EUR/USD en 1m, 1h y 1D.
   - cambio 7 d para bolsa y divisas.
 - Probar los gestos en un móvil real (necesita HTTPS o la misma wifi).
 - Festivos de NYSE: ya **no hay que renovarlos**, se calculan por regla desde el bloque A. Solo habría que añadir cierres extraordinarios (lutos nacionales) a `US_EXTRA_CLOSED`.
@@ -238,3 +238,5 @@ Después, en Claude Code, basta con decir "sigue con el proyecto". `CLAUDE.md` l
 - **El panel de navegador de Claude puede perder su almacenamiento** (claves, favoritos, ajustes) entre días o al reiniciarse la app de Claude (pasó el 4 dic). Antes de probar con claves reales, comprueba `localStorage['cvt:keys']` (solo si existe, nunca su valor) y, si falta, pide al usuario que las vuelva a pegar.
 - **Cambiar el hash con `navigate` no recarga la página**: el feed sigue siendo el de antes. Para probar código nuevo del feed, usa `location.reload()`.
 - **Prettier no está configurado** en el repo: no lo pases (reformatea archivos enteros).
+- **Temporalidades en la dirección, en minúsculas**: `1m 5m 15m 1h 4h 1d 1w`. `tf=1D` se ignora en silencio y se queda la de antes.
+- **Twelve Data da velas de divisas en fin de semana** (EUR/USD, con movimiento), aunque la app da el mercado por cerrado. Pendiente decidir si se filtran.
