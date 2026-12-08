@@ -60,6 +60,9 @@ export default defineConfig(({ mode }) => ({
     mode !== 'test' &&
       VitePWA({
         registerType: 'prompt',
+        // La app publicada va detrás de Cloudflare Access: el navegador pide el manifiesto sin cookies salvo
+        // con crossorigin="use-credentials"; sin eso Access lo redirige al login y no se puede instalar.
+        useCredentials: true,
         injectRegister: 'auto',
         includeAssets: ['favicon.ico', 'favicon.svg', 'apple-touch-icon-180x180.png'],
         manifest: {
