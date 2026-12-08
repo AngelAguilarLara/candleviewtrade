@@ -29,7 +29,7 @@ const FRI_CLOSE = Date.UTC(2026, 11, 4, 21, 0);
 // Velas de 1 h de bolsa: 9:30 NY = 14:30 UTC.
 const C1430 = sec(Date.UTC(2026, 11, 2, 14, 30));
 
-function setup(now: number, deps: Partial<StockFeedDeps>, market: { kind: 'us' | 'fx'; symbol: string; tf: '1h' | '1w' } = { kind: 'us', symbol: 'AAPL', tf: '1h' }) {
+function setup(now: number, deps: Partial<StockFeedDeps>, market: { kind: 'us' | 'fx'; symbol: string; tf: '1m' | '1h' | '1w' } = { kind: 'us', symbol: 'AAPL', tf: '1h' }) {
   vi.useFakeTimers({ now });
   noteInteraction(now);
   const calls: string[] = [];
@@ -359,4 +359,34 @@ describe('StockFeed.loadOlder (historia hacia atrás)', () => {
     expect(fetchSeries).not.toHaveBeenCalled();
     feed.stop();
   });
+
+  it('divisas: las velas de fin de semana de una copia guardada antigua no se enseñan', async () => {
+    // Viernes 4 dic 20:00 UTC → lunes 7 dic 01:00 UTC, guardadas antes del arreglo.
+    const from = sec(Date.UTC(2026, 11, 4, 20, 0));
+    const candles = Array.from({ length: 54 }, (_, i) => c(from + i * H));
+    const fetchSeries = vi.fn(async () => series([]));
+    const { feed, calls } = setup(Date.UTC(2026, 11, 7, 2, 0), { readCache: async () => cached(candles, Date.UTC(2026, 11, 7, 1, 30)), fetchSeries }, { kind: 'fx', symbol: 'EUR/USD', tf: '1h' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toContain('history:6:stale');
+    feed.stop();
+  });
+
+  it('divisas en 1 m: tras el fin de semana continúa la serie (no la sustituye por las pocas velas del domingo)', async () => {
+    // Guardadas hasta el viernes 4 dic 21:59 UTC (cierre a las 22:00); se abre el domingo a las 22:05.
+    const friLast = sec(Date.UTC(2026, 11, 4, 21, 59));
+    const saved = Array.from({ length: 100 }, (_, i) => c(friLast - (99 - i) * 60));
+    const sunOpen = sec(Date.UTC(2026, 11, 6, 22, 0));
+    const fetchSeries = vi.fn(async () => series(Array.from({ length: 5 }, (_, i) => c(sunOpen + i * 60))));
+    const { feed, calls } = setup(
+      Date.UTC(2026, 11, 6, 22, 5),
+      { readCache: async () => cached(saved, Date.UTC(2026, 11, 4, 22, 1)), fetchSeries },
+      { kind: 'fx', symbol: 'EUR/USD', tf: '1m' },
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toContain('history:100:stale');
+    expect(calls).toContain('candles:5');
+    expect(calls.filter((x) => x.startsWith('history:'))).toEqual(['history:100:stale']);
+    feed.stop();
+  });
 });
+

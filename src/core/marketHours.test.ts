@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { easter, lastClose, marketStatus, nyTime, usCandleCloseAt, usHolidays, usSession } from './marketHours';
+import { easter, lastClose, marketStatus, nyTime, usCandleCloseAt, usHolidays, usSession, fxClosedEnd, fxTradingCandles } from './marketHours';
 
 const utc = (s: string) => Date.parse(s);
 
@@ -108,3 +108,59 @@ describe('divisas', () => {
     expect(marketStatus('crypto')).toEqual({ open: true, next: null });
   });
 });
+
+describe('divisas: velas con el mercado cerrado (Twelve Data las da en fin de semana)', () => {
+  const H = 3600;
+  const s = (iso: string) => utc(iso) / 1000;
+  const hourly = (fromIso: string, n: number, step = H) => Array.from({ length: n }, (_, i) => ({ time: s(fromIso) + i * step }));
+  const iso = (c: { time: number }) => new Date(c.time * 1000).toISOString().slice(0, 16);
+
+  it('1 h, invierno: fuera del viernes 22:00 UTC al domingo 22:00 UTC', () => {
+    // Viernes 4 dic 20:00 UTC → lunes 7 dic 01:00 UTC (54 velas).
+    const kept = fxTradingCandles(hourly('2026-12-04T20:00:00Z', 54), H).map(iso);
+    expect(kept).toEqual(['2026-12-04T20:00', '2026-12-04T21:00', '2026-12-06T22:00', '2026-12-06T23:00', '2026-12-07T00:00', '2026-12-07T01:00']);
+  });
+
+  it('1 h, verano (horario de verano en NY): cierra y abre a las 21:00 UTC', () => {
+    const kept = fxTradingCandles(hourly('2026-07-17T19:00:00Z', 52), H).map(iso);
+    expect(kept).toEqual(['2026-07-17T19:00', '2026-07-17T20:00', '2026-07-19T21:00', '2026-07-19T22:00']);
+  });
+
+  it('4 h: se queda la vela que toca la apertura o el cierre', () => {
+    const kept = fxTradingCandles(hourly('2026-12-04T16:00:00Z', 18, 4 * H), 4 * H).map(iso);
+    // Viernes 16:00 y 20:00 (abierto hasta las 22:00); domingo 20:00 (abre a las 22:00) y lo que sigue.
+    expect(kept.slice(0, 3)).toEqual(['2026-12-04T16:00', '2026-12-04T20:00', '2026-12-06T20:00']);
+    expect(kept).not.toContain('2026-12-05T12:00');
+  });
+
+  it('1 día: fuera sábados, domingos, 25-dic y 1-ene', () => {
+    const days = hourly('2026-12-24T00:00:00Z', 12, 86_400);
+    const kept = fxTradingCandles(days, 86_400).map((c) => iso(c).slice(0, 10));
+    expect(kept).toEqual(['2026-12-24', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-04']);
+  });
+
+  it('Navidad entre semana: cierra el día anterior a las 17:00 NY', () => {
+    const kept = fxTradingCandles(hourly('2026-12-24T20:00:00Z', 4), H).map(iso);
+    expect(kept).toEqual(['2026-12-24T20:00', '2026-12-24T21:00']);
+  });
+
+  it('1 semana: no se toca', () => {
+    const weeks = hourly('2026-11-30T00:00:00Z', 3, 7 * 86_400);
+    expect(fxTradingCandles(weeks, 7 * 86_400)).toBe(weeks);
+  });
+
+  it('1 m: se cuenta por horas y corta justo en el cierre', () => {
+    const kept = fxTradingCandles(hourly('2026-12-04T21:58:00Z', 4, 60), 60).map(iso);
+    expect(kept).toEqual(['2026-12-04T21:58', '2026-12-04T21:59']);
+    const sunday = fxTradingCandles(hourly('2026-12-06T21:58:00Z', 4, 60), 60).map(iso);
+    expect(sunday).toEqual(['2026-12-06T22:00', '2026-12-06T22:01']);
+  });
+
+  it('fxClosedEnd: con el mercado cerrado justo antes, el último cierre', () => {
+    expect(fxClosedEnd(utc('2026-12-06T22:00:00Z'))).toBe(utc('2026-12-04T22:00:00Z')); // apertura del domingo
+    expect(fxClosedEnd(utc('2026-12-05T12:00:00Z'))).toBe(utc('2026-12-04T22:00:00Z')); // sábado
+    expect(fxClosedEnd(utc('2026-12-02T12:00:00Z'))).toBeNull(); // miércoles
+    expect(fxClosedEnd(utc('2026-12-04T22:00:00Z'))).toBeNull(); // justo en el cierre: lo anterior está abierto
+  });
+});
+

@@ -892,3 +892,30 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
 - **Límite por minuto**: tras cambiar rápido de temporalidad (6 consultas en un minuto), la página de 1D falló una vez. Al mover un poco el gráfico se reintentó y llegó. Es lo previsto: tras un fallo, el reintento espera al siguiente movimiento (2 s como mínimo, creciendo hasta 30 s).
 - **Hallazgo aparte, que no es de esta función**: Twelve Data da velas de EUR/USD **también en fin de semana**, con precios que se mueven (24 velas el sábado 5-dic en 1h, pedidas directamente a la API). Ya salían antes en la serie normal. La app da el mercado de divisas por cerrado esos días, así que se contradicen. Queda pendiente decidir si se ocultan.
 - Sin cambios de código.
+
+### 2026-12-08 · Divisas sin velas con el mercado cerrado (rama `fix/divisas-fin-de-semana`)
+- El usuario pidió ocultar las velas de fin de semana. **Twelve Data da velas de divisas con el mercado cerrado en todas las temporalidades**, comprobado con EUR/USD: 1h y 4h el sábado y el domingo enteros, y velas diarias de sábado y de domingo.
+- `core/marketHours.ts` → `fxTradingCandles(candles, intervalSec)`:
+  - **De menos de un día**: fuera las velas sin ningún momento con el mercado abierto. Se queda la que toca la apertura del domingo o el cierre del viernes, a las 17:00 de Nueva York; el cambio de hora sale solo.
+  - **Diarias**: fuera las de sábado, domingo, 25-dic y 1-ene (fecha UTC de la vela).
+  - **Semanales**: sin tocar, porque dentro de cada vela no se puede separar el fin de semana.
+- **Se aplica en dos sitios**: al recibir de Twelve Data (`fetchTdSeries`) y al leer la caché (copias antiguas).
+- **Gráfico**: una tanda de historia con menos de 1000 velas ya no se toma como el principio. Las de divisas llegan con unas 712. Ahora el principio es una tanda vacía, que cuesta una petición más.
+- **Navegador, con la clave real**:
+  - EUR/USD 1h: 0 velas de sábado ni de domingo antes de la apertura.
+  - Dos tandas de historia de 712 velas cada una, sin cortarse.
+  - EUR/USD 1d: de viernes salta a lunes.
+- 368 tests (+7).
+- **Revisión de código** (`general-purpose`, opus). Encontró **3 fallos en 1 m**: un fin de semana son unas 2.880 velas, más que una petición de 1000–1500, así que la petición podía caer entera en el fin de semana y llegar vacía tras el filtro.
+  1. La historia hacia atrás se daba por terminada al llegar a la apertura del domingo.
+  2. Al reabrir el domingo, el gráfico se sustituía por las 5 velas de la apertura.
+  3. Al abrir 1 m por primera vez en fin de semana salía "Twelve Data no tiene velas…" y se paraba.
+- **Arreglo**:
+  - `fxEndDate` (`twelveData.ts`, sin red, con tests): si lo pedido acaba con el mercado cerrado, se pide hasta el último cierre (`fxClosedEnd`).
+  - `StockFeed.load()`: en divisas, si entre la última vela y la primera nueva el mercado estuvo cerrado, se continúa la serie.
+- **También aplicado de la revisión**:
+  - En las velas diarias, el precio al segundo ignora el 25-dic y el 1-ene entre semana.
+  - El filtro recuerda el resultado por hora: miles de velas de 1 m sin repetir la cuenta con `Intl`.
+  - Comentario de `OLDER_PAGE` actualizado.
+- **Navegador, EUR/USD 1 m**: tres tandas hacia atrás (1000, 219 y 1000). El empalme pasa del viernes 21:59 al domingo 22:00 UTC, con 0 velas de fin de semana y la historia sin cortarse.
+- 375 tests.
