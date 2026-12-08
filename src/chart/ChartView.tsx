@@ -71,7 +71,11 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
         feed
           .loadOlder(before)
           .then((older) => ctrl.prependHistory(older, gen))
-          .catch(() => ctrl.olderFailed(gen))
+          .catch((err: unknown) => {
+            // TdError de Twelve Data (sin importarlo aquí: va en su propio trozo de código).
+            const e = err as { kind?: string; waitMs?: number } | null;
+            ctrl.olderFailed(gen, { waitMs: e?.waitMs ?? 0, final: e?.kind === 'day' || e?.kind === 'key' });
+          })
           .finally(() => {
             if (feedRef.current === feed) setLoadingOlder(false);
           });
@@ -217,7 +221,7 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
         },
         onHistory: (candles, info) => {
           showingSaved = !!info.stale;
-          ctrl.setHistory(candles);
+          ctrl.setHistory(candles, info.stale);
           setLoading(false);
           setError(null);
           lastTime = candles.at(-1)?.time ?? -Infinity;
@@ -240,6 +244,7 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
         onFresh: () => {
           const firstFresh = !fresh;
           fresh = true;
+          ctrl.markFresh();
           if (showingSaved) {
             // Ya al día: aplicar antes lo pendiente (la puesta al día sustituye la vela guardada a medias).
             showingSaved = false;

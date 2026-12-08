@@ -360,6 +360,17 @@ describe('StockFeed.loadOlder (historia hacia atrás)', () => {
     feed.stop();
   });
 
+  it('"Data not found" antes de la primera vela = principio del histórico (lista vacía, no fallo)', async () => {
+    const failing = setup(SATURDAY, {
+      fetchSeries: vi.fn(async () => {
+        throw new TdError('notfound', 'Data not found');
+      }) as never,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    await expect(failing.feed.loadOlder(before)).resolves.toEqual([]);
+    failing.feed.stop();
+  });
+
   it('divisas: las velas de fin de semana de una copia guardada antigua no se enseñan', async () => {
     // Viernes 4 dic 20:00 UTC → lunes 7 dic 01:00 UTC, guardadas antes del arreglo.
     const from = sec(Date.UTC(2026, 11, 4, 20, 0));

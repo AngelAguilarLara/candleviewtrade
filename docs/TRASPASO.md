@@ -25,15 +25,17 @@
   - ✅ feeds del proxy en el cliente (rama `feat/noticias-proxy`).
 
 ### Lo siguiente que pidió el usuario (2026-12-08), en este orden
-1. **Más tramos de tiempo en el gráfico**: velas de **1 mes** y ver **toda la historia** del mercado, por ejemplo con un botón «Todo» que encuadre desde el principio.
-   - Binance tiene velas de 1 mes (`1M`) y Twelve Data `1month`.
-   - La historia completa se carga hacia atrás por tandas; hay que vigilar las consultas de Twelve Data (8 por minuto, 800 al día).
+1. ✅ **Botones de periodo «Último mes» y «Todo»** (rama `feat/mes-y-toda-la-historia`; detalle en PROGRESO). Idea pendiente: escala logarítmica para «Todo».
 2. **Dibujar en el gráfico**: líneas horizontales para marcar techos (resistencias) y suelos (soportes) y, más adelante, líneas de tendencia.
    - Guardadas por mercado.
    - Con su «¿qué es esto?» en lenguaje llano.
    - Que funcione con el dedo en el móvil.
    - En lightweight-charts: las horizontales con `createPriceLine`; las inclinadas, con primitivas de serie (plugin). Solo en `chartController.ts`.
    - Hacer el ciclo completo: investigación con subagentes y crítica antes de construir.
+3. **Más lecciones para leer velas** (pedido el 2026-12-08, después del dibujo):
+   - más clases y ejemplos de cómo interpretar las velas: formas de una vela (cuerpo, mechas, doji, martillo…) y patrones de 2–3 velas (envolvente…);
+   - ejemplos sobre gráficos reales y práctica, como las micro-lecciones actuales;
+   - siempre avisando de que fallan a menudo.
 
 (Histórico) Al 2026-12-08 la app quedó **lista para publicarse en Cloudflare Workers** (rama `feat/cloudflare-y-tutorial`; ver la sección "Publicar en Cloudflare" más abajo). Falta que **el usuario cree su cuenta de Cloudflare** y haga `npx wrangler login`; después, `npm run deploy`. También existe **`docs/TUTORIAL.md`**, la guía para sus amigos, que se mantiene al día en cada PR (regla de `CLAUDE.md`).
 
