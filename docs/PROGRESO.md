@@ -875,3 +875,20 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
 - 361 tests (+8). Navegador a 375 px:
   - SOL/USDT 1 h: "la de 7 dic 2026, 13:00… Abrió a 62,23 y cerró a 61,56: bajó".
   - Tendencia, RSI (52, cortes 30/80) y volumen (×1,5 alto) coinciden con el panel de Lectura.
+
+### 2026-12-08 · Prueba con la clave real: historia hacia atrás en acciones y divisas
+- El navegador del panel había vuelto a perder las claves. El usuario las pegó otra vez. La de Twelve Data solo se guarda si Twelve Data la acepta: la primera vez no se guardó, y no se sabe por qué, porque recargué la página y se perdió el mensaje.
+- **Resultado** (al arrastrar al principio del gráfico; 1000 velas más cada vez):
+
+  | Mercado | Temporalidad | Llegan | Empalme |
+  |---|---|---|---|
+  | AAPL | 1 h | jul-2025 → ene-2026 | Viernes 30-ene 20:30 → lunes 2-feb 14:30 UTC, correcto |
+  | AAPL | 1 m | 2 páginas seguidas, del 24 al 30 de noviembre | Bien |
+  | AAPL | 1 d | 2009 → 2013 | Se descarta bien la vela de `end_date` |
+  | EUR/USD | 1 h | Sí | Bien |
+  | EUR/USD | 1 m | Sí | Bien |
+
+  - Ningún caso tuvo velas repetidas ni desordenadas. `end_date` se respeta en 1m, 1h y 1D.
+- **Límite por minuto**: tras cambiar rápido de temporalidad (6 consultas en un minuto), la página de 1D falló una vez. Al mover un poco el gráfico se reintentó y llegó. Es lo previsto: tras un fallo, el reintento espera al siguiente movimiento (2 s como mínimo, creciendo hasta 30 s).
+- **Hallazgo aparte, que no es de esta función**: Twelve Data da velas de EUR/USD **también en fin de semana**, con precios que se mueven (24 velas el sábado 5-dic en 1h, pedidas directamente a la API). Ya salían antes en la serie normal. La app da el mercado de divisas por cerrado esos días, así que se contradicen. Queda pendiente decidir si se ocultan.
+- Sin cambios de código.
