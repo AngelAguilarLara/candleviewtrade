@@ -919,3 +919,4 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
   - Comentario de `OLDER_PAGE` actualizado.
 - **Navegador, EUR/USD 1 m**: tres tandas hacia atrás (1000, 219 y 1000). El empalme pasa del viernes 21:59 al domingo 22:00 UTC, con 0 velas de fin de semana y la historia sin cortarse.
 - 375 tests.
+- Fusionada como PR #34 (squash `b9d3eac`).
