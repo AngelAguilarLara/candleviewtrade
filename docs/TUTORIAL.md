@@ -24,7 +24,7 @@ Los precios se ven en **gráficos de velas**. Cada vela resume lo que hizo el pr
    No se la pases a nadie: la app es solo para las personas invitadas.
 2. **Entrar con tu correo.** Antes de abrirse, sale una página de Cloudflare (el servicio que guarda la app) que pide tu correo:
    - escribe **el correo con el que te han invitado** y pulsa para que te manden el código;
-   - te llega un correo con un **código de 6 cifras** (mira también en spam). Escríbelo en la página. El código caduca a los 10 minutos y sirve una sola vez;
+   - te llega un correo de Cloudflare con un **código de 6 cifras**. Puede tardar unos minutos: espera y mira también en spam. Escríbelo en la página. El código caduca a los 10 minutos y sirve una sola vez;
    - si tu correo no está invitado, no te llega nada: pide que te añadan.
 
    No hay que hacerlo cada vez: te volverá a pedir el código de vez en cuando, cuando caduque la sesión.
@@ -128,7 +128,7 @@ El botón **Lectura** (el icono de la bombilla en el móvil, o «Ver lectura» j
 
 ## 10. Si algo no va bien
 
-- **No me llega el código de entrada**: mira en spam y espera un minuto. Si sigue sin llegar, es que tu correo no está invitado (o lo escribiste distinto): pide que te añadan.
+- **No me llega el código de entrada**: a veces tarda unos minutos. Espera, busca «cloudflare» en tu correo (también en spam) y vuelve a pedirlo. Si sigue sin llegar, es que tu correo no está invitado (o lo escribiste distinto): pide que te añadan.
 - **Me vuelve a pedir el correo**: es normal de vez en cuando, cuando caduca la sesión. Repite el paso 2.
 - **No veo acciones ni divisas, sale la tarjeta para conectar la cuenta**: falta tu clave de Twelve Data (paso 5). Si ya la pegaste y ha desaparecido, es que estás en otro navegador o se borraron sus datos: vuelve a pegarla.
 - **«Esa clave no funciona»**: cópiala otra vez entera, sin espacios, desde el panel de Twelve Data.
