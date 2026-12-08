@@ -1,5 +1,6 @@
 import type { MarketKind } from '../../core/market';
-import type { Candle, Ticker24h, Timeframe } from '../../core/types';
+import { fxTradingCandles } from '../../core/marketHours';
+import { timeframeSeconds, type Candle, type Ticker24h, type Timeframe } from '../../core/types';
 import { tdQuota, type Quota } from './quota';
 
 /**
@@ -199,7 +200,9 @@ export async function fetchTdSeries(
     if ((opts.startDate !== undefined || opts.endDate !== undefined) && isNoDataError(e)) return { candles: [], precision: tdPrecision(kind, 0, 0), hasVolume: false, currency: null, exchange: null, type: null };
     throw e;
   }
-  return parseTdSeries(json, kind);
+  const s = parseTdSeries(json, kind);
+  // Divisas: fuera las velas con el mercado cerrado (Twelve Data las da también en fin de semana).
+  return kind === 'fx' ? { ...s, candles: fxTradingCandles(s.candles, timeframeSeconds(tf)) } : s;
 }
 
 interface TdQuoteJson {

@@ -359,4 +359,15 @@ describe('StockFeed.loadOlder (historia hacia atrás)', () => {
     expect(fetchSeries).not.toHaveBeenCalled();
     feed.stop();
   });
+
+  it('divisas: las velas de fin de semana de una copia guardada antigua no se enseñan', async () => {
+    // Viernes 4 dic 20:00 UTC → lunes 7 dic 01:00 UTC, guardadas antes del arreglo.
+    const from = sec(Date.UTC(2026, 11, 4, 20, 0));
+    const candles = Array.from({ length: 54 }, (_, i) => c(from + i * H));
+    const fetchSeries = vi.fn(async () => series([]));
+    const { feed, calls } = setup(Date.UTC(2026, 11, 7, 2, 0), { readCache: async () => cached(candles, Date.UTC(2026, 11, 7, 1, 30)), fetchSeries }, { kind: 'fx', symbol: 'EUR/USD', tf: '1h' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toContain('history:6:stale');
+    feed.stop();
+  });
 });

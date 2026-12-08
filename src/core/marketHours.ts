@@ -231,6 +231,37 @@ function fxStatus(now: number): MarketStatus {
   return { open: !closed, next: null };
 }
 
+/** ¿Está abierto el mercado de divisas en algún momento de [startMs, endMs)? */
+function fxOpenWithin(startMs: number, endMs: number): boolean {
+  // Atajo: de martes a jueves (UTC) siempre abre, salvo cerca de Navidad y Año Nuevo.
+  const t = new Date(startMs);
+  const wd = t.getUTCDay();
+  const m = t.getUTCMonth() + 1;
+  const d = t.getUTCDate();
+  const nearHoliday = (m === 12 && d >= 24) || (m === 1 && d <= 2);
+  if (wd >= 2 && wd <= 4 && !nearHoliday && endMs - startMs <= 86_400_000) return true;
+  const s = fxStatus(startMs);
+  return s.open || (s.next !== null && s.next < endMs);
+}
+
+/**
+ * Twelve Data da velas de divisas también con el mercado cerrado (fin de semana, 25-dic, 1-ene), con
+ * precios que se mueven. Se quitan para que el gráfico no enseñe actividad cuando la app dice "cerrado":
+ *  - de menos de un día: las que no tienen ningún momento con el mercado abierto;
+ *  - diarias: las de un día de mercado cerrado (sábado, domingo y esos festivos; fecha UTC de la vela);
+ *  - semanales o más: se quedan (dentro de cada vela no se puede separar el fin de semana).
+ */
+export function fxTradingCandles<T extends { time: number }>(candles: T[], intervalSec: number): T[] {
+  if (intervalSec >= 7 * 86_400) return candles;
+  if (intervalSec >= 86_400) {
+    return candles.filter((c) => {
+      const t = new Date(c.time * 1000);
+      return !fxClosedDay(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate());
+    });
+  }
+  return candles.filter((c) => fxOpenWithin(c.time * 1000, (c.time + intervalSec) * 1000));
+}
+
 /** Último cierre del mercado antes de `now` (ms). Cripto: no cierra (null). */
 export function lastClose(kind: MarketKind, now = Date.now()): number | null {
   if (kind === 'crypto') return null;

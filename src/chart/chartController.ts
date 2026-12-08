@@ -641,13 +641,14 @@ export class ChartController {
 
   /**
    * Antepone velas antiguas (respuesta a onNeedOlder). Lista vacía = principio del histórico.
+   * Una tanda corta NO se toma como el principio: en divisas se quitan las velas del fin de semana y
+   * todas las tandas llegan cortas (al principio de verdad cuesta una petición más, que llega vacía).
    * Mantiene en pantalla las mismas velas que había antes.
    */
   prependHistory(older: Candle[], gen: number) {
     if (this.destroyed || gen !== this.gen) return;
     this.loadingOlder = false;
     this.olderFailures = 0;
-    if (older.length < OLDER_PAGE) this.historyComplete = true;
     const first = this.data[0]?.time ?? Infinity;
     const add = older.filter((c) => c.time < first);
     if (!add.length) {

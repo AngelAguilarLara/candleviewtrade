@@ -1,5 +1,5 @@
 import { MARKET_PREFIX, type MarketKind } from '../../core/market';
-import { lastClose, marketStatus } from '../../core/marketHours';
+import { fxTradingCandles, lastClose, marketStatus } from '../../core/marketHours';
 import { OLDER_PAGE, timeframeSeconds, type Candle, type SymbolMeta, type Ticker24h, type Timeframe } from '../../core/types';
 import { readSeries, seriesKey, type CachedSeries } from '../cache/db';
 import { retryDelay, type FeedHandlers } from '../binance/feed';
@@ -122,8 +122,13 @@ export class StockFeed {
   private async start() {
     this.h.onStatus?.('connecting');
     this.h.onSource?.({ id: TD_HOST_ID as never, label: 'Twelve Data', rest: '', ws: '' });
-    const cached = await this.d.readCache(seriesKey(this.prefix, this.symbol, this.tf));
+    let cached = await this.d.readCache(seriesKey(this.prefix, this.symbol, this.tf));
     if (this.stopped) return;
+    // Copias guardadas antes de quitar las velas de divisas con el mercado cerrado.
+    if (cached && this.kind === 'fx') {
+      const candles = fxTradingCandles(cached.candles, this.tfSec);
+      cached = candles.length ? { ...cached, candles } : null;
+    }
     let cachedFresh = false;
     if (cached && validCandles(cached.candles)) {
       const last = cached.candles[cached.candles.length - 1];
