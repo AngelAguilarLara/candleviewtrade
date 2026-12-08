@@ -1,5 +1,5 @@
 import type { MarketKind } from '../../core/market';
-import { fxTradingCandles } from '../../core/marketHours';
+import { fxClosedEnd, fxTradingCandles } from '../../core/marketHours';
 import { timeframeSeconds, type Candle, type Ticker24h, type Timeframe } from '../../core/types';
 import { tdQuota, type Quota } from './quota';
 
@@ -176,6 +176,21 @@ export function isNoDataError(e: unknown): boolean {
   return e instanceof TdError && /no data is available/i.test(e.message);
 }
 
+/**
+ * Divisas: si el tramo pedido acaba con el mercado cerrado, se pide hasta el último cierre. Si no, en
+ * 1 m un fin de semana (unas 2.880 velas) se come la petición entera y, quitadas las velas cerradas,
+ * no queda nada. Devuelve el `endDate` (s) a usar.
+ */
+export function fxEndDate(opts: { startDate?: number; endDate?: number }, nowSec: number): number | undefined {
+  const end = opts.endDate ?? nowSec;
+  const close = fxClosedEnd(end * 1000);
+  if (close === null) return opts.endDate;
+  const closeSec = Math.floor(close / 1000);
+  // Si lo pedido empieza después del cierre, no hay nada abierto que traer: se deja como estaba.
+  if (opts.startDate !== undefined && opts.startDate >= closeSec) return opts.endDate;
+  return closeSec;
+}
+
 export async function fetchTdSeries(
   key: string,
   symbol: string,
@@ -189,7 +204,8 @@ export async function fetchTdSeries(
     outputsize: String(opts.outputsize),
     timezone: 'UTC',
   };
-  if (opts.endDate !== undefined) params.end_date = new Date(opts.endDate * 1000).toISOString().slice(0, 19).replace('T', ' ');
+  const endDate = kind === 'fx' ? fxEndDate(opts, Math.floor(Date.now() / 1000)) : opts.endDate;
+  if (endDate !== undefined) params.end_date = new Date(endDate * 1000).toISOString().slice(0, 19).replace('T', ' ');
   if (opts.startDate !== undefined) params.start_date = new Date(opts.startDate * 1000).toISOString().slice(0, 19).replace('T', ' ');
   let json: TdSeriesJson;
   try {

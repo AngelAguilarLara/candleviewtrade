@@ -10,7 +10,7 @@ export interface Candle {
   provisional?: true;
 }
 
-/** Velas por página de histórico hacia atrás (si llegan menos, es el principio del listado). */
+/** Velas por página de histórico hacia atrás. El principio del listado es una página vacía (en divisas llegan menos: sin fines de semana). */
 export const OLDER_PAGE = 1000;
 
 export type Timeframe = '1m' | '5m' | '15m' | '1h' | '4h' | '1d' | '1w';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyTdError, parseTdSeries, splitSearchResults, tdPrecision, tdTime } from './twelveData';
+import { classifyTdError, fxEndDate, parseTdSeries, splitSearchResults, tdPrecision, tdTime } from './twelveData';
 
 describe('parseTdSeries', () => {
   it('invierte el orden, pasa a segundos UTC, decimales de bolsa (2) y detecta el volumen', () => {
@@ -93,3 +93,23 @@ describe('isNoDataError', () => {
     expect(isNoDataError(new Error('No data is available'))).toBe(false);
   });
 });
+
+describe('fxEndDate (divisas: no pedir un tramo que cae entero en fin de semana)', () => {
+  const s = (iso: string) => Date.parse(iso) / 1000;
+  const FRI_CLOSE = s('2026-12-04T22:00:00Z');
+  it('sin fechas, en fin de semana: hasta el cierre del viernes', () => {
+    expect(fxEndDate({}, s('2026-12-06T15:00:00Z'))).toBe(FRI_CLOSE);
+  });
+  it('historia hacia atrás desde la apertura del domingo: hasta el cierre del viernes', () => {
+    expect(fxEndDate({ endDate: s('2026-12-06T22:00:00Z') }, s('2026-12-08T10:00:00Z'))).toBe(FRI_CLOSE);
+  });
+  it('poniéndose al día desde el viernes, en sábado: hasta el cierre', () => {
+    expect(fxEndDate({ startDate: s('2026-12-04T21:55:00Z') }, s('2026-12-05T12:00:00Z'))).toBe(FRI_CLOSE);
+  });
+  it('entre semana, o si lo pedido empieza después del cierre: sin cambios', () => {
+    expect(fxEndDate({}, s('2026-12-02T12:00:00Z'))).toBeUndefined();
+    expect(fxEndDate({ endDate: s('2026-12-02T12:00:00Z') }, s('2026-12-08T10:00:00Z'))).toBe(s('2026-12-02T12:00:00Z'));
+    expect(fxEndDate({ startDate: s('2026-12-05T10:00:00Z') }, s('2026-12-05T12:00:00Z'))).toBeUndefined();
+  });
+});
+

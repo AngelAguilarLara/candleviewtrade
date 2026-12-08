@@ -239,4 +239,4 @@ Después, en Claude Code, basta con decir "sigue con el proyecto". `CLAUDE.md` l
 - **Cambiar el hash con `navigate` no recarga la página**: el feed sigue siendo el de antes. Para probar código nuevo del feed, usa `location.reload()`.
 - **Prettier no está configurado** en el repo: no lo pases (reformatea archivos enteros).
 - **Temporalidades en la dirección, en minúsculas**: `1m 5m 15m 1h 4h 1d 1w`. `tf=1D` se ignora en silencio y se queda la de antes.
-- **Twelve Data da velas de divisas en fin de semana** (EUR/USD, con movimiento), aunque la app da el mercado por cerrado. Pendiente decidir si se filtran.
+- **Twelve Data da velas de divisas con el mercado cerrado** (fin de semana, 25-dic, 1-ene). Desde el 2026-12-08 se quitan con `fxTradingCandles` (`core/marketHours.ts`), al recibirlas y al leer la caché. Las semanales se quedan como vienen.

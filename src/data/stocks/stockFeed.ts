@@ -1,5 +1,5 @@
 import { MARKET_PREFIX, type MarketKind } from '../../core/market';
-import { fxTradingCandles, lastClose, marketStatus } from '../../core/marketHours';
+import { fxClosedUtcDate, fxOpenWithin, fxTradingCandles, lastClose, marketStatus } from '../../core/marketHours';
 import { OLDER_PAGE, timeframeSeconds, type Candle, type SymbolMeta, type Ticker24h, type Timeframe } from '../../core/types';
 import { readSeries, seriesKey, type CachedSeries } from '../cache/db';
 import { retryDelay, type FeedHandlers } from '../binance/feed';
@@ -193,7 +193,14 @@ export class StockFeed {
       // Serie vacía (nada nuevo desde la caché): decimales según el último precio que se ve, no según 0.
       if (s.candles.length) this.sendMeta(this.metaFrom(s));
       else if (!this.metaSent) this.sendMeta(this.metaFrom({ ...s, precision: tdPrecision(this.kind, from?.close ?? 0, 0) }));
-      if (from && s.candles.length && s.candles[0].time <= from.time) {
+      // Divisas en 1 m: tras un fin de semana (más largo que la petición) la primera vela que llega es la de
+      // la apertura. Si entre medias el mercado estuvo cerrado, no hay hueco real: se continúa la serie.
+      const contiguous =
+        !!from &&
+        s.candles.length > 0 &&
+        (s.candles[0].time <= from.time ||
+          (this.kind === 'fx' && !fxOpenWithin((from.time + this.tfSec) * 1000, s.candles[0].time * 1000)));
+      if (from && contiguous) {
         // Continúa la serie que ya se ve, sin hueco. `current` es el cursor de Twelve Data (su última
         // vela). Si la última que se ve es posterior (abierta con el precio al segundo), esa es la base del
         // precio al segundo, para que nada retroceda; y las velas de Twelve Data anteriores se emiten
@@ -482,7 +489,9 @@ export class StockFeed {
    */
   private liveOpenAt(x: number): boolean {
     if (!marketStatus(this.kind, x * 1000).open) return false;
-    return !(this.kind === 'fx' && this.tfSec >= 86400 && new Date(x * 1000).getUTCDay() === 0);
+    // Ni los días de mercado cerrado (25-dic, 1-ene entre semana: las horas de la reapertura caerían en
+    // una vela diaria que Twelve Data no tiene, porque se quita).
+    return !(this.kind === 'fx' && this.tfSec >= 86400 && (new Date(x * 1000).getUTCDay() === 0 || fxClosedUtcDate(x * 1000)));
   }
 
   /** "En vivo" solo mientras llegan operaciones aceptadas (nunca por tener la conexión abierta). */
