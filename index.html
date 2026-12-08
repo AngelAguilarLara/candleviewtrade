@@ -14,15 +14,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="CandleView" />
     <title>CandleViewTrade</title>
-    <script>
-    // Tema y paleta guardados antes del primer pintado (evita un destello del tema equivocado).
-    try {
-      var s = JSON.parse(localStorage.getItem('cvt:settings') || '{}').state || {};
-      if (s.theme === 'dark' || s.theme === 'light') document.documentElement.setAttribute('data-theme', s.theme);
-      if (s.palette === 'azul-naranja' || s.palette === 'turquesa-magenta')
-        document.documentElement.setAttribute('data-palette', s.palette);
-    } catch (e) {}
-  </script>
+    <script src="/theme-init.js"></script>
   </head>
   <body>
     <div id="root"></div>
