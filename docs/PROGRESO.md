@@ -1095,3 +1095,23 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
   - «Deshacer» de un borrado devuelve solo esa línea. `migrate` en el persist para futuras versiones.
 - **Trampa de pruebas**: con Vite, `import('/src/…')` desde la consola puede dar **otra copia** del módulo (tras una recarga en caliente lleva `?t=`): cambiar un store así no afecta a la app. Probar pulsando la interfaz.
 - **Pendiente**: probar en un móvil real (toques, pulsación larga + toque), líneas de tendencia y arrastre (ver TRASPASO).
+
+### 2026-12-09 · Lecciones para leer velas, paso 1 (rama `feat/lecciones-velas`)
+
+Pedido: "no veo más clases o ejemplos de cómo interpretar las velas".
+
+- **Investigación** (2 subagentes sonnet): contenido (formas más útiles, reglas de detección tipo TA-Lib, estudios de fiabilidad: Marshall, Young & Rose 2006 y otros no encontraron ventaja tras costes; Bulkowski ≈50–65 % de acierto) y diseño en la app.
+- **Crítica (Plan/opus)**: partir en 3 PR (contenido / detección y práctica / ejemplo en el gráfico). Notas para los pasos siguientes:
+  - **Detección**: guardar rango 0 y rango medio 0 (velas planas, FX quieto); pedir rango ≥ ~5 × tick; orden fijo doji → martillo/estrella → peonza → grande (se solapan); en cripto la envolvente salta sin parar (apertura ≈ cierre anterior): pedir cuerpo previo ≥ 0,3 × media y cuerpo envolvente ≥ 1,2 × el previo; la última vela de una sesión de bolsa es más corta; la tendencia previa con velas anteriores (i−1 frente a i−6), nunca la propia; en 1m/5m es casi azar (decirlo); en 1S la fecha necesita año.
+  - **Práctica**: no pasar las velas por `liveMarket` (`onTail` salta en cada tick con 1001 velas); calcular formas en `updateSignals` solo cuando cambia `signalsKey` y guardar las últimas 60. Dibujar la vela real con `<Candle>` en la lección (no hace falta navegar al gráfico). Distractores incompatibles (para un doji, nunca «peonza»). Explicar con números.
+  - **Ejemplo en el gráfico**: en móvil Ajustes es una pestaña y el gráfico está oculto (ancho 0): cerrar la lección + `goToTab({view:'chart'})` y un `pendingFocus` aplicado cuando haya ancho, como `needsInitialRange`; `cancelView()` antes; guardar tiempo UTC (no índice: el prepend lo desplaza) y marcador con `toChart(utc)`; recrear el plugin de marcadores en `setChartType`; **no** borrarlo al tocar (el alumno mantiene pulsado para leer la vela): borrarlo al cambiar de mercado/temporalidad, «Ahora» o ~20 s; con Heikin-Ashi/línea/área ofrecer «Cambiar a velas normales».
+- **Hecho en este paso**:
+  - `lessons.ts`: tipo `LessonGroup` ('basico' | 'velas'), `LESSON_GROUPS`, `lessonGroup()`. 4 lecciones nuevas: `cuerpo-mechas` «Cuerpo grande, cuerpo pequeño», `doji` «Doji: cuando nadie gana», `martillo-estrella` «Martillo y estrella fugaz» (hombre colgado solo se menciona), `patrones` «Dos y tres velas juntas» (envolvente, estrella de la mañana/tarde, «varios estudios no encontraron ventaja»). Sin «alcista/bajista»: «envolvente de subida».
+  - `LessonArt.tsx`: ayudantes `Candle` (precios 0–100), `Row` y `Mark` (marco discontinuo + nombre, no solo color); dibujos `body-sizes`, `doji`, `doji-types`, `hammer`, `star`, `engulfing`, `morning-star` con `aria-label` que explica la forma; velas de contexto con opacidad 0,4.
+  - `LessonSheet.tsx`: la lista va por grupos (`<h3>` «Lo básico · n de 6 hechas», «Leer velas · n de 4 hechas»), numeración por grupo; «Siguiente lección» prefiere el mismo grupo.
+  - Glosario: `formas-vela`, `doji`, `martillo`, `envolvente` («Patrón envolvente») y sección «Formas de velas».
+  - Tests: sin «alcista/bajista/giro seguro/confirma/señal de compra» en las de velas; grupos válidos; `whatIs` de los términos nuevos.
+- **Revisión (opus)**, corregido: los textos decían «los compradores tomaron el mando», que contradice la lección de volumen (en cada operación hay un comprador y un vendedor) → «el empuje hacia arriba»; la pregunta del martillo llamaba «martillo» a la forma en lateral → «una vela con forma de martillo»; títulos de grupo `<h4>` (van dentro de la sección «Aprende», que es `<h3>`); etiquetas a y=106 (se cortaban las letras con rabito); «Saber más» de las lecciones de velas → `formas-vela`; `default` con `never` en `LessonArt`; envolvente pegada a la caída; tests de que no hablan de compradores/vendedores y de que el glosario nuevo no suena a señal.
+- 419 tests; build OK. Navegador a 375 px: lista por grupos, los 7 dibujos (se corrigieron etiquetas que se pisaban en «cuerpo grande / peonza» y el nombre sobre el borde del marco), pregunta y «Siguiente lección: Doji».
+- Visto de paso (no es nuevo): Escape solo cierra una lección si el foco está dentro de ella.
+

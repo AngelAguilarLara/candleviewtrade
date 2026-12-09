@@ -18,6 +18,10 @@ export type GlossaryId =
   | 'volumen'
   | 'temporalidad'
   | 'techo-suelo'
+  | 'formas-vela'
+  | 'doji'
+  | 'martillo'
+  | 'envolvente'
   | 'tendencia'
   | 'media-movil'
   | 'cruce-medias'
@@ -60,7 +64,8 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   {
     id: 'vela',
     term: 'Vela',
-    short: 'Cada barra del gráfico resume lo que hizo el precio en un rato: dónde empezó, dónde acabó y hasta dónde llegó.',
+    short:
+      'Cada barra del gráfico resume lo que hizo el precio en un rato: dónde empezó, dónde acabó y hasta dónde llegó.',
     long:
       'Cada vela resume un periodo (por ejemplo, una hora). El cuerpo grueso va del precio al que empezó (apertura) al precio al que terminó (cierre). ' +
       'Si terminó más alto que empezó, se pinta con el color de subida; si terminó más bajo, con el de bajada. Las líneas finas (mechas) marcan el máximo y el mínimo.',
@@ -92,6 +97,42 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     long:
       'Las barritas de abajo del gráfico son el volumen de cada vela: cuántas unidades cambiaron de manos. ' +
       'Un movimiento con mucho volumen suele considerarse más "serio" que uno con poco, pero no garantiza que continúe. En divisas no hay un volumen centralizado, por eso no se muestra.',
+  },
+  {
+    id: 'formas-vela',
+    term: 'Formas de velas',
+    short:
+      'Algunas velas tienen formas con nombre (doji, martillo…) según el tamaño de su cuerpo y de sus mechas. Cuentan cómo se movió el precio en ese rato.',
+    long:
+      'Se mira el cuerpo (de la apertura al cierre) y las mechas (hasta el máximo y el mínimo), siempre comparando con las velas de alrededor. ' +
+      'Cada forma tiene su "historia" y en los libros se dice qué suele venir después, pero varios estudios con datos reales no encontraron ventaja en usarlas para operar. ' +
+      'Sirven para leer lo que pasó. En velas muy cortas (1 o 5 minutos) salen a montones y casi nunca significan nada. Las lecciones de «Leer velas» (Ajustes › Aprende) las explican con dibujos.',
+  },
+  {
+    id: 'doji',
+    term: 'Doji',
+    short:
+      'Una vela casi sin cuerpo: abrió y cerró prácticamente al mismo precio. Parece una cruz y cuenta un empate en ese rato.',
+    long:
+      'Hay variantes según las mechas: de patas largas (mechas largas a los dos lados), libélula (mecha larga solo abajo) y lápida (solo arriba). ' +
+      'Tras una subida o una bajada larga se suele decir que avisa de que el empuje se cansa, pero muchas veces el precio sigue en la misma dirección. Si el precio va de lado, apenas dice nada.',
+  },
+  {
+    id: 'martillo',
+    term: 'Martillo',
+    short:
+      'Vela de cuerpo pequeño arriba y mecha larga abajo, después de una caída: el precio bajó mucho en ese rato pero volvió a subir antes de cerrar.',
+    long:
+      'Su forma al revés (mecha larga arriba, tras una subida) se llama estrella fugaz. La misma forma del martillo tras una subida se llama hombre colgado, y la de la estrella tras una caída, martillo invertido: el nombre depende de dónde aparece. ' +
+      'Se suele decir que avisan de un giro, pero fallan a menudo, sobre todo en velas cortas.',
+  },
+  {
+    id: 'envolvente',
+    term: 'Patrón envolvente',
+    short: 'Dos velas: la segunda, de color contrario, tiene un cuerpo que tapa entero el de la primera.',
+    long:
+      'Tras una bajada, una envolvente de subida cuenta que en ese rato el empuje hacia arriba le dio la vuelta al precio; tras una subida, una de bajada cuenta lo contrario. ' +
+      'Es de los patrones más estudiados y, una vez restados los costes, varios estudios no encontraron ventaja en operar con él. Es una forma de leer lo que pasó, no una señal.',
   },
   {
     id: 'techo-suelo',
@@ -161,7 +202,8 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   {
     id: 'bollinger',
     term: 'Bandas de Bollinger',
-    short: 'Dos líneas alrededor del precio que marcan su rango "normal". Se ensanchan cuando el precio se mueve mucho.',
+    short:
+      'Dos líneas alrededor del precio que marcan su rango "normal". Se ensanchan cuando el precio se mueve mucho.',
     long:
       'Las bandas se dibujan a cierta distancia de la media de 20 velas, según cuánto se haya movido el precio. Salir de ellas es poco habitual, pero no quiere decir que el precio vaya a darse la vuelta: en tendencias fuertes puede ir "pegado" a una banda mucho tiempo. ' +
       'Cuando las bandas se estrechan mucho, el mercado está inusualmente tranquilo, y eso suele preceder a un movimiento fuerte, sin decir hacia dónde.',
@@ -169,7 +211,8 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   {
     id: 'senales',
     term: 'Lectura de indicadores',
-    short: 'Un resumen de lo que dicen los indicadores, explicado. Es educativo: no predice el futuro y se equivoca a menudo.',
+    short:
+      'Un resumen de lo que dicen los indicadores, explicado. Es educativo: no predice el futuro y se equivoca a menudo.',
     long:
       'La app mira los indicadores más conocidos sobre las velas ya cerradas y explica en palabras qué suele interpretarse de cada uno, con sus límites. ' +
       'Los estudios muestran que estas lecturas aciertan poco más que el azar en muchos mercados. Sirven para entender el gráfico, no para decidir qué hacer con tu dinero.',
@@ -177,7 +220,8 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   {
     id: 'cambio',
     term: 'Cambio',
-    short: 'Cuánto ha subido o bajado el precio: en cripto, en las últimas 24 horas; en bolsa, desde el cierre del día anterior.',
+    short:
+      'Cuánto ha subido o bajado el precio: en cripto, en las últimas 24 horas; en bolsa, desde el cierre del día anterior.',
     long:
       'El número va en la moneda del precio y entre paréntesis en porcentaje. En cripto el mercado no cierra nunca, así que se compara con hace exactamente 24 horas. ' +
       'En bolsa y divisas se compara con el precio al que terminó la sesión anterior. ' +
@@ -186,7 +230,8 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   {
     id: 'rango',
     term: 'Rango',
-    short: 'Entre qué precios se ha movido en el periodo: la barra muestra dónde está ahora entre el mínimo y el máximo.',
+    short:
+      'Entre qué precios se ha movido en el periodo: la barra muestra dónde está ahora entre el mínimo y el máximo.',
     long: 'Si el punto está cerca del 100 %, el precio está cerca del máximo del periodo; si está cerca del 0 %, cerca del mínimo. Es una foto, no una previsión.',
   },
   {
@@ -212,7 +257,8 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   {
     id: 'usdt',
     term: 'USDT (dólar digital)',
-    short: 'Una criptomoneda que intenta valer siempre 1 dólar. Los precios de cripto se suelen dar en USDT: en la práctica, en dólares.',
+    short:
+      'Una criptomoneda que intenta valer siempre 1 dólar. Los precios de cripto se suelen dar en USDT: en la práctica, en dólares.',
     long:
       'La emite una empresa (Tether) que dice guardar un dólar de respaldo por cada USDT. No es exactamente un dólar: en momentos de pánico ' +
       'ha llegado a valer algo menos durante un tiempo. USDC es otra parecida. Si ves BTC/USDT, es el precio de 1 bitcoin en estos dólares digitales.',
@@ -220,7 +266,8 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   {
     id: 'volatilidad',
     term: 'Movimiento normal (volatilidad)',
-    short: 'Cuánto suele moverse el precio de una vela a otra en este mercado. Sirve para saber si un movimiento es grande o del día a día.',
+    short:
+      'Cuánto suele moverse el precio de una vela a otra en este mercado. Sirve para saber si un movimiento es grande o del día a día.',
     long:
       'Cada mercado tiene su ritmo: una criptomoneda pequeña puede moverse un 5 % en una hora sin que pase nada raro, y una divisa casi nunca se mueve tanto. ' +
       'La app mira las últimas velas (unas 200) y compara el tamaño de la última con el de las anteriores. Solo compara tamaños: ' +
@@ -237,7 +284,8 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   {
     id: 'retraso',
     term: 'Datos con retraso',
-    short: 'En bolsa y divisas el precio se consulta cada cierto tiempo (no al segundo), para no gastar las consultas gratis.',
+    short:
+      'En bolsa y divisas el precio se consulta cada cierto tiempo (no al segundo), para no gastar las consultas gratis.',
     long:
       'El plan gratuito da un número limitado de consultas al día, así que la app las reparte: el precio se actualiza cada uno o varios minutos. ' +
       'Las criptomonedas, en cambio, llegan en vivo al momento. Con una segunda clave gratuita (Finnhub, en Ajustes) las acciones de EE. UU. y las divisas también se mueven al segundo ' +
@@ -246,7 +294,8 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   {
     id: 'heikin-ashi',
     term: 'Heikin-Ashi',
-    short: 'Velas "suavizadas" que mezclan cada vela con la anterior: se ve mejor la dirección, pero sus precios no son los reales.',
+    short:
+      'Velas "suavizadas" que mezclan cada vela con la anterior: se ve mejor la dirección, pero sus precios no son los reales.',
     long: 'Útiles para ver de un vistazo si hay tendencia. Sus aperturas, máximos, mínimos y cierres son calculados, no los precios reales a los que se negoció.',
   },
   {
@@ -258,7 +307,8 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   {
     id: 'tipos-grafico',
     term: 'Tipos de gráfico',
-    short: 'Formas distintas de dibujar los mismos precios: las velas son las más completas y la línea, la más sencilla.',
+    short:
+      'Formas distintas de dibujar los mismos precios: las velas son las más completas y la línea, la más sencilla.',
     long:
       'Velas y barras muestran apertura, cierre, máximo y mínimo de cada periodo. Línea y área solo unen los precios de cierre. ' +
       'Heikin-Ashi y velas huecas son variantes para ver mejor las rachas. Cambiar el tipo no cambia los datos, solo cómo se ven.',
@@ -266,7 +316,8 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   {
     id: 'estado',
     term: 'Estado de los datos',
-    short: 'Dice si lo que ves llega al momento, se actualiza cada cierto tiempo, está guardado o es de un mercado cerrado.',
+    short:
+      'Dice si lo que ves llega al momento, se actualiza cada cierto tiempo, está guardado o es de un mercado cerrado.',
     long:
       '"En vivo": llega al momento (criptomonedas, y acciones de EE. UU. y divisas si has puesto la clave opcional de Finnhub). ' +
       '"Actualizado a las…": se consulta cada cierto tiempo (bolsa y divisas). ' +
@@ -278,7 +329,8 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   {
     id: 'horario',
     term: 'Horario del mercado',
-    short: 'Las criptomonedas se negocian a todas horas; la bolsa de EE. UU., solo unas horas los días laborables; las divisas, de domingo por la noche a viernes por la noche.',
+    short:
+      'Las criptomonedas se negocian a todas horas; la bolsa de EE. UU., solo unas horas los días laborables; las divisas, de domingo por la noche a viernes por la noche.',
     long:
       'En hora española, la bolsa de EE. UU. abre normalmente de 15:30 a 22:00 (salvo festivos y algunas semanas al cambiar la hora) ' +
       'y las divisas, del domingo a las 23:00 al viernes a las 23:00. ' +
@@ -298,7 +350,8 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   {
     id: 'banco-central',
     term: 'Banco central',
-    short: 'El banco que decide los tipos de interés de una moneda: la Reserva Federal (Fed) para el dólar y el BCE para el euro.',
+    short:
+      'El banco que decide los tipos de interés de una moneda: la Reserva Federal (Fed) para el dólar y el BCE para el euro.',
     long:
       'Se reúnen unas ocho veces al año y, al terminar, anuncian si suben, bajan o mantienen los tipos de interés. ' +
       'Esos días el precio de casi todo (acciones, divisas, criptomonedas) suele moverse más de lo normal, porque mucha gente cambia de idea a la vez. ' +
@@ -307,7 +360,8 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   {
     id: 'tipos-interes',
     term: 'Tipos de interés',
-    short: 'Lo que cuesta pedir dinero prestado. Los fija el banco central y afectan a hipotecas, ahorros y precios de casi todo.',
+    short:
+      'Lo que cuesta pedir dinero prestado. Los fija el banco central y afectan a hipotecas, ahorros y precios de casi todo.',
     long:
       'Si suben, pedir prestado sale más caro y ahorrar da más; si bajan, al revés. ' +
       'Por eso cambian lo que la gente está dispuesta a pagar por acciones, divisas o criptomonedas. ' +
@@ -356,7 +410,8 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   {
     id: 'opep',
     term: 'OPEP',
-    short: 'El grupo de grandes países productores de petróleo (Arabia Saudí, entre otros). Pactan cuánto petróleo sacan.',
+    short:
+      'El grupo de grandes países productores de petróleo (Arabia Saudí, entre otros). Pactan cuánto petróleo sacan.',
     long:
       'Si deciden producir menos, suele subir el precio del petróleo, y con él la gasolina y los costes de muchas empresas. ' +
       'A veces se habla de "OPEP+", que incluye además a otros países como Rusia.',
@@ -380,7 +435,8 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   {
     id: 'opa',
     term: 'Opa',
-    short: 'Oferta para comprar la mayoría (o todas) las acciones de una empresa, a un precio fijado, a todos sus accionistas.',
+    short:
+      'Oferta para comprar la mayoría (o todas) las acciones de una empresa, a un precio fijado, a todos sus accionistas.',
     long:
       'Las siglas son de "oferta pública de adquisición". Suele ofrecer un precio por encima del de la Bolsa, así que la acción de la empresa ' +
       'comprada tiende a acercarse a ese precio en cuanto se anuncia. No siempre sale adelante.',
@@ -404,7 +460,8 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   {
     id: 'ibex',
     term: 'Ibex 35',
-    short: 'El índice de la Bolsa española: resume cómo van las 35 empresas con más peso (Santander, Inditex, Iberdrola…).',
+    short:
+      'El índice de la Bolsa española: resume cómo van las 35 empresas con más peso (Santander, Inditex, Iberdrola…).',
     long:
       'Un índice es una media de muchas acciones: si el Ibex sube un 1 %, esas empresas, en conjunto, valen un 1 % más que el día anterior. ' +
       'Que suba el índice no quiere decir que suban todas.',
@@ -413,10 +470,58 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
 
 /** Secciones de Ajustes › Aprende. */
 export const GLOSSARY_SECTIONS: { title: string; ids: GlossaryId[] }[] = [
-  { title: 'El gráfico', ids: ['vela', 'mecha', 'apertura-cierre', 'maximo-minimo', 'temporalidad', 'techo-suelo', 'tipos-grafico', 'heikin-ashi', 'velas-huecas'] },
-  { title: 'Los datos', ids: ['volumen', 'cambio', 'volatilidad', 'rango', 'cierre-anterior', 'precio-medio', 'operaciones', 'estado', 'retraso', 'horario', 'divisas', 'usdt', 'noticias'] },
-  { title: 'Indicadores', ids: ['tendencia', 'media-movil', 'cruce-medias', 'rsi', 'sobrecompra', 'macd', 'bollinger', 'senales'] },
-  { title: 'Economía', ids: ['banco-central', 'fed', 'bce', 'tipos-interes', 'ipc', 'pib', 'recesion', 'prima-riesgo', 'aranceles', 'opep'] },
+  {
+    title: 'El gráfico',
+    ids: [
+      'vela',
+      'mecha',
+      'apertura-cierre',
+      'maximo-minimo',
+      'temporalidad',
+      'techo-suelo',
+      'tipos-grafico',
+      'heikin-ashi',
+      'velas-huecas',
+    ],
+  },
+  {
+    title: 'Los datos',
+    ids: [
+      'volumen',
+      'cambio',
+      'volatilidad',
+      'rango',
+      'cierre-anterior',
+      'precio-medio',
+      'operaciones',
+      'estado',
+      'retraso',
+      'horario',
+      'divisas',
+      'usdt',
+      'noticias',
+    ],
+  },
+  { title: 'Formas de velas', ids: ['formas-vela', 'doji', 'martillo', 'envolvente'] },
+  {
+    title: 'Indicadores',
+    ids: ['tendencia', 'media-movil', 'cruce-medias', 'rsi', 'sobrecompra', 'macd', 'bollinger', 'senales'],
+  },
+  {
+    title: 'Economía',
+    ids: [
+      'banco-central',
+      'fed',
+      'bce',
+      'tipos-interes',
+      'ipc',
+      'pib',
+      'recesion',
+      'prima-riesgo',
+      'aranceles',
+      'opep',
+    ],
+  },
   { title: 'La Bolsa', ids: ['wall-street', 'ibex', 'opa', 'salida-bolsa'] },
 ];
 
@@ -428,7 +533,11 @@ export function glossary(id: GlossaryId): GlossaryEntry {
 
 /** Búsqueda sin tildes ni mayúsculas en término y textos. */
 export function searchGlossary(q: string): GlossaryEntry[] {
-  const norm = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+  const norm = (s: string) =>
+    s
+      .normalize('NFD')
+      .replace(/\p{Diacritic}/gu, '')
+      .toLowerCase();
   const n = norm(q.trim());
   if (!n) return [...GLOSSARY];
   const inTerm = GLOSSARY.filter((e) => norm(e.term).includes(n));
@@ -450,11 +559,11 @@ const QUESTION_OVERRIDES: Record<string, string> = {
   'Reserva Federal (Fed)': '¿Qué es la Fed?',
   'BCE (Banco Central Europeo)': '¿Qué es el BCE?',
   'IPC (inflación)': '¿Qué es el IPC?',
-  'Aranceles': '¿Qué son los aranceles?',
-  'OPEP': '¿Qué es la OPEP?',
-  'Recesión': '¿Qué es una recesión?',
+  Aranceles: '¿Qué son los aranceles?',
+  OPEP: '¿Qué es la OPEP?',
+  Recesión: '¿Qué es una recesión?',
   'Prima de riesgo': '¿Qué es la prima de riesgo?',
-  'Opa': '¿Qué es una opa?',
+  Opa: '¿Qué es una opa?',
   'Salida a Bolsa (OPV)': '¿Qué es salir a Bolsa?',
   'Wall Street': '¿Qué es Wall Street?',
   'Ibex 35': '¿Qué es el Ibex 35?',
@@ -470,7 +579,7 @@ export function whatIs(term: string): string {
   const fixed = QUESTION_OVERRIDES[term];
   if (fixed) return fixed;
   const t = /^[A-Z]{2,}/.test(term) ? term : term.charAt(0).toLowerCase() + term.slice(1);
-  if (/^(bandas|operaciones|noticias)\b/.test(t)) return `¿Qué son las ${t}?`;
+  if (/^(bandas|operaciones|noticias|formas)\b/.test(t)) return `¿Qué son las ${t}?`;
   if (/^(datos|techos)\b/.test(t)) return `¿Qué son los ${t}?`;
   if (/^(tendencia|media|vela|mecha|temporalidad|sobrecompra|lectura)\b/.test(t)) return `¿Qué es la ${t}?`;
   return `¿Qué es el ${t}?`;

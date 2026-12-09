@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { openHelp } from '../../app/router';
 import { glossary, whatIs } from '../../core/glossary';
-import { LESSONS, lessonById } from '../../core/lessons';
+import { LESSON_GROUPS, LESSONS, lessonById, lessonGroup } from '../../core/lessons';
 import { useSettings } from '../../state/settingsStore';
 import { Sheet } from '../../ui/Sheet';
 import { LessonArt } from './LessonArt';
@@ -23,7 +23,9 @@ function currentPractice(lessonId: string): { market: string; practice: Practice
  */
 function PracticeBlock({ lessonId }: { lessonId: string }) {
   // Se vuelve a evaluar cuando cambia la lectura (para ofrecerla o esconderla).
-  const offer = useLiveMarket((s) => (s.signals && s.dataAt === null ? currentPractice(lessonId)?.market ?? null : null));
+  const offer = useLiveMarket((s) =>
+    s.signals && s.dataAt === null ? (currentPractice(lessonId)?.market ?? null) : null,
+  );
   const [frozen, setFrozen] = useState<Practice | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
   if (!frozen) {
@@ -34,17 +36,23 @@ function PracticeBlock({ lessonId }: { lessonId: string }) {
         onClick={() => setFrozen(currentPractice(lessonId)?.practice ?? null)}
         className="flex min-h-12 items-center gap-3 rounded-xl border border-accent/50 bg-accent/10 px-3 py-2 text-left"
       >
-        <span aria-hidden className="text-lg">🧪</span>
+        <span aria-hidden className="text-lg">
+          🧪
+        </span>
         <span className="min-w-0 flex-1">
           <span className="block font-medium">Practica con {offer} ahora</span>
-          <span className="block text-xs text-muted">Una pregunta igual, con los datos reales del gráfico abierto.</span>
+          <span className="block text-xs text-muted">
+            Una pregunta igual, con los datos reales del gráfico abierto.
+          </span>
         </span>
       </button>
     );
   }
   return (
     <fieldset className="flex flex-col gap-2 rounded-xl border border-border p-3">
-      <legend className="px-1 text-xs font-semibold tracking-wide text-muted uppercase">Práctica con datos reales</legend>
+      <legend className="px-1 text-xs font-semibold tracking-wide text-muted uppercase">
+        Práctica con datos reales
+      </legend>
       <p className="font-medium leading-snug">{frozen.question}</p>
       {frozen.options.map((o, i) => {
         const answered = picked !== null;
@@ -57,7 +65,11 @@ function PracticeBlock({ lessonId }: { lessonId: string }) {
             onClick={() => setPicked(i)}
             aria-pressed={mine}
             className={`min-h-11 rounded-xl border px-3 py-2 text-left leading-snug ${
-              answered && o.correct ? 'border-up bg-up/10' : mine ? 'border-down bg-down/10' : 'border-border hover:bg-surface-2'
+              answered && o.correct
+                ? 'border-up bg-up/10'
+                : mine
+                  ? 'border-down bg-down/10'
+                  : 'border-border hover:bg-surface-2'
             } disabled:cursor-default`}
           >
             {answered && o.correct ? <span className="font-semibold text-up">✓ </span> : null}
@@ -93,15 +105,24 @@ export function LessonSheet({ id, onClose }: { id: string; onClose: () => void }
   const total = lesson.steps.length;
   const onQuiz = step >= total;
   const s = lesson.steps[Math.min(step, total - 1)];
-  const next = LESSONS.find((l) => l.id !== lesson.id && !done.includes(l.id));
+  // Siguiente: primero del mismo grupo (de «Leer velas» no se salta a «Temporalidad»), luego cualquiera.
+  const pending = LESSONS.filter((l) => l.id !== lesson.id && !done.includes(l.id));
+  const next = pending.find((l) => lessonGroup(l) === lessonGroup(lesson)) ?? pending[0];
 
   return (
     <Sheet title={lesson.title} onClose={onClose}>
       {/* key: al pasar de paso, el lector de pantalla empieza a leer desde el título del paso. */}
       <div key={`${lesson.id}-${step}`} className="flex flex-col gap-3 px-4 pt-1 pb-4 text-sm">
-        <div className="flex items-center gap-1.5" aria-label={onQuiz ? 'Pregunta final' : `Paso ${step + 1} de ${total}`}>
+        <div
+          className="flex items-center gap-1.5"
+          aria-label={onQuiz ? 'Pregunta final' : `Paso ${step + 1} de ${total}`}
+        >
           {Array.from({ length: total + 1 }, (_, i) => (
-            <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= step ? 'bg-accent' : 'bg-surface-2'}`} aria-hidden />
+            <span
+              key={i}
+              className={`h-1.5 flex-1 rounded-full ${i <= step ? 'bg-accent' : 'bg-surface-2'}`}
+              aria-hidden
+            />
           ))}
         </div>
 
@@ -115,7 +136,11 @@ export function LessonSheet({ id, onClose }: { id: string; onClose: () => void }
             <h3 className="text-base font-semibold">{s.title}</h3>
             <p className="leading-relaxed">{s.text}</p>
             {s.glossary ? (
-              <button type="button" onClick={() => openHelp(s.glossary!)} className="min-h-10 self-start text-sm font-medium text-accent hover:underline">
+              <button
+                type="button"
+                onClick={() => openHelp(s.glossary!)}
+                className="min-h-10 self-start text-sm font-medium text-accent hover:underline"
+              >
                 Saber más: {whatIs(glossary(s.glossary).term)}
               </button>
             ) : null}
@@ -151,7 +176,11 @@ export function LessonSheet({ id, onClose }: { id: string; onClose: () => void }
               );
             })}
             <p className="sr-only" aria-live="polite">
-              {picked === null ? '' : lesson.quiz.options[picked].correct ? '¡Correcto!' : 'No es esa. Se marca la buena con su explicación.'}
+              {picked === null
+                ? ''
+                : lesson.quiz.options[picked].correct
+                  ? '¡Correcto!'
+                  : 'No es esa. Se marca la buena con su explicación.'}
             </p>
           </fieldset>
         )}
@@ -160,12 +189,20 @@ export function LessonSheet({ id, onClose }: { id: string; onClose: () => void }
 
         <div className="mt-1 flex gap-2">
           {step > 0 && !(onQuiz && picked !== null) ? (
-            <button type="button" onClick={() => setStep((x) => x - 1)} className="min-h-11 rounded-xl border border-border px-4 font-medium">
+            <button
+              type="button"
+              onClick={() => setStep((x) => x - 1)}
+              className="min-h-11 rounded-xl border border-border px-4 font-medium"
+            >
               Atrás
             </button>
           ) : null}
           {!onQuiz ? (
-            <button type="button" onClick={() => setStep((x) => x + 1)} className="min-h-11 flex-1 rounded-xl bg-accent-solid px-4 font-medium text-white">
+            <button
+              type="button"
+              onClick={() => setStep((x) => x + 1)}
+              className="min-h-11 flex-1 rounded-xl bg-accent-solid px-4 font-medium text-white"
+            >
               {step === total - 1 ? 'Ir a la pregunta' : 'Siguiente'}
             </button>
           ) : picked !== null ? (
@@ -203,35 +240,54 @@ export function LessonSheet({ id, onClose }: { id: string; onClose: () => void }
   );
 }
 
-/** Lista de lecciones para Ajustes › Aprende. */
+/** Lista de lecciones para Ajustes › Aprende, por grupos («Lo básico», «Leer velas»). */
 export function LessonList({ onOpen }: { onOpen: (id: string) => void }) {
   const done = useSettings((s) => s.lessonsDone);
   return (
-    <ul className="flex flex-col gap-1.5">
-      {LESSONS.map((l, i) => {
-        const ok = done.includes(l.id);
+    <div className="flex flex-col gap-4">
+      {LESSON_GROUPS.map((g) => {
+        const lessons = LESSONS.filter((l) => lessonGroup(l) === g.id);
+        const n = lessons.filter((l) => done.includes(l.id)).length;
         return (
-          <li key={l.id}>
-            <button
-              type="button"
-              onClick={() => onOpen(l.id)}
-              className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-border px-3 py-2 text-left hover:bg-surface-2"
-            >
-              <span
-                className={`grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold ${ok ? 'bg-up/15 text-up' : 'bg-surface-2 text-muted'}`}
-                aria-hidden
-              >
-                {ok ? '✓' : i + 1}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block font-medium">{l.title}</span>
-                <span className="block text-xs text-muted">{l.summary}</span>
-              </span>
-              <span className="sr-only">{ok ? '(hecha)' : '(2 minutos)'}</span>
-            </button>
-          </li>
+          <section key={g.id} aria-labelledby={`lessons-${g.id}`} className="flex flex-col gap-1.5">
+            <div>
+              <h4 id={`lessons-${g.id}`} className="text-sm font-semibold">
+                {g.title}{' '}
+                <span className="font-normal text-muted">
+                  · {n} de {lessons.length} hechas
+                </span>
+              </h4>
+              <p className="text-xs text-muted">{g.summary}</p>
+            </div>
+            <ul className="flex flex-col gap-1.5">
+              {lessons.map((l, i) => {
+                const ok = done.includes(l.id);
+                return (
+                  <li key={l.id}>
+                    <button
+                      type="button"
+                      onClick={() => onOpen(l.id)}
+                      className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-border px-3 py-2 text-left hover:bg-surface-2"
+                    >
+                      <span
+                        className={`grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold ${ok ? 'bg-up/15 text-up' : 'bg-surface-2 text-muted'}`}
+                        aria-hidden
+                      >
+                        {ok ? '✓' : i + 1}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-medium">{l.title}</span>
+                        <span className="block text-xs text-muted">{l.summary}</span>
+                      </span>
+                      <span className="sr-only">{ok ? '(hecha)' : '(2 minutos)'}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
         );
       })}
-    </ul>
+    </div>
   );
 }
