@@ -4,7 +4,7 @@ import { glossary, whatIs } from '../../core/glossary';
 import { LESSON_GROUPS, LESSONS, lessonById, lessonGroup } from '../../core/lessons';
 import { useSettings } from '../../state/settingsStore';
 import { Sheet } from '../../ui/Sheet';
-import { LessonArt } from './LessonArt';
+import { CandleStrip, LessonArt } from './LessonArt';
 import { practiceFor, type Practice } from '../../core/practice';
 import { liveMarket, useLiveMarket } from '../../state/liveMarket';
 
@@ -54,6 +54,11 @@ function PracticeBlock({ lessonId }: { lessonId: string }) {
         Práctica con datos reales
       </legend>
       <p className="font-medium leading-snug">{frozen.question}</p>
+      {frozen.candles ? (
+        <div className="rounded-xl bg-surface-2/60 p-2">
+          <CandleStrip candles={frozen.candles.list} mark={frozen.candles.mark} />
+        </div>
+      ) : null}
       {frozen.options.map((o, i) => {
         const answered = picked !== null;
         const mine = picked === i;

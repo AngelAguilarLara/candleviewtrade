@@ -1,8 +1,18 @@
 import type { Candle, Timeframe } from './types';
 import { timeframeSeconds } from './types';
-import { MacdCalc, RsiCalc, fillAtr, fillBollinger, fillEma, fillSma, type BollingerOut, type Series } from './indicators';
+import {
+  MacdCalc,
+  RsiCalc,
+  fillAtr,
+  fillBollinger,
+  fillEma,
+  fillSma,
+  type BollingerOut,
+  type Series,
+} from './indicators';
 import type { GlossaryId } from './glossary';
 import { moveContext, type MoveContext } from './moveContext';
+import { bodySize, findShapes, S as SHAPE, type BodySize, type ShapeHit } from './candleShapes';
 
 /**
  * Lectura educativa de los indicadores (requisito "Público" de CLAUDE.md). Pura y sin React.
@@ -57,6 +67,12 @@ export interface SignalReport {
   notes: string[];
   /** ¿Es normal el movimiento de la última vela? (null con poca historia). */
   move: MoveContext | null;
+  /** Formas de vela con nombre en las últimas velas cerradas (práctica de «Leer velas»). */
+  shapes: ShapeHit[];
+  /** Últimas velas cerradas (las de `shapes` y algunas antes), para dibujarlas en la práctica. */
+  recent: Candle[];
+  /** Tamaño del cuerpo de la última vela cerrada frente a las anteriores (null: no se puede leer). */
+  lastBody: { size: BodySize; bodyX: number } | null;
 }
 
 /** Umbrales (exportados para los tests y para documentarlos en un solo sitio). */
@@ -86,7 +102,14 @@ export const T = {
 } as const;
 
 /** Velas mínimas para cada lectura. */
-export const MIN_BARS: Record<ReadingId, number> = { trend: 61, average: 60, momentum: 60, rsi: 30, bands: 20, volume: 21 };
+export const MIN_BARS: Record<ReadingId, number> = {
+  trend: 61,
+  average: 60,
+  momentum: 60,
+  rsi: 30,
+  bands: 20,
+  volume: 21,
+};
 
 const INDICATOR: Record<ReadingId, string> = {
   trend: 'Tendencia · media de 50 velas',
@@ -185,7 +208,8 @@ function readTrend(trend: Trend): Reading {
 function readAverage(x: Calc): Reading {
   const { k, c, ema, sma, atr } = x;
   const base = { id: 'average' as const, indicator: INDICATOR.average, glossary: 'cruce-medias' as const };
-  const caveat = 'Las medias van con retraso y, cuando el precio va de lado, se cruzan una y otra vez sin que pase nada.';
+  const caveat =
+    'Las medias van con retraso y, cuando el precio va de lado, se cruzan una y otra vez sin que pase nada.';
   // Cruce reciente de la media rápida (20) sobre la lenta (50).
   for (let j = k; j > k - T.crossRecent && j > 0; j--) {
     const d = sgn(ema[j]! - sma[j]!, c[j]);
@@ -244,7 +268,8 @@ function readMomentum(x: Calc, timeframe: Timeframe): Reading {
   const { k } = x;
   const { macd, hist } = x.macd;
   const base = { id: 'momentum' as const, indicator: INDICATOR.momentum, glossary: 'macd' as const };
-  const caveat = 'Da muchas falsas alarmas: en estudios con criptomonedas, sus cruces acertaron más o menos como lanzar una moneda.';
+  const caveat =
+    'Da muchas falsas alarmas: en estudios con criptomonedas, sus cruces acertaron más o menos como lanzar una moneda.';
   const recent = timeframeSeconds(timeframe) >= 86400 ? T.macdRecentDaily : T.macdRecent;
   for (let j = k; j > k - recent && j > 0; j--) {
     const hr = hist[j];
@@ -311,9 +336,14 @@ function readRsi(x: Calc, trend: Trend | null): Reading {
   const r = rsi[k]!;
   const hi = trend === 'up' ? T.rsiHighTrend : T.rsiHigh;
   const lo = trend === 'down' ? T.rsiLowTrend : T.rsiLow;
-  const zone = { at: r >= hi ? ('high' as const) : r <= lo ? ('low' as const) : ('mid' as const), num: r, cuts: [lo, hi] as [number, number] };
+  const zone = {
+    at: r >= hi ? ('high' as const) : r <= lo ? ('low' as const) : ('mid' as const),
+    num: r,
+    cuts: [lo, hi] as [number, number],
+  };
   const base = { id: 'rsi' as const, indicator: INDICATOR.rsi, glossary: 'rsi' as const, value: nf0.format(r), zone };
-  const trendCaveat = 'En tendencias fuertes puede quedarse en esa zona mucho tiempo mientras el precio sigue en la misma dirección.';
+  const trendCaveat =
+    'En tendencias fuertes puede quedarse en esa zona mucho tiempo mientras el precio sigue en la misma dirección.';
   // Salida reciente de una zona extrema (más informativo que estar dentro).
   for (let j = k; j > k - T.rsiRecent && j > 0; j--) {
     const a = rsi[j - 1];
@@ -355,7 +385,10 @@ function readRsi(x: Calc, trend: Trend | null): Reading {
   return {
     ...base,
     lean: 'neutral',
-    headline: r >= 50 ? 'Fuerza normal, algo más de subidas que de bajadas' : 'Fuerza normal, algo más de bajadas que de subidas',
+    headline:
+      r >= 50
+        ? 'Fuerza normal, algo más de subidas que de bajadas'
+        : 'Fuerza normal, algo más de bajadas que de subidas',
     why: `El RSI está en ${nf0.format(r)}, entre ${lo} y ${hi}: no hay un movimiento extremo.`,
     caveat: 'En esta zona el RSI dice poco por sí solo.',
   };
@@ -406,10 +439,17 @@ function readBands(x: Calc, trend: Trend | null): BandsOut {
     return {
       squeeze,
       pb,
-      reading: { ...base, lean: 'neutral', headline: 'El precio no se ha movido', why: 'Las últimas 20 velas están planas.', caveat: '' },
+      reading: {
+        ...base,
+        lean: 'neutral',
+        headline: 'El precio no se ha movido',
+        why: 'Las últimas 20 velas están planas.',
+        caveat: '',
+      },
     };
   const outside = pb > 1 || pb < 0;
-  const caveat = 'Salir de su rango no quiere decir que se vaya a dar la vuelta: en tendencias fuertes puede ir pegado al borde mucho tiempo.';
+  const caveat =
+    'Salir de su rango no quiere decir que se vaya a dar la vuelta: en tendencias fuertes puede ir pegado al borde mucho tiempo.';
   if (pb >= T.bbTouchHigh) {
     const inTrend = trend === 'up';
     return {
@@ -448,7 +488,8 @@ function readBands(x: Calc, trend: Trend | null): BandsOut {
     reading: {
       ...base,
       lean: 'neutral',
-      headline: pb >= 0.5 ? 'Dentro de su rango habitual, en la mitad alta' : 'Dentro de su rango habitual, en la mitad baja',
+      headline:
+        pb >= 0.5 ? 'Dentro de su rango habitual, en la mitad alta' : 'Dentro de su rango habitual, en la mitad baja',
       why: 'El precio se mueve dentro de lo normal para las últimas 20 velas.',
       caveat: 'Dentro del rango, las bandas dicen poco por sí solas.',
     },
@@ -477,8 +518,18 @@ function readVolume(
   const high = NOISY.has(timeframe) ? T.rvolHighNoisy : T.rvolHigh;
   const c = candles[k];
   const dir: Lean = c.close > c.open ? 'up' : c.close < c.open ? 'down' : 'neutral';
-  const zone = { at: rvol >= high ? ('high' as const) : rvol <= T.rvolLow ? ('low' as const) : ('mid' as const), num: rvol, cuts: [T.rvolLow, high] as [number, number] };
-  const base = { id: 'volume' as const, indicator: INDICATOR.volume, glossary: 'volumen' as const, value: `×${nf1.format(rvol)}`, zone };
+  const zone = {
+    at: rvol >= high ? ('high' as const) : rvol <= T.rvolLow ? ('low' as const) : ('mid' as const),
+    num: rvol,
+    cuts: [T.rvolLow, high] as [number, number],
+  };
+  const base = {
+    id: 'volume' as const,
+    indicator: INDICATOR.volume,
+    glossary: 'volumen' as const,
+    value: `×${nf1.format(rvol)}`,
+    zone,
+  };
   const caveat = 'Mucho volumen indica actividad, no acierto: el movimiento puede darse la vuelta igualmente.';
   if (rvol >= high)
     return {
@@ -552,15 +603,24 @@ export function summarize(args: {
       lean: 'mixed',
       slight: false,
       title: 'Las lecturas se contradicen',
-      detail: 'La dirección reciente va hacia un lado, pero el movimiento parece exagerado hacia ese mismo lado. No hay una lectura clara.',
+      detail:
+        'La dirección reciente va hacia un lado, pero el movimiento parece exagerado hacia ese mismo lado. No hay una lectura clara.',
     };
   const dir = I !== 0 ? I : E;
   if (dir === 0)
-    return { lean: 'none', slight: false, title: 'Sin señal clara', detail: 'Los indicadores no apuntan con claridad en ninguna dirección.' };
+    return {
+      lean: 'none',
+      slight: false,
+      title: 'Sin señal clara',
+      detail: 'Los indicadores no apuntan con claridad en ninguna dirección.',
+    };
   // Sin tendencia a favor (de lado, desconocida o en contra), la inercia da muchas falsas alarmas: solo "ligeramente".
   const slight = I === 0 || args.trend !== (dir > 0 ? 'up' : 'down');
   const word = dir > 0 ? 'la subida' : 'la bajada';
-  const vol = !slight && args.volumeLean === (dir > 0 ? 'up' : 'down') ? ' La última vela, además, vino con mucha actividad.' : '';
+  const vol =
+    !slight && args.volumeLean === (dir > 0 ? 'up' : 'down')
+      ? ' La última vela, además, vino con mucha actividad.'
+      : '';
   return {
     lean: dir > 0 ? 'up' : 'down',
     slight,
@@ -575,14 +635,23 @@ export function summarize(args: {
  */
 export function readSignals(
   closed: readonly Candle[],
-  ctx: { hasVolume: boolean; timeframe: Timeframe; durationOf?: (time: number) => number },
+  ctx: { hasVolume: boolean; timeframe: Timeframe; durationOf?: (time: number) => number; minMove?: number },
 ): SignalReport | null {
   const candles = closed.length > T.maxBars ? closed.slice(-T.maxBars) : closed;
   const n = candles.length;
   if (!n) return null;
   const k = n - 1;
   const c = candles.map((x) => x.close);
-  const x: Calc = { c, k, atr: [], ema: [], sma: [], bb: { mid: [], upper: [], lower: [] }, rsi: [], macd: new MacdCalc(12, 26, 9) };
+  const x: Calc = {
+    c,
+    k,
+    atr: [],
+    ema: [],
+    sma: [],
+    bb: { mid: [], upper: [], lower: [] },
+    rsi: [],
+    macd: new MacdCalc(12, 26, 9),
+  };
   fillAtr(candles, x.atr, 14);
   fillEma(c, x.ema, 20);
   fillSma(c, x.sma, 50);
@@ -595,13 +664,15 @@ export function readSignals(
   const readings: Reading[] = [];
   const unavailable: SignalReport['unavailable'] = [];
   const has = (id: ReadingId) => n >= MIN_BARS[id];
-  const skip = (id: ReadingId, reason: 'bars' | 'novolume' = 'bars') => unavailable.push({ id, indicator: INDICATOR[id], reason });
+  const skip = (id: ReadingId, reason: 'bars' | 'novolume' = 'bars') =>
+    unavailable.push({ id, indicator: INDICATOR[id], reason });
 
   const trend = has('trend') ? trendOf(x) : null;
   if (trend) readings.push(readTrend(trend));
   else skip('trend');
 
-  if (has('average') && x.ema[k] !== undefined && x.sma[k] !== undefined && x.atr[k] !== undefined) readings.push(readAverage(x));
+  if (has('average') && x.ema[k] !== undefined && x.sma[k] !== undefined && x.atr[k] !== undefined)
+    readings.push(readAverage(x));
   else skip('average');
 
   if (has('momentum') && x.macd.hist[k] !== undefined) readings.push(readMomentum(x, ctx.timeframe));
@@ -634,7 +705,12 @@ export function readSignals(
   } else if (ctx.hasVolume) skip('volume', n >= MIN_BARS.volume ? 'novolume' : 'bars');
 
   // Inercia: solo con todos sus componentes.
-  const inertiaOk = n >= MIN_BARS.trend && x.ema[k] !== undefined && x.sma[k] !== undefined && x.macd.hist[k] !== undefined && x.atr[k] !== undefined;
+  const inertiaOk =
+    n >= MIN_BARS.trend &&
+    x.ema[k] !== undefined &&
+    x.sma[k] !== undefined &&
+    x.macd.hist[k] !== undefined &&
+    x.atr[k] !== undefined;
   const summary = inertiaOk
     ? summarize({
         inertia: [
@@ -658,10 +734,32 @@ export function readSignals(
 
   const notes: string[] = [];
   if (NOISY.has(ctx.timeframe))
-    notes.push(`En velas de ${ctx.timeframe === '1m' ? '1 minuto' : '5 minutos'} hay mucho ruido: estas lecturas fallan todavía más.`);
+    notes.push(
+      `En velas de ${ctx.timeframe === '1m' ? '1 minuto' : '5 minutos'} hay mucho ruido: estas lecturas fallan todavía más.`,
+    );
   if (n < T.fewBars) notes.push(`Hay poca historia (${n} velas): las lecturas son menos fiables.`);
 
-  return { asOf: candles[k].time, last: candles[k], timeframe: ctx.timeframe, bars: n, summary, readings, unavailable, notes, move: moveContext(candles) };
+  const shapeOpts = {
+    minMove: ctx.minMove,
+    durationOf: ctx.durationOf,
+    intervalSec: timeframeSeconds(ctx.timeframe),
+  };
+  const shapes = findShapes(candles, shapeOpts);
+  return {
+    asOf: candles[k].time,
+    last: candles[k],
+    timeframe: ctx.timeframe,
+    bars: n,
+    summary,
+    readings,
+    unavailable,
+    notes,
+    move: moveContext(candles),
+    shapes,
+    lastBody: bodySize(candles, n - 1, shapeOpts),
+    // Las de `shapes` y las anteriores (para dibujar la caída o subida de antes) y la media de tamaños.
+    recent: candles.slice(-(SHAPE.recent + SHAPE.lookback + SHAPE.trendBars + 2)),
+  };
 }
 
 /** Clave para no recalcular si la última vela cerrada no ha cambiado. */
