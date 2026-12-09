@@ -10,12 +10,14 @@ import {
   LineStyle,
   TrackingModeExitMode,
   createChart,
+  createSeriesMarkers,
   createTextWatermark,
   type CreatePriceLineOptions,
   type IChartApi,
   type IPriceLine,
   type MouseEventParams,
   type ISeriesApi,
+  type ISeriesMarkersPluginApi,
   type ITextWatermarkPluginApi,
   type SeriesType,
   type Time,
@@ -74,6 +76,10 @@ const TAIL = 1001;
 /** Con menos de estas velas ocultas a la izquierda se pide más histórico. */
 const OLDER_THRESHOLD = 50;
 
+/** «Ver en el gráfico»: velas antes y después de la marcada, y cuánto dura la marca. */
+const FOCUS_BEFORE = 24;
+const FOCUS_AFTER = 8;
+const FOCUS_MS = 30_000;
 /** Separación mínima entre velas en «Todo» (px): miles de velas semanales en un móvil. */
 const ALL_MIN_SPACING = 0.1;
 /** Tope de velas en memoria (móviles). */
@@ -129,6 +135,11 @@ export class ChartController {
   private legendFrame: number | null = null;
   private hoverIndex: number | null = null;
   private away = false;
+  /** «Ver en el gráfico» (lecciones): vela a encuadrar y marcar (tiempo UTC, nunca índice: la historia
+   *  antigua que llega delante desplaza los índices). `pending`: falta encuadrarla (sin ancho o sin velas). */
+  private focus: { time: number; label: string; pending: boolean } | null = null;
+  private focusMarkers: ISeriesMarkersPluginApi<Time> | null = null;
+  private focusTimer: ReturnType<typeof setTimeout> | null = null;
   private needsInitialRange = false;
   private destroyed = false;
   private resizeObserver: ResizeObserver;
@@ -157,7 +168,11 @@ export class ChartController {
   private readonly touch: boolean;
   /** Líneas del usuario (techos/suelos) pintadas con createPriceLine sobre la serie principal. */
   private userLines = new Map<string, { api: IPriceLine; price: number; side: LineSide }>();
-  private userSpec: { lines: PriceLineDrawing[]; selected: string | null; alerts: number[] } = { lines: [], selected: null, alerts: [] };
+  private userSpec: { lines: PriceLineDrawing[]; selected: string | null; alerts: number[] } = {
+    lines: [],
+    selected: null,
+    alerts: [],
+  };
   /** Imán a velas cercanas al tocar (solo al colocar o mover una línea). */
   private snap = false;
   /** En táctil, el toque que quita la cruz no cuenta como toque en el gráfico. */
@@ -229,12 +244,14 @@ export class ChartController {
       this.resizeFrame = requestAnimationFrame(() => {
         this.resizeFrame = null;
         this.applyInitialRange();
+        this.applyFocus();
       });
     });
     this.resizeObserver.observe(container);
     // Si el usuario mueve o amplía el gráfico mientras carga "Todo", manda él: se deja de encuadrar.
     const takeOver = () => this.cancelView();
-    for (const ev of ['pointerdown', 'wheel', 'touchstart'] as const) container.addEventListener(ev, takeOver, { passive: true });
+    for (const ev of ['pointerdown', 'wheel', 'touchstart'] as const)
+      container.addEventListener(ev, takeOver, { passive: true });
     container.addEventListener(
       'pointerdown',
       (e: PointerEvent) => {
@@ -387,7 +404,11 @@ export class ChartController {
   private histPoint(i: number) {
     const h = this.engine.macd.hist[i];
     if (h === undefined) return { time: this.times[i] as UTCTimestamp };
-    return { time: this.times[i] as UTCTimestamp, value: h, color: h >= 0 ? this.colors.upMuted : this.colors.downMuted };
+    return {
+      time: this.times[i] as UTCTimestamp,
+      value: h,
+      color: h >= 0 ? this.colors.upMuted : this.colors.downMuted,
+    };
   }
 
   /** Pares (serie, array de valores) de las líneas activas, para pintar en bloque. */
@@ -413,7 +434,8 @@ export class ChartController {
     const idx = Array.from({ length: n }, (_, i) => i);
     this.main.setData(idx.map((i) => this.mainPoint(i)));
     this.volume?.setData(idx.map((i) => this.volumePoint(i)));
-    for (const [series, values] of this.lineBindings()) series.setData(idx.map((i) => linePoint(this.times[i], values[i])));
+    for (const [series, values] of this.lineBindings())
+      series.setData(idx.map((i) => linePoint(this.times[i], values[i])));
     this.subs.hist?.setData(idx.map((i) => this.histPoint(i)));
   }
 
@@ -499,7 +521,13 @@ export class ChartController {
         layout.rsi,
       );
       this.rsiGuides = [70, 30].map((price) =>
-        rsi.createPriceLine({ price, color: c.guide, lineStyle: LineStyle.Dashed, lineWidth: 1, axisLabelVisible: false }),
+        rsi.createPriceLine({
+          price,
+          color: c.guide,
+          lineStyle: LineStyle.Dashed,
+          lineWidth: 1,
+          axisLabelVisible: false,
+        }),
       );
       this.subs.rsi = rsi;
     }
@@ -535,6 +563,9 @@ export class ChartController {
     if (this.destroyed || type === this.chartType) return;
     const ts = this.chart.timeScale();
     const range = this.data.length ? ts.getVisibleLogicalRange() : null;
+    // La marca de «Ver en el gráfico» va pegada a la serie: se quita y se vuelve a poner en la nueva.
+    this.focusMarkers?.detach();
+    this.focusMarkers = null;
     this.chart.removeSeries(this.main);
     this.chartType = type;
     this.main = this.createMain(type);
@@ -545,6 +576,7 @@ export class ChartController {
     if (type === 'heikin') this.engine.compute(this.data, this.data.length, this.enabled, true);
     if (this.data.length) this.main.setData(this.data.map((_, i) => this.mainPoint(i)));
     if (range) ts.setVisibleLogicalRange(range);
+    if (this.focus && !this.focus.pending) this.drawFocus();
   }
 
   /** Activa/desactiva indicadores. Solo crea/quita las series que cambian. */
@@ -591,6 +623,7 @@ export class ChartController {
     // temporalidad) lo anula: el usuario ha elegido otra cosa.
     if (this.pendingView?.awaitReset && this.pendingView.tf === tf) this.pendingView.awaitReset = false;
     else this.cancelView();
+    this.clearFocus();
     // "Todo" lo baja para que quepa la historia entera; en el resto, más velas en pantalla = más peticiones.
     this.chart.timeScale().applyOptions({ minBarSpacing: 0.5 });
     this.dailyOrMore = isDailyOrMore(tf);
@@ -674,6 +707,8 @@ export class ChartController {
     this.olderFailures = 0;
     this.needsInitialRange = true;
     this.setAllData();
+    // Si se estaba enseñando una vela (lecciones), se vuelve a encuadrar en ella (o se quita si ya no está).
+    if (this.focus) this.focus.pending = true;
     // El histórico nuevo se encuadra en el presente: el botón "Ahora" ya no aplica.
     if (this.away) {
       this.away = false;
@@ -686,7 +721,15 @@ export class ChartController {
   }
 
   private maybeRequestOlder() {
-    if (this.destroyed || (this.staleHistory && this.pendingView) || this.loadingOlder || this.historyComplete || this.needsInitialRange || !this.data.length) return;
+    if (
+      this.destroyed ||
+      (this.staleHistory && this.pendingView) ||
+      this.loadingOlder ||
+      this.historyComplete ||
+      this.needsInitialRange ||
+      !this.data.length
+    )
+      return;
     if (Date.now() < this.olderRetryAt) return;
     const range = this.chart.timeScale().getVisibleLogicalRange();
     if (!range) return;
@@ -811,7 +854,11 @@ export class ChartController {
     const n = this.data.length;
     // Con la copia guardada se encuadra lo que hay, pero se espera a la de la red para terminar.
     const more = !this.staleHistory && !this.historyComplete && n < MAX_BARS;
-    const { from, done } = viewRange(pv.view, this.data.map((c) => c.time), more);
+    const { from, done } = viewRange(
+      pv.view,
+      this.data.map((c) => c.time),
+      more,
+    );
     this.chart.timeScale().setVisibleLogicalRange({ from, to: n + 2 });
     if (done && !this.staleHistory) this.cancelView();
     if (done) return;
@@ -827,7 +874,11 @@ export class ChartController {
     const pv = this.pendingView;
     this.cancelView();
     if (!pv || pv.tf !== this.currentTf || !this.data.length) return;
-    const { from } = viewRange(pv.view, this.data.map((c) => c.time), false);
+    const { from } = viewRange(
+      pv.view,
+      this.data.map((c) => c.time),
+      false,
+    );
     this.chart.timeScale().setVisibleLogicalRange({ from, to: this.data.length + 2 });
   }
 
@@ -845,6 +896,82 @@ export class ChartController {
     const bars = Math.max(30, Math.min(160, Math.round(width / 9)));
     const n = this.data.length;
     this.chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - bars), to: n + 5 });
+    // Si se pidió ver una vela antes de tener velas o ancho, manda ese encuadre.
+    this.applyFocus();
+  }
+
+  // ---------------------------------------------------------------- «Ver en el gráfico»
+
+  /**
+   * Encuadra la vela que empieza en `utc` (con las de antes, para ver de dónde venía el precio) y la
+   * marca con una flecha y `label`. Si el gráfico aún no tiene ancho (móvil: se viene de Ajustes) o
+   * velas, se hace en cuanto los tenga. La marca se va sola a los 30 s o al cambiar de mercado o de
+   * temporalidad; NO al tocar el gráfico (lo primero que hace quien aprende es pulsar la vela para leerla).
+   */
+  focusCandle(utc: number, label: string) {
+    if (this.destroyed) return;
+    // Un «Último mes» o «Todo» a medias volvería a encuadrar al llegar más historia.
+    this.cancelView();
+    this.clearFocus();
+    this.focus = { time: utc, label, pending: true };
+    this.applyFocus();
+  }
+
+  private applyFocus() {
+    const f = this.focus;
+    if (this.destroyed || !f?.pending || !this.data.length || this.chart.timeScale().width() === 0) return;
+    const i = this.indexOfTime(f.time);
+    if (i < 0) return this.clearFocus();
+    f.pending = false;
+    this.needsInitialRange = false;
+    const n = this.data.length;
+    const span = FOCUS_BEFORE + FOCUS_AFTER;
+    // Centrada un poco a la derecha; si es de las últimas, sin pasar del margen normal tras la última vela.
+    // Si es de las primeras, el mismo número de velas (sin estirarlas), empezando por el principio.
+    const from = Math.max(-2, Math.min(i + FOCUS_AFTER, n + 2) - span);
+    this.chart.timeScale().setVisibleLogicalRange({ from, to: Math.min(n + 2, from + span) });
+    this.drawFocus();
+    if (this.focusTimer) clearTimeout(this.focusTimer);
+    this.focusTimer = setTimeout(() => this.clearFocus(), FOCUS_MS);
+  }
+
+  private drawFocus() {
+    const f = this.focus;
+    const i = f ? this.indexOfTime(f.time) : -1;
+    if (!f || i < 0) return;
+    const markers = [
+      {
+        time: this.times[i] as Time,
+        position: 'aboveBar' as const,
+        shape: 'arrowDown' as const,
+        color: this.colors.accent,
+        text: f.label,
+      },
+    ];
+    if (this.focusMarkers) this.focusMarkers.setMarkers(markers);
+    else this.focusMarkers = createSeriesMarkers(this.main, markers);
+  }
+
+  private clearFocus() {
+    if (this.focusTimer) clearTimeout(this.focusTimer);
+    this.focusTimer = null;
+    this.focusMarkers?.detach();
+    this.focusMarkers = null;
+    this.focus = null;
+  }
+
+  /** Índice de la vela que empieza en `utc` (búsqueda binaria; las velas van en orden), o −1. */
+  private indexOfTime(utc: number): number {
+    let lo = 0;
+    let hi = this.data.length - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      const t = this.data[mid].time;
+      if (t === utc) return mid;
+      if (t < utc) lo = mid + 1;
+      else hi = mid - 1;
+    }
+    return -1;
   }
 
   /** Encola velas en vivo; se pintan juntas en el siguiente fotograma. */
@@ -924,7 +1051,8 @@ export class ChartController {
     });
     const t = this.chartType;
     if (t === 'line') this.main.applyOptions({ color: c.accent, priceLineColor: c.accent });
-    else if (t === 'area') this.main.applyOptions({ lineColor: c.accent, topColor: c.accentFill, priceLineColor: c.accent });
+    else if (t === 'area')
+      this.main.applyOptions({ lineColor: c.accent, topColor: c.accentFill, priceLineColor: c.accent });
     else if (t === 'bars') this.main.applyOptions({ upColor: c.up, downColor: c.down, priceLineColor: c.accent });
     else this.main.applyOptions({ ...this.candleColors(t), priceLineColor: c.accent });
     const o = this.overlays;
@@ -941,6 +1069,7 @@ export class ChartController {
     this.volume?.setData(idx.map((i) => this.volumePoint(i)));
     this.subs.hist?.setData(idx.map((i) => this.histPoint(i)));
     if (this.watermarkText) this.setWatermark(this.watermarkText);
+    if (this.focusMarkers) this.drawFocus();
   }
 
   /** Líneas del usuario de este mercado, la elegida y los precios con aviso (se marcan «· aviso»). */
@@ -989,7 +1118,8 @@ export class ChartController {
       const cands: { price: number; y: number | null }[] = [];
       for (let j = Math.max(0, i - 3); j <= Math.min(this.data.length - 1, i + 3); j++) {
         const c = this.data[j];
-        for (const v of closeOnly ? [c.close] : [c.high, c.low, c.close]) cands.push({ price: v, y: this.main.priceToCoordinate(v) });
+        for (const v of closeOnly ? [c.close] : [c.high, c.low, c.close])
+          cands.push({ price: v, y: this.main.priceToCoordinate(v) });
       }
       const s = snapPrice(y, cands, this.touch ? 16 : 8);
       if (s !== null) {
@@ -1057,12 +1187,18 @@ export class ChartController {
   /** Imagen del gráfico tal como se ve (para compartir), con los colores de fondo y texto del tema. */
   screenshot(): { canvas: HTMLCanvasElement; bg: string; text: string; muted: string } | null {
     if (this.destroyed || !this.data.length) return null;
-    return { canvas: this.chart.takeScreenshot(), bg: this.colors.bg, text: this.colors.text, muted: this.colors.textMuted };
+    return {
+      canvas: this.chart.takeScreenshot(),
+      bg: this.colors.bg,
+      text: this.colors.text,
+      muted: this.colors.textMuted,
+    };
   }
 
   destroy() {
     this.destroyed = true;
     this.cancelView();
+    if (this.focusTimer) clearTimeout(this.focusTimer);
     this.resizeObserver.disconnect();
     if (this.frame !== null) cancelAnimationFrame(this.frame);
     if (this.resizeFrame !== null) cancelAnimationFrame(this.resizeFrame);

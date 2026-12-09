@@ -28,10 +28,10 @@
 1. ✅ **Botones de periodo «Último mes» y «Todo»** (rama `feat/mes-y-toda-la-historia`; detalle en PROGRESO). Idea pendiente: escala logarítmica para «Todo».
 2. ✅ **Dibujar techos y suelos** (líneas horizontales; rama `feat/dibujar-lineas`, detalle en PROGRESO).
    - **Pendiente, por decisión de la crítica**: líneas de tendencia (2 puntos) y arrastrar con el dedo. Notas para hacerlas: anclar los puntos a índices lógicos fraccionarios a partir de los tiempos de las velas, nunca con aritmética de reloj (fines de semana y noches en bolsa/divisas doblarían la pendiente); los tiempos intradía del gráfico no son UTC (`toChart`); primitiva de serie (`attachPrimitive`) con `fancy-canvas` como dependencia explícita. Para arrastrar: lwc escucha touch/mouse aparte de pointer; iOS ignora cambiar `touch-action` en mitad del gesto.
-3. 🟡 **Más lecciones para leer velas** (pedido el 2026-12-08). Partido en 3 pasos por la crítica (detalle en PROGRESO):
+3. ✅ **Más lecciones para leer velas** (pedido el 2026-12-08). Partido en 3 pasos por la crítica (detalle en PROGRESO):
    - ✅ paso 1, rama `feat/lecciones-velas`: 4 lecciones del grupo «Leer velas», dibujos y glosario;
    - ✅ paso 2, rama `feat/practica-formas-velas`: `src/core/candleShapes.ts` y práctica con la vela real dibujada (`CandleStrip`). Las formas van en `SignalReport.shapes`/`recent` (se calculan en `readSignals`, solo al cerrar vela);
-   - **paso 3 (siguiente)**:
+   - ✅ paso 3, rama `feat/ejemplo-en-grafico`:
 «Ver un ejemplo en el gráfico» (`focusCandle` + marcadores). Ver las notas de la crítica en PROGRESO antes de tocar `chartController.ts`.
 
    Lo que se pidió:
