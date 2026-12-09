@@ -109,6 +109,12 @@ El botón **Lectura** (el icono de la bombilla en el móvil, o «Ver lectura» j
 
 - **Indicadores** (icono de línea): añade al gráfico medias, bandas de Bollinger, RSI, MACD y volumen. Cada uno tiene su «?».
 - **Tipo de gráfico**: velas, línea, área, barras…
+- **Líneas** (dos rayas y un lápiz, junto a «Indicadores»): para marcar **techos y suelos**, precios donde otras veces el precio se frenó.
+  - Pulsa «Líneas» y toca el gráfico a la altura del precio que quieras marcar. Si tocas cerca del máximo o el mínimo de una vela, la línea se pega a él.
+  - La app la llama **«Techo»** si está por encima del precio de ahora y **«Suelo»** si está por debajo; si el precio la cruza, cambia de nombre sola.
+  - Toca una línea para elegirla. Con **▲ ▼** la subes o bajas un poco; con **«Mover»** y otro toque la llevas a otro sitio; **«Avísame aquí»** crea un aviso de precio en esa línea; **«Borrar»** la quita (y puedes **«Deshacer»**).
+  - Se guardan en tu aparato, por mercado (hasta 10 en cada uno), y se ven con cualquier tamaño de vela. En el ordenador, **Supr** borra la elegida, las flechas la mueven y **Esc** cierra.
+  - Son tu marca para ordenar lo que ves, no una señal: el precio las atraviesa a menudo.
 - **Compartir** (flecha hacia arriba, junto a la estrella): crea una imagen del gráfico para mandarla por WhatsApp u otra app.
 - **Avisos de precio** (la campana):
   - escribe un precio y la app te avisa cuando llegue, con atajos de −5 % a +5 %;
@@ -149,6 +155,7 @@ El botón **Lectura** (el icono de la bombilla en el móvil, o «Ver lectura» j
 
 Lo que ha ido cambiando, de lo más nuevo a lo más antiguo, para que sepas qué hay de nuevo cuando actualices.
 
+- **9 dic 2026**: botón **«Líneas»** para marcar techos y suelos en el gráfico (paso 8). En el móvil, «Lectura» se abre desde «Ver lectura», debajo de las temporalidades.
 - **8 dic 2026**: botones **«Mes»** y **«Todo»** junto a las velas: ver el último mes o toda la historia de un mercado de un toque (paso 4).
 - **8 dic 2026**: más medios en Noticias: además de Cinco Días, Expansión, La Vanguardia y 20minutos. Si tu acceso caduca, la app te avisa para volver a entrar.
 - **8 dic 2026**: ¡la app ya está publicada! Se abre en su dirección de internet y se entra con tu correo y un código (paso 2). Solo pueden entrar las personas invitadas.

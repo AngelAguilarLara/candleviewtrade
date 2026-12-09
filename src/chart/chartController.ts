@@ -11,8 +11,10 @@ import {
   TrackingModeExitMode,
   createChart,
   createTextWatermark,
+  type CreatePriceLineOptions,
   type IChartApi,
   type IPriceLine,
+  type MouseEventParams,
   type ISeriesApi,
   type ITextWatermarkPluginApi,
   type SeriesType,
@@ -26,6 +28,7 @@ import { formatPrice } from '../core/format/price';
 import { formatChartTime, formatTickMark } from '../core/format/date';
 import { fromChartTime, toChartTime } from '../core/time';
 import { macdPrecision, type Series } from '../core/indicators';
+import { lineSide, nearestLine, SIDE_LABEL, snapPrice, type LineSide, type PriceLineDrawing } from '../core/drawings';
 import type { ChartType } from '../state/settingsStore';
 import { IndicatorEngine, layoutPanes, mergeCandles, type Enabled, type LegendValues } from './indicatorEngine';
 import { readChartColors, type ChartColors } from './theme';
@@ -51,6 +54,16 @@ export interface ChartCallbacks {
    * que pueda estar en curso, para la lectura de indicadores. No se llama al anteponer histórico antiguo.
    */
   onTail?: (tail: readonly Candle[]) => void;
+  /** Toque (o clic) en el panel del precio: para colocar, mover o elegir líneas del usuario. */
+  onTap?: (tap: ChartTap) => void;
+}
+
+export interface ChartTap {
+  /** Precio tocado; con el imán activo, el máximo/mínimo/cierre de una vela cercana si lo había. */
+  price: number;
+  snapped: boolean;
+  /** Línea del usuario bajo el dedo (la más cercana), o null. */
+  lineId: string | null;
 }
 
 /** Velas que se pasan a onTail (la lectura usa hasta 1000 cerradas). */
@@ -140,6 +153,13 @@ export class ChartController {
   /** El histórico en pantalla es la copia guardada: luego llega el de la red y lo sustituye. */
   private staleHistory = false;
   private readonly touch: boolean;
+  /** Líneas del usuario (techos/suelos) pintadas con createPriceLine sobre la serie principal. */
+  private userLines = new Map<string, { api: IPriceLine; price: number; side: LineSide }>();
+  private userSpec: { lines: PriceLineDrawing[]; selected: string | null; alerts: number[] } = { lines: [], selected: null, alerts: [] };
+  /** Imán a velas cercanas al tocar (solo al colocar o mover una línea). */
+  private snap = false;
+  /** En táctil, el toque que quita la cruz no cuenta como toque en el gráfico. */
+  private downHadCrosshair = false;
 
   constructor(
     container: HTMLElement,
@@ -213,6 +233,15 @@ export class ChartController {
     // Si el usuario mueve o amplía el gráfico mientras carga "Todo", manda él: se deja de encuadrar.
     const takeOver = () => this.cancelView();
     for (const ev of ['pointerdown', 'wheel', 'touchstart'] as const) container.addEventListener(ev, takeOver, { passive: true });
+    container.addEventListener(
+      'pointerdown',
+      (e: PointerEvent) => {
+        // Solo con el dedo: con ratón la cruz sigue al puntero y no hace falta un toque para quitarla.
+        this.downHadCrosshair = e.pointerType === 'touch' && this.hoverIndex !== null;
+      },
+      { capture: true, passive: true },
+    );
+    this.chart.subscribeClick((p) => this.onClick(p));
 
     this.chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
       if (this.destroyed) return;
@@ -506,6 +535,9 @@ export class ChartController {
     this.chart.removeSeries(this.main);
     this.chartType = type;
     this.main = this.createMain(type);
+    // Las líneas del usuario se fueron con la serie anterior.
+    this.userLines.clear();
+    this.syncUserLines();
     this.applyVolume(!!this.volume);
     if (type === 'heikin') this.engine.compute(this.data, this.data.length, this.enabled, true);
     if (this.data.length) this.main.setData(this.data.map((_, i) => this.mainPoint(i)));
@@ -646,6 +678,7 @@ export class ChartController {
     }
     this.applyInitialRange();
     this.scheduleLegend();
+    this.syncUserLines();
     this.cb.onTail?.(this.data.slice(-TAIL));
   }
 
@@ -841,6 +874,7 @@ export class ChartController {
       this.updateFrom(from);
     }
     if (this.hoverIndex === null) this.scheduleLegend();
+    this.updateLineSides();
     this.cb.onTail?.(this.data.slice(-TAIL));
   };
 
@@ -898,11 +932,123 @@ export class ChartController {
     for (const g of this.rsiGuides) g.applyOptions({ color: c.guide });
     this.subs.macd?.applyOptions({ color: c.macd });
     this.subs.signal?.applyOptions({ color: c.signal });
+    this.syncUserLines();
     // Volumen e histograma llevan color por barra: hay que volver a pasar los datos.
     const idx = this.data.map((_, i) => i);
     this.volume?.setData(idx.map((i) => this.volumePoint(i)));
     this.subs.hist?.setData(idx.map((i) => this.histPoint(i)));
     if (this.watermarkText) this.setWatermark(this.watermarkText);
+  }
+
+  /** Líneas del usuario de este mercado, la elegida y los precios con aviso (se marcan «· aviso»). */
+  setUserLines(lines: readonly PriceLineDrawing[], selected: string | null, alerts: readonly number[] = []) {
+    if (this.destroyed) return;
+    this.userSpec = { lines: [...lines], selected, alerts: [...alerts] };
+    this.syncUserLines();
+  }
+
+  /** Imán al tocar: al colocar o mover una línea. */
+  setSnap(on: boolean) {
+    this.snap = on;
+  }
+
+  /**
+   * Dónde queda una línea en el panel del precio: `off` si no se ve (y hacia dónde), y si está en la mitad
+   * de abajo (la barra de la línea se pone entonces arriba, para no taparla).
+   */
+  userLinePlace(price: number): { off: 'up' | 'down' | null; low: boolean } {
+    const none = { off: null, low: false };
+    if (this.destroyed || !this.data.length) return none;
+    const y = this.main.priceToCoordinate(price);
+    const h = this.chart.panes()[0]?.getHeight() ?? 0;
+    if (y === null || h === 0) return none;
+    return { off: y < 0 ? 'up' : y > h ? 'down' : null, low: y > h / 2 };
+  }
+
+  private onClick(p: MouseEventParams<Time>) {
+    if (this.destroyed || !this.cb.onTap || !p.point || (p.paneIndex ?? 0) !== 0 || !this.data.length) return;
+    // Ese toque solo quitaba la cruz de la pulsación larga.
+    if (this.downHadCrosshair) return;
+    const y = p.point.y;
+    const raw = this.main.coordinateToPrice(y);
+    if (raw === null || !Number.isFinite(raw) || raw <= 0) return;
+    const lineId = nearestLine(
+      y,
+      [...this.userLines].map(([id, l]) => ({ id, y: this.main.priceToCoordinate(l.price) })),
+      this.touch ? 22 : 10,
+    );
+    let price: number = raw;
+    let snapped = false;
+    if (this.snap && p.logical !== undefined) {
+      // Velas REALES (no Heikin-Ashi); en línea/área solo se ve el cierre.
+      const i = Math.round(p.logical);
+      const closeOnly = this.chartType === 'line' || this.chartType === 'area';
+      const cands: { price: number; y: number | null }[] = [];
+      for (let j = Math.max(0, i - 3); j <= Math.min(this.data.length - 1, i + 3); j++) {
+        const c = this.data[j];
+        for (const v of closeOnly ? [c.close] : [c.high, c.low, c.close]) cands.push({ price: v, y: this.main.priceToCoordinate(v) });
+      }
+      const s = snapPrice(y, cands, this.touch ? 16 : 8);
+      if (s !== null) {
+        price = s;
+        snapped = true;
+      }
+    }
+    this.cb.onTap({ price, snapped, lineId });
+  }
+
+  /** Crea, actualiza o quita las líneas pintadas según `userSpec`. */
+  private syncUserLines() {
+    if (this.destroyed) return;
+    const want = new Set(this.userSpec.lines.map((l) => l.id));
+    for (const [id, l] of this.userLines) {
+      if (want.has(id)) continue;
+      this.main.removePriceLine(l.api);
+      this.userLines.delete(id);
+    }
+    const last = this.data.at(-1)?.close;
+    for (const spec of this.userSpec.lines) {
+      const cur = this.userLines.get(spec.id);
+      const side = last === undefined ? (cur?.side ?? 'techo') : lineSide(spec.price, last, cur?.side);
+      const opts = this.userLineOptions(spec.id, spec.price, side);
+      if (cur) {
+        cur.api.applyOptions(opts);
+        cur.price = spec.price;
+        cur.side = side;
+      } else {
+        this.userLines.set(spec.id, { api: this.main.createPriceLine(opts), price: spec.price, side });
+      }
+    }
+  }
+
+  /** Con cada precio nuevo: «Techo» pasa a «Suelo» (y al revés) si el precio cruza la línea con margen. */
+  private updateLineSides() {
+    const last = this.data.at(-1)?.close;
+    if (last === undefined) return;
+    for (const [id, l] of this.userLines) {
+      const side = lineSide(l.price, last, l.side);
+      if (side === l.side) continue;
+      l.side = side;
+      l.api.applyOptions({ title: this.userLineOptions(id, l.price, side).title });
+    }
+  }
+
+  private userLineOptions(id: string, price: number, side: LineSide): CreatePriceLineOptions {
+    const c = this.colors;
+    const selected = id === this.userSpec.selected;
+    const alert = this.userSpec.alerts.some((a) => Math.abs(a - price) <= Math.abs(price) * 1e-9);
+    const color = selected ? c.accent2 : c.draw;
+    return {
+      id,
+      price: price as CreatePriceLineOptions['price'],
+      color,
+      lineWidth: selected ? 2 : 1,
+      lineStyle: selected ? LineStyle.Solid : LineStyle.Dashed,
+      axisLabelVisible: true,
+      axisLabelColor: color,
+      axisLabelTextColor: c.bg,
+      title: SIDE_LABEL[side] + (alert ? ' · aviso' : ''),
+    };
   }
 
   /** Imagen del gráfico tal como se ve (para compartir), con los colores de fondo y texto del tema. */

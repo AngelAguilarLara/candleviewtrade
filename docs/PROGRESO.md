@@ -1064,3 +1064,28 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
 - **Fallo encontrado al probar** (venía de antes, lo destapó «Todo»): `setHistory` pintaba (`setData`, que avisa ya del cambio de rango) antes de poner `needsInitialRange`; con el rango de «Todo» (desde la primera vela) se pedía una tanda antigua al pasar a 1D y el mes se veía en 2022. Ahora el estado se pone antes de pintar. Probado: Apple «Todo»→«Último mes» dos veces seguidas y BTC, bien y sin peticiones de más.
 - **Sin decidir**: escala logarítmica en «Todo» (40 años aplastan los primeros). De momento la ayuda lo explica.
 - Textos: ayuda «temporalidad», lección «El mismo precio, distintas lupas», tutorial (paso 4 y Novedades).
+
+### 2026-12-09 · Dibujar techos y suelos (rama `feat/dibujar-lineas`)
+
+- **Petición**: «que se pueda jugar con los gráficos… dibujar los techos o suelos, para tener un mejor control».
+- **Ciclo**: investigación técnica (lwc 5.3: `createPriceLine`, primitivas, eventos) y de diseño (UX para principiantes) en paralelo, y crítica (Plan, opus). La crítica recortó la v1:
+  - **Solo líneas horizontales.** Las de tendencia se dejan: anclar puntos por tiempo falla con huecos (noches/fines de semana en bolsa y divisas), los tiempos intradía del gráfico no son UTC y no hay histórico antes de las 1.500 velas.
+  - **Sin arrastrar con el dedo**: lwc tiene sus propios eventos touch/mouse, cambiar `handleScroll` o `touch-action` a mitad de gesto no es fiable (iOS), y choca con el pellizco. En su lugar: tocar la línea → ▲/▼ o «Mover» + toque.
+- **Qué hace**:
+  - Botón **«Líneas»** en la barra del gráfico (icono propio). Modo de un solo uso: «Toca el gráfico a la altura del precio que quieras marcar» → pone la línea y la deja elegida.
+  - **Imán** a máximo/mínimo/cierre de las 7 velas reales cercanas (en línea/área, solo cierre; con Heikin-Ashi, las velas reales): 16 px con el dedo, 8 con ratón.
+  - Nombre **«Techo»/«Suelo»** según el precio actual, con histéresis (0,05 %) para que no parpadee; cambia solo al cruzarlo. «· aviso» si hay un aviso de precio en esa línea.
+  - Barra de la línea elegida: «Suelo · 47.137,43 · 3,2 % por debajo del precio actual», ▲ ▼ (0,1 % del precio, mínimo un tick), «Mover», «Avísame aquí» / «Ver aviso», «Borrar» (con «Deshacer», que restaura la lista entera), ✕. Avisa si la línea está fuera de la vista. Se pone **arriba si la línea está en la mitad de abajo**, para no taparla; y por encima de los avisos flotantes.
+  - Teclado (PC): Esc, Supr/Retroceso, ↑/↓, con la misma protección que los atajos de App (campos de texto, capas abiertas).
+  - Primera línea: aviso único «Es tu marca, no una señal: el precio la atraviesa a menudo».
+  - Glosario **«Techos y suelos»** (con el «?» de la barra); la pregunta es «¿Qué son los techos y suelos?».
+  - En el móvil se oculta el botón «Lectura» de la barra (no cabía con «Líneas»); sigue «Ver lectura» en la franja de debajo.
+- **Código**:
+  - `src/core/drawings.ts` (puro, tests): `lineSide`, `snapPrice`, `nearestLine`, `nudgeStep`, `roundPrice`, `distancePct`, `validLines`.
+  - `src/state/drawingsStore.ts`: `useDrawings` persistido (`cvt:drawings`, v1, `merge` que valida lo guardado; 10 por mercado, 200 en total) y `useDrawUi` (modo `place`/`move` y línea elegida, sin guardar).
+  - `chartController.ts`: `setUserLines`, `setSnap`, `userLinePlace`, `onTap` (vía `subscribeClick`, solo panel 0); las líneas se vuelven a crear tras `createMain` (cambio de tipo) y se recolorean con el tema. Con el dedo, el toque que solo quita la cruz de la pulsación larga no cuenta (`pointerType === 'touch'`).
+  - `src/features/drawings/DrawingLayer.tsx`: une el almacén con el gráfico y pinta las barras. Token de color `--draw` (neutro: no es «sube/baja»); la elegida en `--accent-2`.
+  - Precio redondeado a los decimales del mercado solo cuando se conocen (`meta` de ese símbolo): si no, 1,08523 se quedaría en 1,09.
+- **Probado en el navegador** (BTC, escritorio y 375 px): colocar con imán, elegir tocando, ▲, «Mover», «Avísame aquí» → «Ver aviso», borrar y deshacer, cambio de tipo de gráfico (línea, Heikin-Ashi, velas), otro mercado sin líneas, otra temporalidad con las mismas.
+- **Trampa de pruebas**: con Vite, `import('/src/…')` desde la consola puede dar **otra copia** del módulo (tras una recarga en caliente lleva `?t=`): cambiar un store así no afecta a la app. Probar pulsando la interfaz.
+- **Pendiente**: probar en un móvil real (toques, pulsación larga + toque), líneas de tendencia y arrastre (ver TRASPASO).
