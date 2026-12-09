@@ -115,6 +115,8 @@ El botón **Lectura** (el icono de la bombilla en el móvil, o «Ver lectura» j
   - Toca una línea para elegirla. Con **▲ ▼** la subes o bajas un poco; con **«Mover»** y otro toque la llevas a otro sitio; **«Avísame aquí»** crea un aviso de precio en esa línea; **«Borrar»** la quita (y puedes **«Deshacer»**).
   - Se guardan en tu aparato, por mercado (hasta 10 en cada uno), y se ven con cualquier tamaño de vela. En el ordenador, **Supr** borra la elegida, las flechas la mueven y **Esc** cierra.
   - Son tu marca para ordenar lo que ves, no una señal: el precio las atraviesa a menudo.
+  - **Líneas inclinadas**: en la barra de «Líneas» elige **«Inclinada»** y toca dos puntos del gráfico (por ejemplo, dos mínimos); se pegan a la vela más cercana. La línea sigue **punteada** hacia la derecha: es solo tu dibujo alargado, enseña por dónde pasaría ahora, no adónde irá el precio. Si te equivocas con el primer punto, **«Quitar punto»**.
+  - Toca una inclinada para elegirla: la barra dice si **sube o baja**, por qué precio pasa ahora y cuánto va el precio por encima o por debajo. **«Mover inicio»** / **«Mover final»** y otro toque cambian un extremo; **«Borrar»** la quita. Cuentan para el máximo de 10 por mercado.
 - **Compartir** (flecha hacia arriba, junto a la estrella): crea una imagen del gráfico para mandarla por WhatsApp u otra app.
 - **Avisos de precio** (la campana):
   - escribe un precio y la app te avisa cuando llegue, con atajos de −5 % a +5 %;
@@ -156,6 +158,7 @@ El botón **Lectura** (el icono de la bombilla en el móvil, o «Ver lectura» j
 
 Lo que ha ido cambiando, de lo más nuevo a lo más antiguo, para que sepas qué hay de nuevo cuando actualices.
 
+- **9 dic 2026**: en **«Líneas»**, opción **«Inclinada»**: une dos puntos del gráfico con una línea (por ejemplo, dos mínimos) y mira por dónde pasaría ahora.
 - **9 dic 2026**: en la práctica de «Leer velas», botón **«📍 Verla en el gráfico»**: te lleva a la vela real marcada en el gráfico.
 - **9 dic 2026**: en las lecciones de «Leer velas», botón **«Practica con… ahora»**: la app dibuja una vela real del gráfico abierto (un doji, un martillo, una envolvente…) y te pregunta qué forma tiene.
 - **9 dic 2026**: 4 lecciones nuevas en **Ajustes › Aprende › Leer velas**: qué cuentan las formas de las velas (doji, martillo, envolvente…), con dibujos y una pregunta al final. En el glosario, nueva sección «Formas de velas».

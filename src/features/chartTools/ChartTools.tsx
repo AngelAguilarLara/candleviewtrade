@@ -91,8 +91,8 @@ export function ChartToolButtons({
       <button
         type="button"
         onClick={() => useDrawUi.getState().setMode(drawing ? null : 'place')}
-        title="Líneas: marca techos y suelos en el gráfico"
-        aria-label="Líneas: marcar techos y suelos"
+        title="Líneas: marca techos y suelos o une dos puntos con una línea inclinada"
+        aria-label="Líneas: marcar techos y suelos o líneas inclinadas"
         aria-pressed={drawing}
         className={`flex h-10 items-center gap-1.5 rounded-lg px-2 sm:h-9 text-sm font-medium hover:bg-surface-2 hover:text-text ${
           drawing ? 'bg-accent-solid text-white hover:bg-accent-solid hover:text-white' : 'bg-surface text-muted'

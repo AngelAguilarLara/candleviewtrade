@@ -18,23 +18,26 @@ import {
   type MouseEventParams,
   type ISeriesApi,
   type ISeriesMarkersPluginApi,
+  type Logical,
   type ITextWatermarkPluginApi,
   type SeriesType,
   type Time,
   type UTCTimestamp,
 } from 'lightweight-charts';
 import type { Candle, SymbolMeta, Timeframe } from '../core/types';
-import { isDailyOrMore, OLDER_PAGE } from '../core/types';
+import { isDailyOrMore, OLDER_PAGE, timeframeSeconds } from '../core/types';
 export { OLDER_PAGE };
 import { formatPrice } from '../core/format/price';
 import { formatChartTime, formatTickMark } from '../core/format/date';
 import { fromChartTime, toChartTime } from '../core/time';
 import { macdPrecision, type Series } from '../core/indicators';
-import { lineSide, nearestLine, SIDE_LABEL, snapPrice, type LineSide, type PriceLineDrawing } from '../core/drawings';
+import { lineSide, SIDE_LABEL, snapPrice, type LineSide, type PriceLineDrawing } from '../core/drawings';
 import type { ChartType } from '../state/settingsStore';
 import { IndicatorEngine, layoutPanes, mergeCandles, type Enabled, type LegendValues } from './indicatorEngine';
 import { readChartColors, type ChartColors } from './theme';
 import { viewRange, type ChartView } from './viewRange';
+import { distToSegment, logicalOf, priceAt, type TrendLine, type TrendPoint } from '../core/trendLines';
+import { TrendLinesPrimitive, type TrendDot, type TrendSeg } from './trendLinePrimitive';
 
 export type { LegendValues } from './indicatorEngine';
 export type { ChartView } from './viewRange';
@@ -66,8 +69,12 @@ export interface ChartTap {
   /** Precio tocado; con el imán activo, el máximo/mínimo/cierre de una vela cercana si lo había. */
   price: number;
   snapped: boolean;
-  /** Línea del usuario bajo el dedo (la más cercana), o null. */
+  /** Línea horizontal del usuario bajo el dedo (la más cercana), o null. */
   lineId: string | null;
+  /** Línea inclinada bajo el dedo (si está más cerca que cualquier horizontal), o null. */
+  trendId: string | null;
+  /** Inicio (s UTC) de la vela REAL tocada (o la del imán); null si no hay velas. */
+  time: number | null;
 }
 
 /** Velas que se pasan a onTail (la lectura usa hasta 1000 cerradas). */
@@ -175,6 +182,14 @@ export class ChartController {
   };
   /** Imán a velas cercanas al tocar (solo al colocar o mover una línea). */
   private snap = false;
+  /** Líneas inclinadas: qué pintar (las da DrawingLayer) y quién las pinta. */
+  private trendSpec: { lines: TrendLine[]; selected: string | null; draft: TrendPoint | null; allDay: boolean } = {
+    lines: [],
+    selected: null,
+    draft: null,
+    allDay: true,
+  };
+  private readonly trendPrim = new TrendLinesPrimitive(() => this.trendPixels());
   /** En táctil, el toque que quita la cruz no cuenta como toque en el gráfico. */
   private downHadCrosshair = false;
 
@@ -225,6 +240,7 @@ export class ChartController {
     // y sin volumen): si no, el precio acabaría en el panel del RSI y se perdería la marca de agua.
     this.chart.panes()[0].setPreserveEmptyPane(true);
     this.main = this.createMain('candles');
+    this.main.attachPrimitive(this.trendPrim);
     this.applyVolume(true);
 
     this.chart.subscribeCrosshairMove((param) => {
@@ -566,9 +582,11 @@ export class ChartController {
     // La marca de «Ver en el gráfico» va pegada a la serie: se quita y se vuelve a poner en la nueva.
     this.focusMarkers?.detach();
     this.focusMarkers = null;
+    this.main.detachPrimitive(this.trendPrim);
     this.chart.removeSeries(this.main);
     this.chartType = type;
     this.main = this.createMain(type);
+    this.main.attachPrimitive(this.trendPrim);
     // Las líneas del usuario se fueron con la serie anterior.
     this.userLines.clear();
     this.syncUserLines();
@@ -1070,6 +1088,7 @@ export class ChartController {
     this.subs.hist?.setData(idx.map((i) => this.histPoint(i)));
     if (this.watermarkText) this.setWatermark(this.watermarkText);
     if (this.focusMarkers) this.drawFocus();
+    this.trendPrim.refresh();
   }
 
   /** Líneas del usuario de este mercado, la elegida y los precios con aviso (se marcan «· aviso»). */
@@ -1101,33 +1120,141 @@ export class ChartController {
     if (this.destroyed || !this.cb.onTap || !p.point || (p.paneIndex ?? 0) !== 0 || !this.data.length) return;
     // Ese toque solo quitaba la cruz de la pulsación larga.
     if (this.downHadCrosshair) return;
-    const y = p.point.y;
+    const { x, y } = p.point;
     const raw = this.main.coordinateToPrice(y);
     if (raw === null || !Number.isFinite(raw) || raw <= 0) return;
-    const lineId = nearestLine(
-      y,
-      [...this.userLines].map(([id, l]) => ({ id, y: this.main.priceToCoordinate(l.price) })),
-      this.touch ? 22 : 10,
-    );
+    const tol = this.touch ? 22 : 10;
+    // La más cercana de las dos clases: horizontal (distancia vertical) o inclinada (al segmento).
+    let lineId: string | null = null;
+    let trendId: string | null = null;
+    let best = tol;
+    for (const [id, l] of this.userLines) {
+      const ly = this.main.priceToCoordinate(l.price);
+      if (ly !== null && Math.abs(ly - y) <= best) {
+        best = Math.abs(ly - y);
+        lineId = id;
+      }
+    }
+    for (const s of this.trendPrim.painted) {
+      if (!s.id) continue;
+      const d = distToSegment(x, y, s.x1, s.y1, s.x2, s.y2, !!s.ext);
+      if (d < best) {
+        best = d;
+        trendId = s.id;
+        lineId = null;
+      }
+    }
+    // Vela real tocada (las de después de la última, la última: los puntos van sobre velas reales).
+    let i = p.logical === undefined ? this.data.length - 1 : Math.round(p.logical);
+    i = Math.max(0, Math.min(this.data.length - 1, i));
     let price: number = raw;
     let snapped = false;
-    if (this.snap && p.logical !== undefined) {
+    if (this.snap) {
       // Velas REALES (no Heikin-Ashi); en línea/área solo se ve el cierre.
-      const i = Math.round(p.logical);
       const closeOnly = this.chartType === 'line' || this.chartType === 'area';
-      const cands: { price: number; y: number | null }[] = [];
+      const cands: { price: number; y: number | null; i: number }[] = [];
       for (let j = Math.max(0, i - 3); j <= Math.min(this.data.length - 1, i + 3); j++) {
         const c = this.data[j];
         for (const v of closeOnly ? [c.close] : [c.high, c.low, c.close])
-          cands.push({ price: v, y: this.main.priceToCoordinate(v) });
+          cands.push({ price: v, y: this.main.priceToCoordinate(v), i: j });
       }
       const s = snapPrice(y, cands, this.touch ? 16 : 8);
       if (s !== null) {
         price = s;
         snapped = true;
+        // El imán también lleva el punto a esa vela (la más cercana al dedo con ese precio).
+        const at = cands.filter((c) => c.price === s).sort((a, b) => Math.abs(a.i - i) - Math.abs(b.i - i))[0];
+        if (at) i = at.i;
       }
     }
-    this.cb.onTap({ price, snapped, lineId });
+    this.cb.onTap({ price, snapped, lineId, trendId, time: this.data[i].time });
+  }
+
+  // ---------------------------------------------------------------- líneas inclinadas
+
+  /** Las líneas inclinadas de este mercado, la elegida y el primer punto de una a medio poner. */
+  setTrendLines(lines: readonly TrendLine[], selected: string | null, draft: TrendPoint | null, allDay: boolean) {
+    if (this.destroyed) return;
+    this.trendSpec = { lines: [...lines], selected, draft, allDay };
+    this.trendPrim.refresh();
+  }
+
+  /** Índice lógico (con decimales) de un punto en las velas de ahora; null si no se puede situar. */
+  private trendLogical(t: number): number | null {
+    if (!this.currentTf) return null;
+    return logicalOf(this.data, t, timeframeSeconds(this.currentTf), this.trendSpec.allDay);
+  }
+
+  /**
+   * Por dónde pasa la línea ahora (dentro de la última vela) y dónde queda en el panel (para la barra).
+   * `loading`: aún no hay velas (cambio de temporalidad). `now` null sin `loading`: empieza antes de las
+   * velas cargadas (en bolsa/divisas no se dibuja hasta tenerlas).
+   */
+  trendInfo(line: TrendLine): { now: number | null; low: boolean; loading: boolean } {
+    if (!this.data.length || !this.currentTf) return { now: null, low: false, loading: true };
+    const la = this.trendLogical(line.a.t);
+    const lb = this.trendLogical(line.b.t);
+    const at = this.trendLogical(Date.now() / 1000);
+    if (la === null || lb === null || at === null) return { now: null, low: false, loading: false };
+    const now = priceAt(la, line.a.price, lb, line.b.price, at);
+    const y = this.main.priceToCoordinate(line.b.price);
+    const h = this.chart.panes()[0]?.getHeight() ?? 0;
+    return { now: now > 0 ? now : null, low: y !== null && h > 0 && y > h / 2, loading: false };
+  }
+
+  /** Cuántas de estas líneas no se pueden dibujar aún (empiezan antes de las velas cargadas). */
+  trendsHidden(lines: readonly TrendLine[]): number {
+    if (!this.data.length || !this.currentTf) return 0;
+    return lines.filter((l) => this.trendLogical(l.a.t) === null).length;
+  }
+
+  /** Píxeles de las líneas y del punto a medio poner, con la vista de ahora (lo pinta trendPrim). */
+  private trendPixels(): { segs: TrendSeg[]; dots: TrendDot[] } {
+    const segs: TrendSeg[] = [];
+    const dots: TrendDot[] = [];
+    if (this.destroyed || !this.data.length) return { segs, dots };
+    const ts = this.chart.timeScale();
+    const c = this.colors;
+    const xy = (p: TrendPoint): [number, number] | null => {
+      const l = this.trendLogical(p.t);
+      if (l === null) return null;
+      const x = ts.logicalToCoordinate(l as Logical);
+      const y = this.main.priceToCoordinate(p.price);
+      return x === null || y === null ? null : [x, y];
+    };
+    const right = ts.width();
+    for (const line of this.trendSpec.lines) {
+      const a = xy(line.a);
+      const b = xy(line.b);
+      if (!a || !b) continue;
+      const selected = line.id === this.trendSpec.selected;
+      // Prolongación hasta el borde derecho (con un tope, por si la línea es casi vertical).
+      let ext: TrendSeg['ext'] = null;
+      // Con menos de 1 px de ancho (los dos puntos en la misma vela grande) no se prolonga.
+      if (b[0] - a[0] >= 1 && right > b[0]) {
+        const k = Math.min((right - b[0]) / (b[0] - a[0]), 1e4);
+        ext = { x: b[0] + (b[0] - a[0]) * k, y: b[1] + (b[1] - a[1]) * k };
+      }
+      segs.push({
+        id: line.id,
+        x1: a[0],
+        y1: a[1],
+        x2: b[0],
+        y2: b[1],
+        ext,
+        color: selected ? c.accent2 : c.draw,
+        width: selected ? 2.5 : 1.5,
+        handles: selected,
+      });
+    }
+    const d = this.trendSpec.draft && xy(this.trendSpec.draft);
+    if (d) dots.push({ x: d[0], y: d[1], color: c.accent2 });
+    return { segs, dots };
+  }
+
+  /** Solo para comprobarlo en desarrollo: lo último pintado. */
+  trendDebug(): readonly TrendSeg[] {
+    return this.trendPrim.painted;
   }
 
   /** Crea, actualiza o quita las líneas pintadas según `userSpec`. */
