@@ -19,6 +19,9 @@ export interface ChartColors {
   macd: string;
   signal: string;
   guide: string;
+  /** Líneas del usuario (techo/suelo); la elegida va en accent2. */
+  draw: string;
+  accent2: string;
 }
 
 export function readChartColors(el: Element = document.documentElement): ChartColors {
@@ -44,5 +47,7 @@ export function readChartColors(el: Element = document.documentElement): ChartCo
     macd: v('--ind-macd'),
     signal: v('--ind-signal'),
     guide: v('--ind-guide'),
+    draw: v('--draw'),
+    accent2: v('--accent-2'),
   };
 }

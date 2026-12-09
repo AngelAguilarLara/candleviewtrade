@@ -12,6 +12,7 @@ describe('whatIs', () => {
       Operaciones: '¿Qué son las operaciones?',
       Noticias: '¿Qué son las noticias?',
       'Datos con retraso': '¿Qué son los datos con retraso?',
+      'Techos y suelos': '¿Qué son los techos y suelos?',
       'Media móvil': '¿Qué es la media móvil?',
       'Lectura de indicadores': '¿Qué es la lectura de indicadores?',
       'Apertura y cierre': '¿Qué son la apertura y el cierre?',

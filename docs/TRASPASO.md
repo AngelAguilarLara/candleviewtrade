@@ -26,12 +26,8 @@
 
 ### Lo siguiente que pidió el usuario (2026-12-08), en este orden
 1. ✅ **Botones de periodo «Último mes» y «Todo»** (rama `feat/mes-y-toda-la-historia`; detalle en PROGRESO). Idea pendiente: escala logarítmica para «Todo».
-2. **Dibujar en el gráfico**: líneas horizontales para marcar techos (resistencias) y suelos (soportes) y, más adelante, líneas de tendencia.
-   - Guardadas por mercado.
-   - Con su «¿qué es esto?» en lenguaje llano.
-   - Que funcione con el dedo en el móvil.
-   - En lightweight-charts: las horizontales con `createPriceLine`; las inclinadas, con primitivas de serie (plugin). Solo en `chartController.ts`.
-   - Hacer el ciclo completo: investigación con subagentes y crítica antes de construir.
+2. ✅ **Dibujar techos y suelos** (líneas horizontales; rama `feat/dibujar-lineas`, detalle en PROGRESO).
+   - **Pendiente, por decisión de la crítica**: líneas de tendencia (2 puntos) y arrastrar con el dedo. Notas para hacerlas: anclar los puntos a índices lógicos fraccionarios a partir de los tiempos de las velas, nunca con aritmética de reloj (fines de semana y noches en bolsa/divisas doblarían la pendiente); los tiempos intradía del gráfico no son UTC (`toChart`); primitiva de serie (`attachPrimitive`) con `fancy-canvas` como dependencia explícita. Para arrastrar: lwc escucha touch/mouse aparte de pointer; iOS ignora cambiar `touch-action` en mitad del gesto.
 3. **Más lecciones para leer velas** (pedido el 2026-12-08, después del dibujo):
    - más clases y ejemplos de cómo interpretar las velas: formas de una vela (cuerpo, mechas, doji, martillo…) y patrones de 2–3 velas (envolvente…);
    - ejemplos sobre gráficos reales y práctica, como las micro-lecciones actuales;

@@ -3,6 +3,7 @@ import { GLOSSARY_OF_INDICATOR } from '../help/HelpLabel';
 import { CHART_TYPES, INDICATORS, useSettings, type ChartType, type IndicatorId } from '../../state/settingsStore';
 import { Sheet } from '../../ui/Sheet';
 import { Switch } from '../../ui/Switch';
+import { useDrawUi } from '../../state/drawingsStore';
 
 /** Iconos propios de cada tipo de gráfico (24 px, trazo 1,5). */
 export function ChartTypeIcon({ type, className = 'size-5' }: { type: ChartType; className?: string }) {
@@ -58,6 +59,7 @@ export function ChartToolButtons({
   const indicators = useSettings((s) => s.indicators);
   const active = INDICATORS.filter((i) => i.id !== 'volume' && indicators[i.id]).length;
   const label = CHART_TYPES.find((t) => t.id === chartType)?.label ?? '';
+  const drawing = useDrawUi((s) => s.mode !== null);
   return (
     <div className="flex shrink-0 items-center gap-1 pr-3">
       <button
@@ -88,11 +90,29 @@ export function ChartToolButtons({
       </button>
       <button
         type="button"
+        onClick={() => useDrawUi.getState().setMode(drawing ? null : 'place')}
+        title="Líneas: marca techos y suelos en el gráfico"
+        aria-label="Líneas: marcar techos y suelos"
+        aria-pressed={drawing}
+        className={`flex h-10 items-center gap-1.5 rounded-lg px-2 sm:h-9 text-sm font-medium hover:bg-surface-2 hover:text-text ${
+          drawing ? 'bg-accent-solid text-white hover:bg-accent-solid hover:text-white' : 'bg-surface text-muted'
+        }`}
+      >
+        {/* Dos líneas horizontales (techo y suelo) con un lápiz. */}
+        <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M3 6h9M3 18h9" strokeDasharray="2.5 2.5" />
+          <path d="M15 17l1-4 5-5a1.4 1.4 0 0 0-2-2l-5 5-1 4z" />
+        </svg>
+        <span className="hidden lg:inline">Líneas</span>
+      </button>
+      <button
+        type="button"
         onClick={onStats}
         title="Lectura y datos: qué dicen los indicadores, explicado (S)"
         aria-label="Lectura y datos"
         aria-pressed={statsShown}
-        className={`flex h-10 items-center gap-1.5 rounded-lg px-2 sm:h-9 text-sm font-medium hover:bg-surface-2 hover:text-text ${
+        // En el móvil no cabe con «Líneas»: allí la franja de datos de debajo ya dice «Ver lectura».
+        className={`hidden h-10 items-center gap-1.5 rounded-lg px-2 sm:flex sm:h-9 text-sm font-medium hover:bg-surface-2 hover:text-text ${
           statsShown ? 'bg-surface-2 text-text' : 'bg-surface text-muted'
         }`}
       >

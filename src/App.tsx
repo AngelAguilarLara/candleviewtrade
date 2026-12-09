@@ -1,6 +1,7 @@
 import { useCallback, useEffect } from 'react';
 import { closeHelp, closeOverlay, goToTab, navigate, openOverlay, useRouteState } from './app/router';
 import { ChartView } from './chart/ChartView';
+import { shortcutsBlocked } from './app/shortcuts';
 import { parseRoute } from './core/route';
 import type { Timeframe } from './core/types';
 import { ensureCatalog, ensureVolumes, setWatchedMarkets, useMarkets } from './data/markets';
@@ -164,10 +165,8 @@ export default function App() {
   // Atajos: "/" o Ctrl/⌘+K búsqueda, I indicadores, "," ajustes, S o L lectura y datos.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-      // Nada de atajos con una capa o el diálogo de Ajustes abiertos (no apilar diálogos).
-      if (history.state?.overlay || history.state?.help || (location.hash.startsWith('#/ajustes') && window.matchMedia('(min-width: 768px)').matches)) return;
+      // Nada de atajos escribiendo ni con una capa o el diálogo de Ajustes abiertos (no apilar diálogos).
+      if (shortcutsBlocked(e)) return;
       const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
       if ((e.key === '/' && plain) || (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey))) {
         e.preventDefault();

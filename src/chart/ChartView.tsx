@@ -15,7 +15,8 @@ import { openOverlay } from '../app/router';
 import { useSettings } from '../state/settingsStore';
 import { TIMEFRAMES } from '../core/types';
 import { ChartLegend } from './ChartLegend';
-import { ChartController } from './chartController';
+import { ChartController, type ChartTap } from './chartController';
+import { DrawingLayer } from '../features/drawings/DrawingLayer';
 import { candleEndsAt, closedCandles, untilProvisional } from '../core/candleClosed';
 import { readSignals, signalsKey } from '../core/signals';
 import { timeframeSeconds } from '../core/types';
@@ -56,6 +57,11 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
   const [error, setError] = useState<string | null>(null);
   const [away, setAway] = useState(false);
   const [retry, setRetry] = useState(0);
+  /** El gráfico, cuando ya existe (las líneas del usuario se conectan a él). */
+  const [chart, setChart] = useState<ChartController | null>(null);
+  /** Lo pone DrawingLayer: qué hacer con un toque en el gráfico. */
+  const tapRef = useRef<((tap: ChartTap) => void) | null>(null);
+  const viewMovedRef = useRef<(() => void) | null>(null);
 
   // El gráfico se crea una vez.
   useEffect(() => {
@@ -64,6 +70,8 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
       onLegend: (legend) => liveMarket.set({ legend }),
       onScrolledAway: setAway,
       onTail: (tail) => tailRef.current?.(tail),
+      onTap: (tap) => tapRef.current?.(tap),
+      onViewMoved: () => viewMovedRef.current?.(),
       onNeedOlder: (before, gen) => {
         const feed = feedRef.current;
         if (!feed) return ctrl.olderFailed(gen);
@@ -85,6 +93,7 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
     });
     controllerRef.current = ctrl;
     setActiveChart(ctrl);
+    setChart(ctrl);
     if (import.meta.env.DEV) (window as unknown as { __cvt: ChartController }).__cvt = ctrl;
     // Tema/paleta (ajustes o sistema): app/theme.ts emite THEME_EVENT tras cambiar los tokens.
     const onTheme = () => ctrl.refreshTheme();
@@ -300,7 +309,7 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
   }, [exchange, symbol, timeframe, retry, needsKey, kind === 'crypto' ? '' : tdKey, kind === 'crypto' ? '' : fhKey]);
 
   return (
-    <div className="relative min-h-0 flex-1">
+    <div className="relative min-h-0 flex-1" data-chart-scope>
       <div ref={containerRef} className="absolute inset-0" />
 
       {needsKey ? (
@@ -316,6 +325,16 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
       ) : (
         <ChartLegend />
       )}
+
+      {/* Siempre montado (aunque falte la clave): así un cambio de mercado apaga el modo de colocar. */}
+      <DrawingLayer
+        ctrl={needsKey ? null : chart}
+        tapRef={tapRef}
+        viewMovedRef={viewMovedRef}
+        exchange={exchange}
+        symbol={symbol}
+        active={active && !needsKey}
+      />
 
       {loadingOlder ? (
         <div className="pointer-events-none absolute bottom-10 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 rounded-full border border-border bg-surface/90 px-3 py-1 text-xs text-muted shadow">

@@ -17,6 +17,7 @@ export type GlossaryId =
   | 'maximo-minimo'
   | 'volumen'
   | 'temporalidad'
+  | 'techo-suelo'
   | 'tendencia'
   | 'media-movil'
   | 'cruce-medias'
@@ -91,6 +92,16 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     long:
       'Las barritas de abajo del gráfico son el volumen de cada vela: cuántas unidades cambiaron de manos. ' +
       'Un movimiento con mucho volumen suele considerarse más "serio" que uno con poco, pero no garantiza que continúe. En divisas no hay un volumen centralizado, por eso no se muestra.',
+  },
+  {
+    id: 'techo-suelo',
+    term: 'Techos y suelos',
+    short:
+      'Un suelo es un precio donde, otras veces, el precio dejó de bajar y rebotó; un techo, donde dejó de subir. Puedes marcarlos con el botón «Líneas».',
+    long:
+      'Mucha gente se fija en esos mismos precios, y por eso a veces el precio se frena o rebota al llegar a ellos. Pero no es una regla: a menudo los atraviesa sin pararse. ' +
+      'Cuando el precio rompe un techo y sigue subiendo, ese techo suele pasar a verse como un suelo (y al revés): por eso la línea cambia de nombre sola. ' +
+      'Las líneas son tu marca para ordenar lo que ves, no una señal ni una recomendación. Se guardan en este aparato, por mercado, y se ven igual con cualquier tamaño de vela.',
   },
   {
     id: 'temporalidad',
@@ -402,7 +413,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
 
 /** Secciones de Ajustes › Aprende. */
 export const GLOSSARY_SECTIONS: { title: string; ids: GlossaryId[] }[] = [
-  { title: 'El gráfico', ids: ['vela', 'mecha', 'apertura-cierre', 'maximo-minimo', 'temporalidad', 'tipos-grafico', 'heikin-ashi', 'velas-huecas'] },
+  { title: 'El gráfico', ids: ['vela', 'mecha', 'apertura-cierre', 'maximo-minimo', 'temporalidad', 'techo-suelo', 'tipos-grafico', 'heikin-ashi', 'velas-huecas'] },
   { title: 'Los datos', ids: ['volumen', 'cambio', 'volatilidad', 'rango', 'cierre-anterior', 'precio-medio', 'operaciones', 'estado', 'retraso', 'horario', 'divisas', 'usdt', 'noticias'] },
   { title: 'Indicadores', ids: ['tendencia', 'media-movil', 'cruce-medias', 'rsi', 'sobrecompra', 'macd', 'bollinger', 'senales'] },
   { title: 'Economía', ids: ['banco-central', 'fed', 'bce', 'tipos-interes', 'ipc', 'pib', 'recesion', 'prima-riesgo', 'aranceles', 'opep'] },
@@ -460,7 +471,7 @@ export function whatIs(term: string): string {
   if (fixed) return fixed;
   const t = /^[A-Z]{2,}/.test(term) ? term : term.charAt(0).toLowerCase() + term.slice(1);
   if (/^(bandas|operaciones|noticias)\b/.test(t)) return `¿Qué son las ${t}?`;
-  if (/^datos\b/.test(t)) return `¿Qué son los ${t}?`;
+  if (/^(datos|techos)\b/.test(t)) return `¿Qué son los ${t}?`;
   if (/^(tendencia|media|vela|mecha|temporalidad|sobrecompra|lectura)\b/.test(t)) return `¿Qué es la ${t}?`;
   return `¿Qué es el ${t}?`;
 }

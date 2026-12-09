@@ -36,6 +36,7 @@
   --ind-macd: #56b4e9;
   --ind-signal: #e69f00;
   --ind-guide: rgba(139, 150, 165, 0.45);
+  --draw: #c9d1dc; /* líneas que dibuja el usuario (techo/suelo): neutras, no son "sube/baja" */
   --accent-fill: rgba(139, 124, 246, 0.28);
 }
 
@@ -70,6 +71,7 @@
     --ind-macd: #0072b2;
     --ind-signal: #d55e00;
     --ind-guide: rgba(95, 107, 122, 0.45);
+    --draw: #3c4858;
   --accent-fill: rgba(109, 92, 232, 0.2);
   }
 }
@@ -101,6 +103,7 @@
   --ind-macd: #0072b2;
   --ind-signal: #d55e00;
   --ind-guide: rgba(95, 107, 122, 0.45);
+  --draw: #3c4858;
   --accent-fill: rgba(109, 92, 232, 0.2);
 }
 
