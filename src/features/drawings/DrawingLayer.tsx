@@ -1,4 +1,5 @@
-import { useEffect, useMemo, type MutableRefObject } from 'react';
+import { useEffect, useMemo, useReducer, type MutableRefObject } from 'react';
+import { shortcutsBlocked } from '../../app/shortcuts';
 import type { ChartController, ChartTap } from '../../chart/chartController';
 import {
   distancePct,
@@ -21,11 +22,13 @@ import { useToast } from '../../ui/toast';
 const NONE: PriceLineDrawing[] = [];
 const pct1 = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
-/** Teclas sin efecto si se escribe en un campo o hay una capa abierta (como los atajos de App). */
-function keysBlocked(e: KeyboardEvent): boolean {
+/**
+ * Supr y las flechas solo valen con el foco en el gráfico o en nada (la página): en la lista de mercados
+ * las flechas cambian de mercado, y Supr en un botón no debe borrar una línea.
+ */
+function chartHasFocus(e: KeyboardEvent): boolean {
   const t = e.target as HTMLElement | null;
-  if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return true;
-  return !!(history.state?.overlay || history.state?.help) || e.ctrlKey || e.metaKey || e.altKey;
+  return !t || t === document.body || !!t.closest('[data-chart-scope]');
 }
 
 /**
@@ -36,13 +39,18 @@ function keysBlocked(e: KeyboardEvent): boolean {
 export function DrawingLayer({
   ctrl,
   tapRef,
+  viewMovedRef,
   exchange,
   symbol,
+  active,
 }: {
   ctrl: ChartController | null;
   tapRef: MutableRefObject<((tap: ChartTap) => void) | null>;
+  viewMovedRef: MutableRefObject<(() => void) | null>;
   exchange: string;
   symbol: string;
+  /** false con el gráfico oculto (otra pestaña en el móvil) o sin clave: sin barras ni teclas. */
+  active: boolean;
 }) {
   const market = marketId(exchange, symbol);
   const lines = useDrawings((s) => s.lines[market]) ?? NONE;
@@ -56,6 +64,26 @@ export function DrawingLayer({
   useEffect(() => {
     useDrawUi.setState({ mode: null, selected: null });
   }, [market]);
+  // Gráfico oculto: nada a medias (una línea elegida invisible se movería con las flechas).
+  useEffect(() => {
+    if (!active && (mode || selected)) useDrawUi.setState({ mode: null, selected: null });
+  }, [active, mode, selected]);
+  // Al desplazar o ampliar, la barra se recoloca (arriba/abajo, «fuera de la vista»); una vez por fotograma.
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    let frame: number | null = null;
+    viewMovedRef.current = () => {
+      if (frame === null && useDrawUi.getState().selected)
+        frame = requestAnimationFrame(() => {
+          frame = null;
+          redraw();
+        });
+    };
+    return () => {
+      viewMovedRef.current = null;
+      if (frame !== null) cancelAnimationFrame(frame);
+    };
+  }, [viewMovedRef]);
   // La elegida ya no existe (borrada, deshecha): nada elegido.
   useEffect(() => {
     if (selected && !sel) useDrawUi.getState().select(null);
@@ -112,14 +140,14 @@ export function DrawingLayer({
   // Teclado (PC): Esc sale; con una línea elegida, Supr la borra y ↑/↓ la mueven.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (keysBlocked(e)) return;
+      if (!active || e.defaultPrevented || shortcutsBlocked(e) || e.ctrlKey || e.metaKey || e.altKey) return;
       const ui = useDrawUi.getState();
       if (e.key === 'Escape' && (ui.mode || ui.selected)) {
         if (ui.mode) ui.setMode(null);
         else ui.select(null);
         return;
       }
-      if (!ui.selected || ui.mode) return;
+      if (!ui.selected || ui.mode || !chartHasFocus(e)) return;
       if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault();
         removeLine(ui.selected);
@@ -138,9 +166,15 @@ export function DrawingLayer({
   const live = useLiveMarket((s) => s.dataAt === null && (s.status === 'live' || s.status === 'delayed'));
 
   function removeLine(id: string) {
-    const before = useDrawings.getState().lines[market] ?? [];
+    const gone = (useDrawings.getState().lines[market] ?? []).find((l) => l.id === id);
+    if (!gone) return;
     useDrawings.getState().remove(market, id);
-    toast('Línea borrada', { label: 'Deshacer', run: () => useDrawings.getState().restore(market, before) }, 6000);
+    // Deshacer devuelve solo esa línea (lo que se haya cambiado después se queda).
+    const undo = () => {
+      const now = useDrawings.getState().lines[market] ?? [];
+      if (!now.some((l) => l.id === id)) useDrawings.getState().restore(market, [...now, gone]);
+    };
+    toast('Línea borrada', { label: 'Deshacer', run: undo }, 6000);
   }
   function clearAll() {
     const before = useDrawings.getState().lines[market] ?? [];
@@ -175,6 +209,7 @@ export function DrawingLayer({
   const btn =
     'flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-xl px-2.5 text-sm font-medium text-muted hover:bg-surface-2 hover:text-text sm:min-h-9 sm:px-3';
 
+  if (!active) return null;
   if (mode) {
     return (
       <div className="pointer-events-none absolute inset-x-2 bottom-20 z-20 flex flex-col items-center gap-1">
@@ -211,7 +246,7 @@ export function DrawingLayer({
   return (
     // Arriba si la línea está en la mitad de abajo (o fuera, por abajo): así se ve mientras se mueve.
     <div
-      className={`pointer-events-none absolute inset-x-2 z-20 flex justify-center ${low || off === 'down' ? 'top-2' : 'bottom-20'}`}
+      className={`pointer-events-none absolute inset-x-2 z-20 flex justify-center ${low || off === 'down' ? 'top-14' : 'bottom-20'}`}
     >
       <div role="toolbar" aria-label="Línea elegida" className={`${bar} w-full max-w-xl`}>
         <div className="flex items-start">

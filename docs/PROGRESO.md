@@ -1087,5 +1087,11 @@ En esta PR sí entra el "?" desplegable de cada grupo de estadísticas, que sust
   - `src/features/drawings/DrawingLayer.tsx`: une el almacén con el gráfico y pinta las barras. Token de color `--draw` (neutro: no es «sube/baja»); la elegida en `--accent-2`.
   - Precio redondeado a los decimales del mercado solo cuando se conocen (`meta` de ese símbolo): si no, 1,08523 se quedaría en 1,09.
 - **Probado en el navegador** (BTC, escritorio y 375 px): colocar con imán, elegir tocando, ▲, «Mover», «Avísame aquí» → «Ver aviso», borrar y deshacer, cambio de tipo de gráfico (línea, Heikin-Ashi, velas), otro mercado sin líneas, otra temporalidad con las mismas.
+- **Revisión de código (opus)**, aplicada:
+  - Teclas: Supr/flechas solo con el foco en el gráfico o en la página (`data-chart-scope`) y si nadie las ha usado ya (`defaultPrevented`); antes, ↓ en la lista de mercados cambiaba de mercado **y** movía la línea del anterior, y Supr en cualquier botón la borraba.
+  - Guarda común de atajos `src/app/shortcuts.ts` (`shortcutsBlocked`, también en App): incluye el diálogo de Ajustes en escritorio.
+  - `DrawingLayer` siempre montado (también sin clave) y con `active`: con el gráfico oculto o sin clave no hay barras, teclas ni modo a medias; «Líneas» ya no se queda pulsado.
+  - La barra se recoloca al desplazar o ampliar (`onViewMoved`, una vez por fotograma), y arriba va en `top-14` para no tapar la leyenda.
+  - «Deshacer» de un borrado devuelve solo esa línea. `migrate` en el persist para futuras versiones.
 - **Trampa de pruebas**: con Vite, `import('/src/…')` desde la consola puede dar **otra copia** del módulo (tras una recarga en caliente lleva `?t=`): cambiar un store así no afecta a la app. Probar pulsando la interfaz.
 - **Pendiente**: probar en un móvil real (toques, pulsación larga + toque), líneas de tendencia y arrastre (ver TRASPASO).

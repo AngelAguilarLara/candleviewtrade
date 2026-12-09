@@ -61,6 +61,7 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
   const [chart, setChart] = useState<ChartController | null>(null);
   /** Lo pone DrawingLayer: qué hacer con un toque en el gráfico. */
   const tapRef = useRef<((tap: ChartTap) => void) | null>(null);
+  const viewMovedRef = useRef<(() => void) | null>(null);
 
   // El gráfico se crea una vez.
   useEffect(() => {
@@ -70,6 +71,7 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
       onScrolledAway: setAway,
       onTail: (tail) => tailRef.current?.(tail),
       onTap: (tap) => tapRef.current?.(tap),
+      onViewMoved: () => viewMovedRef.current?.(),
       onNeedOlder: (before, gen) => {
         const feed = feedRef.current;
         if (!feed) return ctrl.olderFailed(gen);
@@ -307,7 +309,7 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
   }, [exchange, symbol, timeframe, retry, needsKey, kind === 'crypto' ? '' : tdKey, kind === 'crypto' ? '' : fhKey]);
 
   return (
-    <div className="relative min-h-0 flex-1">
+    <div className="relative min-h-0 flex-1" data-chart-scope>
       <div ref={containerRef} className="absolute inset-0" />
 
       {needsKey ? (
@@ -324,7 +326,15 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
         <ChartLegend />
       )}
 
-      {!needsKey ? <DrawingLayer ctrl={chart} tapRef={tapRef} exchange={exchange} symbol={symbol} /> : null}
+      {/* Siempre montado (aunque falte la clave): así un cambio de mercado apaga el modo de colocar. */}
+      <DrawingLayer
+        ctrl={needsKey ? null : chart}
+        tapRef={tapRef}
+        viewMovedRef={viewMovedRef}
+        exchange={exchange}
+        symbol={symbol}
+        active={active && !needsKey}
+      />
 
       {loadingOlder ? (
         <div className="pointer-events-none absolute bottom-10 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 rounded-full border border-border bg-surface/90 px-3 py-1 text-xs text-muted shadow">

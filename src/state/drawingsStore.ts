@@ -55,6 +55,8 @@ export const useDrawings = create<DrawingsState>()(
     {
       name: 'cvt:drawings',
       version: 1,
+      // Al subir la versión, sin migrate zustand pasaría un estado vacío a merge y se perderían las líneas.
+      migrate: (persisted) => persisted as DrawingsState,
       // Lo guardado se revisa siempre: un precio roto pintaría una línea imposible.
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<DrawingsState>;

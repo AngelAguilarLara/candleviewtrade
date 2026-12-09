@@ -56,6 +56,8 @@ export interface ChartCallbacks {
   onTail?: (tail: readonly Candle[]) => void;
   /** Toque (o clic) en el panel del precio: para colocar, mover o elegir líneas del usuario. */
   onTap?: (tap: ChartTap) => void;
+  /** Se ha desplazado o ampliado el gráfico (las barras de las líneas pueden tener que recolocarse). */
+  onViewMoved?: () => void;
 }
 
 export interface ChartTap {
@@ -251,6 +253,7 @@ export class ChartController {
         this.cb.onScrolledAway?.(away);
       }
       this.maybeRequestOlder();
+      this.cb.onViewMoved?.();
     });
   }
 
