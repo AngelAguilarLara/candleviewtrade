@@ -18,6 +18,7 @@ export type GlossaryId =
   | 'volumen'
   | 'temporalidad'
   | 'techo-suelo'
+  | 'linea-tendencia'
   | 'formas-vela'
   | 'doji'
   | 'martillo'
@@ -143,6 +144,17 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
       'Mucha gente se fija en esos mismos precios, y por eso a veces el precio se frena o rebota al llegar a ellos. Pero no es una regla: a menudo los atraviesa sin pararse. ' +
       'Cuando el precio rompe un techo y sigue subiendo, ese techo suele pasar a verse como un suelo (y al revés): por eso la línea cambia de nombre sola. ' +
       'Las líneas son tu marca para ordenar lo que ves, no una señal ni una recomendación. Se guardan en este aparato, por mercado, y se ven igual con cualquier tamaño de vela.',
+  },
+  {
+    id: 'linea-tendencia',
+    term: 'Líneas inclinadas (de tendencia)',
+    short:
+      'Una línea que une dos puntos del gráfico, por ejemplo dos mínimos que van subiendo. Sirve para ver de un vistazo hacia dónde iba el precio. Se pone con «Líneas» → «Inclinada».',
+    long:
+      'Si unes dos mínimos y la línea sube, el precio venía haciendo mínimos cada vez más altos; si unes dos máximos y baja, cada vez más bajos. ' +
+      'La parte punteada es solo tu línea alargada hacia la derecha: enseña por dónde pasaría ahora, no adónde irá el precio. ' +
+      'El precio la cruza a menudo, y muchas veces no significa nada. Es tu dibujo para ordenar lo que ves, no una señal ni una recomendación. ' +
+      'Se guarda en este aparato, por mercado, y se ve en cualquier tamaño de vela (en velas muy pequeñas puede empezar antes de lo cargado: desplázate a la izquierda).',
   },
   {
     id: 'temporalidad',
@@ -479,6 +491,7 @@ export const GLOSSARY_SECTIONS: { title: string; ids: GlossaryId[] }[] = [
       'maximo-minimo',
       'temporalidad',
       'techo-suelo',
+      'linea-tendencia',
       'tipos-grafico',
       'heikin-ashi',
       'velas-huecas',
