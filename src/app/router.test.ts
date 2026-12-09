@@ -42,6 +42,24 @@ describe('router', () => {
     expect(location.hash).toBe('#/mercados');
   });
 
+  it('closeOverlaysThen: cierra la lección y Ajustes de debajo de una vez y luego sigue', async () => {
+    const r = await boot('');
+    const hash = location.hash;
+    r.openOverlay('settings');
+    r.openOverlay('lesson-doji');
+    expect(history.state).toMatchObject({ overlay: 'lesson-doji', under: 'settings' });
+    const done = new Promise<string | undefined>((resolve) => r.closeOverlaysThen(() => resolve(history.state?.overlay)));
+    expect(await done).toBeUndefined();
+    expect(location.hash).toBe(hash);
+  });
+
+  it('closeOverlaysThen sin capa: sigue al momento', async () => {
+    const r = await boot('');
+    let called = false;
+    r.closeOverlaysThen(() => (called = true));
+    expect(called).toBe(true);
+  });
+
   it('"atrás" con la búsqueda abierta la cierra y deja la ruta igual', async () => {
     const r = await boot('');
     const hash = location.hash;

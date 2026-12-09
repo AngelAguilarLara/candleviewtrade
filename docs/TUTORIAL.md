@@ -125,7 +125,7 @@ El botón **Lectura** (el icono de la bombilla en el móvil, o «Ver lectura» j
 - **Lecciones de 2 minutos** (Ajustes › Aprende):
   - **Lo básico**, 6 lecciones con dibujos y una pregunta al final: leer una vela, temporalidades, tendencia y medias, RSI, volumen, y por qué nadie acierta siempre;
   - **Leer velas**, 4 lecciones sobre las formas de las velas: cuerpo grande y cuerpo pequeño, el doji, el martillo y la estrella fugaz, y patrones de dos y tres velas (envolvente, estrella de la mañana). Explican qué cuenta cada forma y por qué fallan a menudo;
-  - después de algunas puedes **practicar con el gráfico real**. En las de «Leer velas», la app busca una vela con esa forma en el mercado que tengas abierto, la dibuja y te pregunta qué forma tiene (si ahora no hay ninguna, no aparece el botón).
+  - después de algunas puedes **practicar con el gráfico real**. En las de «Leer velas», la app busca una vela con esa forma en el mercado que tengas abierto, la dibuja y te pregunta qué forma tiene (si ahora no hay ninguna, no aparece el botón). Después de responder, **«📍 Verla en el gráfico»** te lleva al gráfico con esa vela marcada con una flecha y su nombre (la flecha se quita sola al rato).
   - Debajo está el **glosario** con todas las palabras explicadas.
 
 ## 9. Ajustes útiles
@@ -156,6 +156,7 @@ El botón **Lectura** (el icono de la bombilla en el móvil, o «Ver lectura» j
 
 Lo que ha ido cambiando, de lo más nuevo a lo más antiguo, para que sepas qué hay de nuevo cuando actualices.
 
+- **9 dic 2026**: en la práctica de «Leer velas», botón **«📍 Verla en el gráfico»**: te lleva a la vela real marcada en el gráfico.
 - **9 dic 2026**: en las lecciones de «Leer velas», botón **«Practica con… ahora»**: la app dibuja una vela real del gráfico abierto (un doji, un martillo, una envolvente…) y te pregunta qué forma tiene.
 - **9 dic 2026**: 4 lecciones nuevas en **Ajustes › Aprende › Leer velas**: qué cuentan las formas de las velas (doji, martillo, envolvente…), con dibujos y una pregunta al final. En el glosario, nueva sección «Formas de velas».
 - **9 dic 2026**: botón **«Líneas»** para marcar techos y suelos en el gráfico (paso 8). En el móvil, «Lectura» se abre desde «Ver lectura», debajo de las temporalidades.

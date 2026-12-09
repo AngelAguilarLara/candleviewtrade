@@ -18,6 +18,8 @@ export interface Practice {
   glossary?: GlossaryId;
   /** Velas reales para dibujar con la pregunta; `mark`: las de la pregunta (índices en `list`). */
   candles?: { list: Candle[]; mark: number[] };
+  /** «Ver en el gráfico» (tras responder): vela que empieza en `time` (UTC) y el nombre de la marca. */
+  focus?: { time: number; label: string };
 }
 
 export interface PracticeData {
@@ -63,6 +65,13 @@ const noisyShapes = (tf: Timeframe) =>
   tf === '1m' || tf === '5m'
     ? ` Ojo: en velas de ${tf === '1m' ? '1 minuto' : '5 minutos'} estas formas salen a montones y casi nunca significan nada.`
     : '';
+
+const NAME: Partial<Record<ShapeId, string>> = {
+  martillo: 'Martillo',
+  colgado: 'Hombre colgado',
+  estrella: 'Estrella fugaz',
+  invertido: 'Martillo invertido',
+};
 
 /** La forma con nombre más reciente de las pedidas. */
 function lastShape(report: SignalReport, shapes: readonly ShapeId[]): ShapeHit | null {
@@ -200,6 +209,10 @@ export function practiceFor(lessonId: string, d: PracticeData): Practice | null 
           noisyShapes(report.timeframe),
         glossary: 'formas-vela',
         candles: { list: ctx.list, mark: ctx.mark },
+        focus: {
+          time: ctx.c.time,
+          label: bs.size === 'grande' ? 'Cuerpo grande' : bs.size === 'pequeño' ? 'Cuerpo pequeño' : 'Esta vela',
+        },
       };
     }
     case 'doji': {
@@ -226,6 +239,7 @@ export function practiceFor(lessonId: string, d: PracticeData): Practice | null 
           noisyShapes(report.timeframe),
         glossary: 'doji',
         candles: { list: ctx.list, mark: ctx.mark },
+        focus: { time: h.time, label: 'Doji' },
       };
     }
     case 'martillo-estrella': {
@@ -256,6 +270,7 @@ export function practiceFor(lessonId: string, d: PracticeData): Practice | null 
         explain: `${explain[h.shape]} Se suele decir que avisa de un giro, pero muchas veces el precio sigue igual.${noisyShapes(report.timeframe)}`,
         glossary: 'martillo',
         candles: { list: ctx.list, mark: ctx.mark },
+        focus: { time: h.time, label: NAME[h.shape] ?? 'Esta vela' },
       };
     }
     case 'patrones': {
@@ -279,6 +294,7 @@ export function practiceFor(lessonId: string, d: PracticeData): Practice | null 
           noisyShapes(report.timeframe),
         glossary: 'envolvente',
         candles: { list: ctx.list, mark: ctx.mark },
+        focus: { time: h.time, label: up ? 'Envolvente de subida' : 'Envolvente de bajada' },
       };
     }
     default:

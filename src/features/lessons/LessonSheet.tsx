@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { openHelp } from '../../app/router';
+import { closeOverlaysThen, currentRoute, navigate, openHelp } from '../../app/router';
+import { activeChart } from '../../chart/activeChart';
+import { useAppStore } from '../../state/appStore';
 import { glossary, whatIs } from '../../core/glossary';
 import { LESSON_GROUPS, LESSONS, lessonById, lessonGroup } from '../../core/lessons';
 import { useSettings } from '../../state/settingsStore';
@@ -90,9 +92,45 @@ function PracticeBlock({ lessonId }: { lessonId: string }) {
             {frozen.explain}
           </p>
           <p className="text-xs text-muted">Esto describe lo que ya pasó; no dice lo que pasará.</p>
+          {frozen.focus ? <SeeOnChart focus={frozen.focus} /> : null}
         </>
       ) : null}
     </fieldset>
+  );
+}
+
+/** Tipos de gráfico en los que no se ve la forma real de la vela. */
+const NO_SHAPES = new Set(['heikin', 'line', 'area']);
+
+/**
+ * «Ver en el gráfico»: cierra la lección (y Ajustes) y lleva al gráfico con la vela encuadrada y marcada.
+ * Con Heikin-Ashi, línea o área la forma no se ve: se pasa a velas normales (se dice en el botón).
+ */
+function SeeOnChart({ focus }: { focus: { time: number; label: string } }) {
+  const chartType = useSettings((s) => s.chartType);
+  const setChartType = useSettings((s) => s.setChartType);
+  const change = NO_SHAPES.has(chartType);
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        const ctrl = activeChart();
+        if (!ctrl) return;
+        if (change) setChartType('candles');
+        ctrl.focusCandle(focus.time, focus.label);
+        // Se cierran la lección (y Ajustes si estaba debajo) con "atrás", sin dejar entradas viejas; si
+        // debajo no está el gráfico (pestaña Ajustes del móvil), se cambia a él como al tocar su pestaña.
+        closeOverlaysThen(() => {
+          if (currentRoute()?.view === 'chart') return;
+          const { exchange, symbol, timeframe } = useAppStore.getState();
+          navigate({ view: 'chart', exchange, symbol, tf: timeframe }, { replace: true });
+        });
+      }}
+      className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-accent/50 bg-accent/10 px-3 py-2 font-medium"
+    >
+      <span aria-hidden>📍</span>
+      {change ? 'Verla en el gráfico (con velas normales)' : 'Verla en el gráfico'}
+    </button>
   );
 }
 

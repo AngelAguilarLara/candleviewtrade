@@ -155,6 +155,17 @@ describe('práctica con el gráfico abierto', () => {
     expect(body.explain).toContain('veces el cuerpo medio');
   });
 
+  it('leer velas: «Ver en el gráfico» apunta a la vela marcada con su nombre', () => {
+    const d = shapeData();
+    const doji = practiceFor('doji', d)!;
+    expect(doji.focus).toEqual({ time: doji.candles!.list[doji.candles!.mark[0]].time, label: 'Doji' });
+    const env = practiceFor('patrones', d)!;
+    expect(env.focus!.time).toBe(env.candles!.list[env.candles!.mark[1]].time);
+    expect(env.focus!.label).toBe('Envolvente de subida');
+    expect(practiceFor('martillo-estrella', d)!.focus!.label).toBe('Martillo');
+    expect(practiceFor('vela', d)!.focus).toBeUndefined();
+  });
+
   it('cuerpo: no dice «1,5 veces» si en realidad es 1,46 (normal)', () => {
     const d = shapeData();
     d.report.lastBody = { size: 'normal', bodyX: 1.46 };

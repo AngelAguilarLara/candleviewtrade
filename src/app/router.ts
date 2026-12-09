@@ -15,6 +15,8 @@ type HistoryState = {
   /** El gráfico se abrió encima de Mercados: la pestaña Mercados vuelve atrás en vez de apilar. */
   fromMarkets?: true;
   overlay?: string;
+  /** Capa que había debajo al abrir esta (p. ej. Ajustes bajo una lección), para cerrarlas juntas. */
+  under?: string;
   /**
    * Ayuda "¿Qué es esto?" abierta (id del glosario). Va APARTE de `overlay` para poder apilarse
    * encima de otra capa (p. ej. la hoja de Indicadores) sin desmontarla.
@@ -26,6 +28,8 @@ const listeners = new Set<() => void>();
 let snapshot: { hash: string; overlay: string | null; help: string | null } = read();
 /** `history.back()` es asíncrono: evita retroceder dos veces si se pulsa "Cancelar" deprisa. */
 let closing = false;
+/** Qué hacer cuando termine el "atrás" de `closeOverlaysThen` (es asíncrono). */
+let afterPop: (() => void) | null = null;
 
 function state(): HistoryState {
   return (typeof history !== 'undefined' ? history.state : null) as HistoryState;
@@ -33,15 +37,23 @@ function state(): HistoryState {
 
 function read() {
   const st = state();
-  return { hash: typeof location !== 'undefined' ? location.hash : '', overlay: st?.overlay ?? null, help: st?.help ?? null };
+  return {
+    hash: typeof location !== 'undefined' ? location.hash : '',
+    overlay: st?.overlay ?? null,
+    help: st?.help ?? null,
+  };
 }
 
 function emit() {
   closing = false;
   const next = read();
-  if (next.hash === snapshot.hash && next.overlay === snapshot.overlay && next.help === snapshot.help) return;
-  snapshot = next;
-  listeners.forEach((l) => l());
+  if (next.hash !== snapshot.hash || next.overlay !== snapshot.overlay || next.help !== snapshot.help) {
+    snapshot = next;
+    listeners.forEach((l) => l());
+  }
+  const after = afterPop;
+  afterPop = null;
+  after?.();
 }
 
 if (typeof window !== 'undefined') {
@@ -124,8 +136,21 @@ export function initRouter(fallback: Route) {
 /** Abre una capa (búsqueda) como entrada del historial. */
 export function openOverlay(name: string) {
   if (state()?.overlay === name) return;
-  history.pushState({ cvt: true, overlay: name }, '', location.hash);
+  const under = state()?.overlay;
+  history.pushState(under ? { cvt: true, overlay: name, under } : { cvt: true, overlay: name }, '', location.hash);
   emit();
+}
+
+/**
+ * Cierra la capa abierta y la que tenga debajo (lección encima de Ajustes) volviendo atrás en el
+ * historial, sin dejar entradas viejas; después llama a `then`. Sin capa, lo llama ya.
+ */
+export function closeOverlaysThen(then: () => void) {
+  const st = state();
+  if (!st?.overlay || closing) return then();
+  closing = true;
+  afterPop = then;
+  history.go(st.under ? -2 : -1);
 }
 
 /** Cierra la capa con "atrás" si sigue abierta (una sola vez aunque se llame varias). */
@@ -140,7 +165,11 @@ export function openHelp(id: string) {
   const st = state();
   if (st?.help === id) return;
   // Solo se copia la capa de debajo (no `fromMarkets`/`cvtBase`, que son de la entrada de la ruta).
-  history.pushState(st?.overlay ? { cvt: true, overlay: st.overlay, help: id } : { cvt: true, help: id }, '', location.hash);
+  history.pushState(
+    st?.overlay ? { cvt: true, overlay: st.overlay, help: id } : { cvt: true, help: id },
+    '',
+    location.hash,
+  );
   emit();
 }
 
