@@ -58,6 +58,50 @@ function Row({ x0, gap, candles, dim = 0 }: { x0: number; gap: number; candles: 
   );
 }
 
+/**
+ * Velas REALES del gráfico para la práctica de «Leer velas»: se escalan a la altura del dibujo y las de la
+ * pregunta van enmarcadas (las de antes, tenues, para ver de dónde venía el precio).
+ */
+export function CandleStrip({
+  candles,
+  mark,
+}: {
+  candles: readonly { open: number; high: number; low: number; close: number }[];
+  mark: readonly number[];
+}) {
+  const lo = Math.min(...candles.map((c) => c.low));
+  const hi = Math.max(...candles.map((c) => c.high));
+  const span = hi - lo || 1;
+  // Precio real → 8–95 de la escala del dibujo (dentro del marco, que llega hasta abajo).
+  const s = (p: number) => 8 + ((p - lo) / span) * 87;
+  const gap = Math.min(30, 220 / Math.max(1, candles.length));
+  const x0 = 120 - (gap * (candles.length - 1)) / 2;
+  const first = Math.min(...mark);
+  const last = Math.max(...mark);
+  return (
+    <svg
+      viewBox="0 0 240 110"
+      className="h-28 w-full"
+      role="img"
+      aria-label={
+        mark.length > 1
+          ? 'Velas reales del gráfico; las dos de la pregunta van marcadas'
+          : 'Velas reales del gráfico; la de la pregunta va marcada'
+      }
+    >
+      {candles.map((c, i) => (
+        <Candle key={i} x={x0 + i * gap} v={[s(c.open), s(c.high), s(c.low), s(c.close)]} dim={!mark.includes(i)} />
+      ))}
+      <Mark
+        x1={x0 + first * gap - gap / 2 + 2}
+        x2={x0 + last * gap + gap / 2 - 2}
+        label={mark.length > 1 ? 'estas dos' : 'esta'}
+        below
+      />
+    </svg>
+  );
+}
+
 /** Dibujos sencillos de las lecciones, con los colores del tema y de la paleta elegida. */
 export function LessonArt({ art }: { art: Art }) {
   const common = { viewBox: '0 0 240 110', className: 'h-28 w-full', role: 'img' as const };

@@ -1115,3 +1115,17 @@ Pedido: "no veo más clases o ejemplos de cómo interpretar las velas".
 - 419 tests; build OK. Navegador a 375 px: lista por grupos, los 7 dibujos (se corrigieron etiquetas que se pisaban en «cuerpo grande / peonza» y el nombre sobre el borde del marco), pregunta y «Siguiente lección: Doji».
 - Visto de paso (no es nuevo): Escape solo cierra una lección si el foco está dentro de ella.
 
+### 2026-12-09 · Lecciones para leer velas, paso 2: práctica con formas reales (rama `feat/practica-formas-velas`)
+
+- **`src/core/candleShapes.ts`** (puro, con tests): `classify(cs, i, opts)`, `findShapes` (últimas 60 velas), `bodySize`. Umbrales en `S`:
+  - todo relativo a las 14 velas anteriores; tendencia previa = cierre i−1 frente a i−6, ±1,5 recorridos medios;
+  - orden fijo: envolvente (necesita caída/subida antes, cuerpo previo ≥ 0,3 × medio, cuerpo ≥ 1,2 × previo, tapa el cuerpo) → doji (cuerpo ≤ 10 % del recorrido y recorrido ≥ 0,5 × medio) → martillo/colgado y estrella/invertido (cuerpo ≤ 33 %, mecha ≥ 2 × cuerpo, la otra ≤ 10 %; sin caída/subida previa no tiene nombre) → peonza → grande (cuerpo ≥ 1,5 × medio y ≥ 60 % del recorrido);
+  - no se leen: recorrido 0, recorrido medio 0, recorrido < 0,3 × medio, < 5 ticks (`minMove`), velas recortadas de bolsa (`durationOf` < 90 % de la nominal).
+- **`signals.ts`**: `SignalReport.shapes` (findShapes) y `recent` (últimas 81 velas cerradas). `readSignals` recibe `minMove` (ChartView lo pasa desde `meta`). Se calcula solo cuando cambia `signalsKey` (cierre de vela), no por tick.
+- **`practice.ts`**: práctica para `cuerpo-mechas` (última vela cerrada: grande / normal / pequeño con los cortes 1,5 y 0,5), `doji`, `martillo-estrella` (opciones Martillo / Estrella fugaz / Hombre colgado o Martillo invertido: prueba el contexto) y `patrones` (envolvente de subida / de bajada / dos doji). Explicación con números (cuerpo en % del recorrido frente a la media, veces el cuerpo medio). En 1m/5m añade «estas formas salen a montones y casi nunca significan nada». Sin esa forma en las últimas 60 velas: no hay práctica (no sale el botón).
+- **`CandleStrip`** (`LessonArt.tsx`): dibuja hasta 8 velas reales escaladas, las de antes tenues, la(s) de la pregunta enmarcadas («esta» / «estas dos»).
+- Navegador (BTC 1h): 22 formas en 60 velas (dojis, envolventes, peonzas, grandes; ningún martillo, porque exige caída previa). La práctica del doji dibuja las velas y explica «cuerpo 2 % del recorrido; media de las 14 anteriores 47 %».
+- Trampa vista: el servidor de Vite no se enteró de la segunda escritura seguida de `practice.ts` (dos `write` del mismo script de Python) y servía la versión intermedia. Solución: `touch` del archivo.
+- **Revisión (opus)**, corregido: la práctica de cuerpo redondeaba a 1 decimal («1,5 veces» siendo 1,46 = normal) → 2 decimales y «pequeño hasta 0,5»; `bodySize` pasa el mismo filtro que `classify` (plana, pocos ticks, vela recortada de bolsa) y va precalculado en `SignalReport.lastBody`; la primera vela de una envolvente tampoco puede ser recortada; con acciones/divisas `onMeta` vuelve a calcular la lectura (el tick llega después de la historia); «tapa entera» → «su cuerpo tapa entero el cuerpo»; si el doji cubre el cuerpo de la anterior, el distractor pasa a «Martillo».
+- 435 tests; build OK.
+

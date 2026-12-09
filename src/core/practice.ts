@@ -2,7 +2,8 @@ import { formatPrice } from './format/price';
 import type { GlossaryId } from './glossary';
 import type { SignalReport } from './signals';
 import { formatCandleTime } from './format/date';
-import { isDailyOrMore, timeframeText } from './types';
+import { isDailyOrMore, timeframeText, type Candle, type Timeframe } from './types';
+import { S as SHAPE, type ShapeHit, type ShapeId } from './candleShapes';
 
 /**
  * Práctica de las micro-lecciones con el gráfico que se está viendo: la misma clase de pregunta
@@ -15,6 +16,8 @@ export interface Practice {
   /** Qué dicen los datos (se muestra tras responder). */
   explain: string;
   glossary?: GlossaryId;
+  /** Velas reales para dibujar con la pregunta; `mark`: las de la pregunta (índices en `list`). */
+  candles?: { list: Candle[]; mark: number[] };
 }
 
 export interface PracticeData {
@@ -44,7 +47,51 @@ function rvolText(v: number, cuts: readonly number[]): string {
  * Las lecciones con práctica. Sin práctica: temporalidad (su lección va de la "lupa", no del tamaño del
  * movimiento) y riesgo (no hay un dato que mirar).
  */
-export const PRACTICE_LESSONS = ['vela', 'tendencia', 'rsi', 'volumen'] as const;
+export const PRACTICE_LESSONS = [
+  'vela',
+  'tendencia',
+  'rsi',
+  'volumen',
+  'cuerpo-mechas',
+  'doji',
+  'martillo-estrella',
+  'patrones',
+] as const;
+
+const pct = (v: number) => nf0.format(Math.round(v * 100));
+const noisyShapes = (tf: Timeframe) =>
+  tf === '1m' || tf === '5m'
+    ? ` Ojo: en velas de ${tf === '1m' ? '1 minuto' : '5 minutos'} estas formas salen a montones y casi nunca significan nada.`
+    : '';
+
+/** La forma con nombre más reciente de las pedidas. */
+function lastShape(report: SignalReport, shapes: readonly ShapeId[]): ShapeHit | null {
+  for (let i = report.shapes.length - 1; i >= 0; i--)
+    if (shapes.includes(report.shapes[i].shape)) return report.shapes[i];
+  return null;
+}
+
+/** ¿El cuerpo de `c` (de apertura a cierre) cubre entero el de `p`? */
+function bodyCovers(c: Candle, p: Candle): boolean {
+  return (
+    Math.max(c.open, c.close) >= Math.max(p.open, p.close) && Math.min(c.open, c.close) <= Math.min(p.open, p.close)
+  );
+}
+
+/** La vela (por tiempo) con algunas de antes para el dibujo; null si ya no está en `recent`. */
+function around(
+  report: SignalReport,
+  time: number,
+  marked: number,
+): { list: Candle[]; mark: number[]; c: Candle; p: Candle } | null {
+  const r = report.recent;
+  const j = r.findIndex((c) => c.time === time);
+  if (j < 1) return null;
+  const from = Math.max(0, j - 7);
+  const list = r.slice(from, j + 1);
+  const end = list.length - 1;
+  return { list, mark: Array.from({ length: marked }, (_, i) => end - marked + 1 + i), c: r[j], p: r[j - 1] };
+}
 
 /** Pregunta de práctica para una lección, o null si ahora no hay datos para hacerla. */
 export function practiceFor(lessonId: string, d: PracticeData): Practice | null {
@@ -94,7 +141,12 @@ export function practiceFor(lessonId: string, d: PracticeData): Practice | null 
       if (!r || !z) return null;
       const [lo, hi] = z.cuts;
       const v = rsiText(z.num, z.cuts);
-      const where = z.at === 'high' ? `por encima de ${hi}: sobrecompra` : z.at === 'low' ? `por debajo de ${lo}: sobreventa` : `entre ${lo} y ${hi}: zona media`;
+      const where =
+        z.at === 'high'
+          ? `por encima de ${hi}: sobrecompra`
+          : z.at === 'low'
+            ? `por debajo de ${lo}: sobreventa`
+            : `entre ${lo} y ${hi}: zona media`;
       const cutsNote =
         lo !== 30 || hi !== 70
           ? ` Con la tendencia actual la app usa ${lo} y ${hi} como límites (en tendencias fuertes el RSI se queda en los extremos más tiempo).`
@@ -115,7 +167,9 @@ export function practiceFor(lessonId: string, d: PracticeData): Practice | null 
       if (!z) return null;
       const [lo, hi] = z.cuts;
       const noisyNote =
-        hi !== 1.5 ? ` En velas tan cortas hay mucho ruido, así que la app pide ${nf1.format(hi)} veces lo normal para hablar de "mucha".` : '';
+        hi !== 1.5
+          ? ` En velas tan cortas hay mucho ruido, así que la app pide ${nf1.format(hi)} veces lo normal para hablar de "mucha".`
+          : '';
       return {
         question: `En la última vela cerrada de ${market} (velas de ${tf}) se negoció ${rvolText(z.num, z.cuts)} veces lo habitual. ¿Cómo fue esa actividad?`,
         options: [
@@ -125,6 +179,106 @@ export function practiceFor(lessonId: string, d: PracticeData): Practice | null 
         ],
         explain: `La app habla de mucha actividad desde ${nf1.format(hi)} veces lo habitual y de poca por debajo de ${nf1.format(lo)}.${noisyNote}`,
         glossary: 'volumen',
+      };
+    }
+    case 'cuerpo-mechas': {
+      const r = report.recent;
+      const bs = report.lastBody;
+      const ctx = bs && r.length && around(report, r[r.length - 1].time, 1);
+      if (!bs || !ctx) return null;
+      const when = formatCandleTime(ctx.c.time, isDailyOrMore(report.timeframe));
+      return {
+        question: `Esta es la última vela cerrada de ${market} (velas de ${tf}, la de ${when}), con las anteriores. ¿Cómo es su cuerpo?`,
+        options: [
+          { label: 'Grande: mucho más largo que el de las anteriores', correct: bs.size === 'grande' },
+          { label: 'Normal: parecido al de las anteriores', correct: bs.size === 'normal' },
+          { label: 'Pequeño: mucho más corto que el de las anteriores', correct: bs.size === 'pequeño' },
+        ],
+        explain:
+          `Su cuerpo mide ${nf2.format(bs.bodyX)} veces el cuerpo medio de las ${SHAPE.lookback} velas anteriores. ` +
+          `La app lo llama grande desde ${nf1.format(SHAPE.bigBodyX)} veces y pequeño hasta ${nf1.format(SHAPE.smallBodyX)}.` +
+          noisyShapes(report.timeframe),
+        glossary: 'formas-vela',
+        candles: { list: ctx.list, mark: ctx.mark },
+      };
+    }
+    case 'doji': {
+      const h = lastShape(report, ['doji']);
+      const ctx = h && around(report, h.time, 1);
+      if (!h || !ctx) return null;
+      const when = formatCandleTime(h.time, isDailyOrMore(report.timeframe));
+      const context =
+        h.prior === 'flat'
+          ? ' Antes el precio iba más bien de lado: ahí un doji apenas dice nada.'
+          : ` Venía de una ${h.prior === 'up' ? 'subida' : 'bajada'}: se suele decir que el empuje se cansa, pero muchas veces el precio sigue igual.`;
+      return {
+        question: `Esta vela de ${market} (velas de ${tf}, la de ${when}) está marcada en el dibujo. ¿Qué forma tiene?`,
+        options: [
+          { label: 'Cuerpo grande: un lado mandó todo el rato', correct: false },
+          { label: 'Doji: abrió y cerró casi al mismo precio', correct: true },
+          bodyCovers(ctx.c, ctx.p)
+            ? { label: 'Martillo: mecha larga solo abajo, tras una caída', correct: false }
+            : { label: 'Envolvente: su cuerpo tapa entero el cuerpo de la vela de antes', correct: false },
+        ],
+        explain:
+          `Su cuerpo es solo el ${pct(h.bodyPct)} % de todo su recorrido (de mínimo a máximo); en las ${SHAPE.lookback} anteriores era de media el ${pct(h.avgBodyPct)} %.` +
+          context +
+          noisyShapes(report.timeframe),
+        glossary: 'doji',
+        candles: { list: ctx.list, mark: ctx.mark },
+      };
+    }
+    case 'martillo-estrella': {
+      const h = lastShape(report, ['martillo', 'colgado', 'estrella', 'invertido']);
+      const ctx = h && around(report, h.time, 1);
+      if (!h || !ctx) return null;
+      const when = formatCandleTime(h.time, isDailyOrMore(report.timeframe));
+      const lowerWick = h.shape === 'martillo' || h.shape === 'colgado';
+      const explain: Record<string, string> = {
+        martillo:
+          'Mecha larga abajo y cuerpo pequeño arriba, después de una caída: martillo. El precio bajó mucho en ese rato y volvió a subir antes de cerrar.',
+        colgado:
+          'Tiene la forma del martillo (mecha larga abajo), pero después de una subida: por eso se llama hombre colgado.',
+        estrella:
+          'Mecha larga arriba y cuerpo pequeño abajo, después de una subida: estrella fugaz. El precio subió mucho en ese rato y volvió a bajar antes de cerrar.',
+        invertido:
+          'Tiene la forma de la estrella fugaz (mecha larga arriba), pero después de una caída: por eso se llama martillo invertido.',
+      };
+      return {
+        question: `Antes de esta vela de ${market} (velas de ${tf}, la de ${when}) el precio venía ${h.prior === 'down' ? 'bajando' : 'subiendo'}. ¿Cómo se llama esta forma?`,
+        options: [
+          { label: 'Martillo', correct: h.shape === 'martillo' },
+          { label: 'Estrella fugaz', correct: h.shape === 'estrella' },
+          lowerWick
+            ? { label: 'Hombre colgado', correct: h.shape === 'colgado' }
+            : { label: 'Martillo invertido', correct: h.shape === 'invertido' },
+        ],
+        explain: `${explain[h.shape]} Se suele decir que avisa de un giro, pero muchas veces el precio sigue igual.${noisyShapes(report.timeframe)}`,
+        glossary: 'martillo',
+        candles: { list: ctx.list, mark: ctx.mark },
+      };
+    }
+    case 'patrones': {
+      const h = lastShape(report, ['envolvente-sube', 'envolvente-baja']);
+      const ctx = h && around(report, h.time, 2);
+      if (!h || !ctx) return null;
+      const when = formatCandleTime(h.time, isDailyOrMore(report.timeframe));
+      const up = h.shape === 'envolvente-sube';
+      const x = Math.abs(ctx.c.close - ctx.c.open) / Math.abs(ctx.p.close - ctx.p.open);
+      return {
+        question: `Mira las dos velas marcadas de ${market} (velas de ${tf}; la segunda es la de ${when}). ¿Qué forman?`,
+        options: [
+          { label: 'Una envolvente de subida', correct: up },
+          { label: 'Una envolvente de bajada', correct: !up },
+          { label: 'Dos doji seguidos', correct: false },
+        ],
+        explain:
+          `La segunda es de color contrario y su cuerpo (${nf1.format(x)} veces el de la primera) tapa entero el cuerpo de la primera. ` +
+          `Venía de una ${up ? 'bajada' : 'subida'}, así que es una envolvente de ${up ? 'subida' : 'bajada'}. ` +
+          'Varios estudios no encontraron ventaja en operar con ella.' +
+          noisyShapes(report.timeframe),
+        glossary: 'envolvente',
+        candles: { list: ctx.list, mark: ctx.mark },
       };
     }
     default:

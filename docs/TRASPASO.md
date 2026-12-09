@@ -30,8 +30,9 @@
    - **Pendiente, por decisión de la crítica**: líneas de tendencia (2 puntos) y arrastrar con el dedo. Notas para hacerlas: anclar los puntos a índices lógicos fraccionarios a partir de los tiempos de las velas, nunca con aritmética de reloj (fines de semana y noches en bolsa/divisas doblarían la pendiente); los tiempos intradía del gráfico no son UTC (`toChart`); primitiva de serie (`attachPrimitive`) con `fancy-canvas` como dependencia explícita. Para arrastrar: lwc escucha touch/mouse aparte de pointer; iOS ignora cambiar `touch-action` en mitad del gesto.
 3. 🟡 **Más lecciones para leer velas** (pedido el 2026-12-08). Partido en 3 pasos por la crítica (detalle en PROGRESO):
    - ✅ paso 1, rama `feat/lecciones-velas`: 4 lecciones del grupo «Leer velas», dibujos y glosario;
-   - **paso 2 (siguiente)**: `src/core/candleShapes.ts` (detectar formas en velas cerradas, con tests) y práctica «¿Qué forma tiene esta vela?» dibujando la vela real dentro de la lección con el `<Candle>` de `LessonArt.tsx`. Las formas se calculan en `updateSignals` de `ChartView.tsx` solo cuando cambia `signalsKey` (no por `liveMarket`: `onTail` salta en cada tick);
-   - paso 3: «Ver un ejemplo en el gráfico» (`focusCandle` + marcadores). Ver las notas de la crítica en PROGRESO antes de tocar `chartController.ts`.
+   - ✅ paso 2, rama `feat/practica-formas-velas`: `src/core/candleShapes.ts` y práctica con la vela real dibujada (`CandleStrip`). Las formas van en `SignalReport.shapes`/`recent` (se calculan en `readSignals`, solo al cerrar vela);
+   - **paso 3 (siguiente)**:
+«Ver un ejemplo en el gráfico» (`focusCandle` + marcadores). Ver las notas de la crítica en PROGRESO antes de tocar `chartController.ts`.
 
    Lo que se pidió:
    - más clases y ejemplos de cómo interpretar las velas: formas de una vela (cuerpo, mechas, doji, martillo…) y patrones de 2–3 velas (envolvente…);

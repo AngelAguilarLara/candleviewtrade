@@ -22,7 +22,9 @@ import { readSignals, signalsKey } from '../core/signals';
 import { timeframeSeconds } from '../core/types';
 
 // Bolsa/divisas: la tarjeta de la clave y el feed se descargan solo al abrir un mercado que no es cripto.
-const ConnectKeyCard = lazy(() => import('../features/keys/ConnectKeyCard').then((m) => ({ default: m.ConnectKeyCard })));
+const ConnectKeyCard = lazy(() =>
+  import('../features/keys/ConnectKeyCard').then((m) => ({ default: m.ConnectKeyCard })),
+);
 
 /** Lo que el gráfico necesita de un feed (Binance o bolsa). */
 interface ChartFeed {
@@ -168,7 +170,8 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
       if (!fresh || !hostId) return;
       const candles = ctrl.snapshot(MAX_CANDLES);
       const lm = liveMarket.get();
-      if (candles.length) void writeSeries(key, candles, { hostId, meta: lm.meta, ticker: kind === 'crypto' ? null : lm.ticker });
+      if (candles.length)
+        void writeSeries(key, candles, { hostId, meta: lm.meta, ticker: kind === 'crypto' ? null : lm.ticker });
     };
     // Al ir a segundo plano (en iOS no hay garantía de que termine, pero casi siempre lo hace).
     const onHide = () => {
@@ -217,7 +220,10 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
               return d > 0 ? d : intervalSec;
             }
           : undefined;
-      liveMarket.set({ signals: readSignals(closed, { hasVolume, timeframe, durationOf }), readingTooNew: !closed.length && lastTail.length > 0 });
+      liveMarket.set({
+        signals: readSignals(closed, { hasVolume, timeframe, durationOf, minMove: liveMarket.get().meta?.minMove }),
+        readingTooNew: !closed.length && lastTail.length > 0,
+      });
     };
     tailRef.current = (tail) => {
       lastTail = tail;
@@ -225,61 +231,64 @@ export function ChartView({ exchange, symbol, timeframe, active = true }: Props)
     };
 
     const handlers: StockFeedHandlers = {
-        onSource: (h) => liveMarket.set({ source: h.label }),
-        onMeta: (meta) => {
-          ctrl.setMeta(meta);
-          liveMarket.set({ meta });
-        },
-        onHistory: (candles, info) => {
-          showingSaved = !!info.stale;
-          ctrl.setHistory(candles, info.stale);
-          setLoading(false);
-          setError(null);
-          lastTime = candles.at(-1)?.time ?? -Infinity;
-          liveMarket.set({
-            last: candles.at(-1) ?? null,
-            lastUpdate: info.stale ? (info.savedAt ?? null) : Date.now(),
-            dataAt: info.stale ? (info.savedAt ?? null) : null,
-          });
-        },
-        onCandles: (candles) => {
-          ctrl.push(candles);
-          liveMarket.set({ last: candles.at(-1)!, lastUpdate: Date.now() });
-          // Vela cerrada (empieza otra): buen momento para guardar.
-          const t = candles[candles.length - 1].time;
-          if (t > lastTime) {
-            if (lastTime !== -Infinity) save();
-            lastTime = t;
-          }
-        },
-        onFresh: () => {
-          const firstFresh = !fresh;
-          fresh = true;
-          if (showingSaved) {
-            // Ya al día: aplicar antes lo pendiente (la puesta al día sustituye la vela guardada a medias).
-            showingSaved = false;
-            lastTail = ctrl.snapshot(1001);
-            updateSignals();
-          }
-          ctrl.markFresh();
-          setError(null);
-          liveMarket.set({ dataAt: null, error: null });
-          if (firstFresh) save();
-        },
-        onTicker: (ticker) => {
-          liveMarket.set({ ticker });
-          // Bolsa/divisas: la fila de favoritos guarda este último precio conocido.
-          if (kind !== 'crypto') applyExternalTicker(id, ticker);
-          else noteFullTicker(symbol, ticker);
-        },
-        onStatus: (status) => liveMarket.set({ status }),
-        onMarket: ({ nextOpen, resume }) => liveMarket.set({ nextOpen, resume }),
-        onError: (msg) => {
-          ctrl.cancelView();
-          setError(msg);
-          setLoading(false);
-          liveMarket.set({ error: msg });
-        },
+      onSource: (h) => liveMarket.set({ source: h.label }),
+      onMeta: (meta) => {
+        ctrl.setMeta(meta);
+        liveMarket.set({ meta });
+        // Las formas de vela usan el tick (`minMove`): si la historia llegó antes, recalcular ya.
+        readKey = '';
+        updateSignals();
+      },
+      onHistory: (candles, info) => {
+        showingSaved = !!info.stale;
+        ctrl.setHistory(candles, info.stale);
+        setLoading(false);
+        setError(null);
+        lastTime = candles.at(-1)?.time ?? -Infinity;
+        liveMarket.set({
+          last: candles.at(-1) ?? null,
+          lastUpdate: info.stale ? (info.savedAt ?? null) : Date.now(),
+          dataAt: info.stale ? (info.savedAt ?? null) : null,
+        });
+      },
+      onCandles: (candles) => {
+        ctrl.push(candles);
+        liveMarket.set({ last: candles.at(-1)!, lastUpdate: Date.now() });
+        // Vela cerrada (empieza otra): buen momento para guardar.
+        const t = candles[candles.length - 1].time;
+        if (t > lastTime) {
+          if (lastTime !== -Infinity) save();
+          lastTime = t;
+        }
+      },
+      onFresh: () => {
+        const firstFresh = !fresh;
+        fresh = true;
+        if (showingSaved) {
+          // Ya al día: aplicar antes lo pendiente (la puesta al día sustituye la vela guardada a medias).
+          showingSaved = false;
+          lastTail = ctrl.snapshot(1001);
+          updateSignals();
+        }
+        ctrl.markFresh();
+        setError(null);
+        liveMarket.set({ dataAt: null, error: null });
+        if (firstFresh) save();
+      },
+      onTicker: (ticker) => {
+        liveMarket.set({ ticker });
+        // Bolsa/divisas: la fila de favoritos guarda este último precio conocido.
+        if (kind !== 'crypto') applyExternalTicker(id, ticker);
+        else noteFullTicker(symbol, ticker);
+      },
+      onStatus: (status) => liveMarket.set({ status }),
+      onMarket: ({ nextOpen, resume }) => liveMarket.set({ nextOpen, resume }),
+      onError: (msg) => {
+        ctrl.cancelView();
+        setError(msg);
+        setLoading(false);
+        liveMarket.set({ error: msg });
+      },
     };
     const feed: ChartFeed =
       kind === 'crypto'
@@ -415,7 +424,10 @@ function lazyFeed(load: () => Promise<() => ChartFeed>, onError: (msg: string) =
 function SkeletonCandles() {
   const bars = [38, 52, 44, 61, 57, 70, 64, 48, 55, 66, 72, 59, 68, 77, 71, 63, 74, 80, 69, 76, 84, 78];
   return (
-    <div className="pointer-events-none absolute inset-0 z-10 flex items-end gap-[3%] px-6 pb-16" aria-label="Cargando gráfico">
+    <div
+      className="pointer-events-none absolute inset-0 z-10 flex items-end gap-[3%] px-6 pb-16"
+      aria-label="Cargando gráfico"
+    >
       {bars.map((h, i) => (
         <div key={i} className="skeleton flex-1 rounded-sm" style={{ height: `${h * 0.6}%`, opacity: 0.5 }} />
       ))}
