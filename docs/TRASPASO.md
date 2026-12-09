@@ -2,7 +2,7 @@
 
 > **Léelo primero** si retomas el proyecto en otra sesión u otro ordenador. Resume el estado, lo que iba a hacer a continuación, cómo trabajo y las trampas conocidas. El detalle cronológico está en [`PROGRESO.md`](PROGRESO.md) y el plan general en [`PLAN.md`](PLAN.md).
 >
-> Última actualización: 2026-12-08.
+> Última actualización: 2026-12-09.
 
 ---
 
@@ -28,7 +28,12 @@
 1. ✅ **Botones de periodo «Último mes» y «Todo»** (rama `feat/mes-y-toda-la-historia`; detalle en PROGRESO). Idea pendiente: escala logarítmica para «Todo».
 2. ✅ **Dibujar techos y suelos** (líneas horizontales; rama `feat/dibujar-lineas`, detalle en PROGRESO).
    - **Pendiente, por decisión de la crítica**: líneas de tendencia (2 puntos) y arrastrar con el dedo. Notas para hacerlas: anclar los puntos a índices lógicos fraccionarios a partir de los tiempos de las velas, nunca con aritmética de reloj (fines de semana y noches en bolsa/divisas doblarían la pendiente); los tiempos intradía del gráfico no son UTC (`toChart`); primitiva de serie (`attachPrimitive`) con `fancy-canvas` como dependencia explícita. Para arrastrar: lwc escucha touch/mouse aparte de pointer; iOS ignora cambiar `touch-action` en mitad del gesto.
-3. **Más lecciones para leer velas** (pedido el 2026-12-08, después del dibujo):
+3. 🟡 **Más lecciones para leer velas** (pedido el 2026-12-08). Partido en 3 pasos por la crítica (detalle en PROGRESO):
+   - ✅ paso 1, rama `feat/lecciones-velas`: 4 lecciones del grupo «Leer velas», dibujos y glosario;
+   - **paso 2 (siguiente)**: `src/core/candleShapes.ts` (detectar formas en velas cerradas, con tests) y práctica «¿Qué forma tiene esta vela?» dibujando la vela real dentro de la lección con el `<Candle>` de `LessonArt.tsx`. Las formas se calculan en `updateSignals` de `ChartView.tsx` solo cuando cambia `signalsKey` (no por `liveMarket`: `onTail` salta en cada tick);
+   - paso 3: «Ver un ejemplo en el gráfico» (`focusCandle` + marcadores). Ver las notas de la crítica en PROGRESO antes de tocar `chartController.ts`.
+
+   Lo que se pidió:
    - más clases y ejemplos de cómo interpretar las velas: formas de una vela (cuerpo, mechas, doji, martillo…) y patrones de 2–3 velas (envolvente…);
    - ejemplos sobre gráficos reales y práctica, como las micro-lecciones actuales;
    - siempre avisando de que fallan a menudo.

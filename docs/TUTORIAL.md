@@ -123,7 +123,8 @@ El botón **Lectura** (el icono de la bombilla en el móvil, o «Ver lectura» j
 - **Mapa del día** (en Mercados): las 30 criptomonedas con más actividad, coloreadas según cuánto han subido o bajado hoy.
 - **Comparar criptomonedas** (en Mercados): hasta 4 monedas en el mismo gráfico, todas empezando desde 0 %, para ver cuál se movió más en 1 día, 7 días, 30 días o 1 año.
 - **Lecciones de 2 minutos** (Ajustes › Aprende):
-  - 6 lecciones con dibujos y una pregunta al final: leer una vela, temporalidades, tendencia y medias, RSI, volumen, y por qué nadie acierta siempre;
+  - **Lo básico**, 6 lecciones con dibujos y una pregunta al final: leer una vela, temporalidades, tendencia y medias, RSI, volumen, y por qué nadie acierta siempre;
+  - **Leer velas**, 4 lecciones sobre las formas de las velas: cuerpo grande y cuerpo pequeño, el doji, el martillo y la estrella fugaz, y patrones de dos y tres velas (envolvente, estrella de la mañana). Explican qué cuenta cada forma y por qué fallan a menudo;
   - después de algunas puedes **practicar con el gráfico real**.
   - Debajo está el **glosario** con todas las palabras explicadas.
 
@@ -155,6 +156,7 @@ El botón **Lectura** (el icono de la bombilla en el móvil, o «Ver lectura» j
 
 Lo que ha ido cambiando, de lo más nuevo a lo más antiguo, para que sepas qué hay de nuevo cuando actualices.
 
+- **9 dic 2026**: 4 lecciones nuevas en **Ajustes › Aprende › Leer velas**: qué cuentan las formas de las velas (doji, martillo, envolvente…), con dibujos y una pregunta al final. En el glosario, nueva sección «Formas de velas».
 - **9 dic 2026**: botón **«Líneas»** para marcar techos y suelos en el gráfico (paso 8). En el móvil, «Lectura» se abre desde «Ver lectura», debajo de las temporalidades.
 - **8 dic 2026**: botones **«Mes»** y **«Todo»** junto a las velas: ver el último mes o toda la historia de un mercado de un toque (paso 4).
 - **8 dic 2026**: más medios en Noticias: además de Cinco Días, Expansión, La Vanguardia y 20minutos. Si tu acceso caduca, la app te avisa para volver a entrar.
